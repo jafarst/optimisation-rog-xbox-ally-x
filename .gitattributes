@@ -1,0 +1,3 @@
+# Fichiers Windows : conserver BOM et CRLF tels quels
+OptimiseurPC/** -text
+*.bat -text

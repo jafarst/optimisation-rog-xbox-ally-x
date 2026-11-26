@@ -1,0 +1,12 @@
+                            <!-- Module console : réparation de Gaming Services (option avancée, procédure Microsoft KB5004327) -->
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Réparation de Gaming Services (option avancée)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="À n’utiliser que si l’application Xbox ou le Game Pass signalent une erreur de Gaming Services (par exemple 0x80073D26 ou 0x8007139F) et que les solutions simples (redémarrage, mises à jour du Microsoft Store) n’ont rien donné. Procédure officielle de Microsoft (KB5004327, rédigée pour Windows 10, mise à jour le 17/09/2026) : désinstaller Gaming Services pour tous les comptes, supprimer ses deux clés de service, redémarrer, puis le réinstaller depuis l’application Xbox (une bannière propose l’installation) ou depuis le Microsoft Store. Gaming Services sert à l’application Xbox, au Game Pass et à l’application d’accueil du mode Xbox : lancez la réparation depuis le bureau, jamais pendant une partie ni pendant un téléchargement. Un point de restauration est créé avant ; s’il ne peut pas l’être, rien n’est désinstallé. Double confirmation demandée."/>
+                                    <TextBox x:Name="TxtSysGamingCommandes" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" Text="Get-AppxPackage *gamingservices* -allusers | remove-appxpackage -allusers&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServices&quot; -recurse&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServicesNet&quot; -recurse"/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnSysGamingProcedure" Content="Procédure Microsoft (KB5004327)"/>
+                                        <Button x:Name="BtnSysGamingReparer" Style="{StaticResource BoutonAttention}" Content="Réparer Gaming Services"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>

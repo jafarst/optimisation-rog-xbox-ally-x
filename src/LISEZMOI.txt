@@ -1,0 +1,254 @@
+OPTIMISEUR PC - WINDOWS 11 / ROG XBOX ALLY X
+Version 1.3 - novembre 2026
+==========================================================================
+
+IMPORTANT : l'application a été vérifiée par analyse du code (syntaxe,
+interface, cohérence) mais n'a encore jamais été exécutée sur la console.
+Premier lancement conseillé : Maintenance > Créer un point de
+restauration, puis Mesure > Relevé technique (voir section 0).
+
+
+0. ROG XBOX ALLY X : DÉMARRAGE RAPIDE
+--------------------------------------------------------------------------
+Lancement : passer en mode bureau Windows (vue des tâches > Bureau
+Windows), puis double-cliquer sur Lancer_OptimiseurPC.bat. La console est
+reconnue (référence ASUS RC73XA) : le profil console s'active et l'onglet
+« Bilan » s'ouvre. Pour lancer l'Optimiseur sans quitter le mode Xbox,
+voir Bilan > Mode Xbox (non testé).
+
+Après un passage par le bureau, Windows propose de redémarrer pour
+retrouver les optimisations du mode Xbox (jusqu'à 2 Go de mémoire rendus
+aux jeux selon ASUS) : redémarrer avant une longue session.
+
+Premier essai (ordre conseillé) :
+  1. Maintenance > Créer un point de restauration.
+  2. Mesure > Relevé technique > Lancer, relire le fichier, puis me
+     l'envoyer : il permet de valider sur votre console les fonctions qui
+     lisent le matériel (capteurs, batterie, Wi-Fi, mode Xbox).
+  3. Bilan > Avant de jouer : corriger ce qui est en rouge ou orange.
+  4. Console > Réglages console > Appliquer la sélection.
+  5. Console > Ventilation et puissance : saisir le profil 1 dans
+     Armoury Crate SE (mode Manuel), puis faire l'essai de 20 minutes.
+  6. Bilan > Batterie et veille : activer la limite de charge à 80 %
+     dans Armoury Crate SE (jeu presque toujours sur secteur).
+  7. Logiciels : désinstaller l'inutile ; Démarrage : désactiver ou
+     régler dans Paramètres > Applications > Démarrage.
+  8. Réseau : vérifier la bande Wi-Fi (5 ou 6 GHz), lancer le test de
+     connexion avant de jouer en nuage ou en lecture à distance.
+  9. Redémarrer la console.
+  10. Avant chaque session exigeante : « Préparer une session de jeu »,
+      puis « Fin de session » pour relancer ce qui a été fermé.
+
+Profil console : toujours protégés (jamais arrêtés, désactivés ni
+supprimés) : application Xbox, Game Bar (qui héberge le Command Center
+d'Armoury Crate), Gaming Services, services Xbox, Microsoft Store et
+licences, compte Microsoft, Wi-Fi, Bluetooth, audio, Sécurité Windows,
+Edge et WebView2, composants ASUS, AMD, Dolby, Realtek, MediaTek,
+anti-triche, et vos lanceurs Steam, Epic, EA, Ubisoft, Battle.net.
+Votre choix « ne garder qu'Edge » vise les applications de bureautique
+(Outlook, Teams, Copilot, OneDrive, etc.) : les composants ci-dessus
+conditionnent le Game Pass et le mode Xbox.
+
+
+1. NOUVEAUTÉS DE LA VERSION 1.3 (recherche du 26/11/2026)
+--------------------------------------------------------------------------
+Corrections importantes :
+  - La mémoire n'est plus purgée automatiquement (optimisation rapide,
+    préparation de session) : la mémoire « en attente » fait déjà partie
+    de la mémoire disponible selon Microsoft, et aucun gain n'est
+    démontré pour les jeux ; la purge force des relectures sur le SSD.
+    Une purge manuelle reste disponible pour un diagnostic (onglet
+    Mémoire), avec l'avant et l'après.
+  - Intégrité de la mémoire : garde-fous anti-triche avant la
+    désactivation. Riot Vanguard (Valorant, League of Legends) peut
+    l'exiger ; les tournois Fortnite exigent la sécurité basée sur la
+    virtualisation. Battlefield 6 et les Call of Duty récents exigent
+    Secure Boot et le TPM, que l'Optimiseur ne modifie jamais. Le gain
+    n'est pas mesuré sur la console.
+  - Blocage global des applications du Store en arrière-plan : plus
+    proposé en profil console (risque pour la Game Bar et le Command
+    Center).
+  - Services : WerSvc et lfsvc retirés de la liste (démarrage à la
+    demande, aucun gain ; Microsoft déconseille de désactiver WerSvc).
+  - Démarrage : un élément dont l'état est géré par Windows (troisième
+    état du mode Xbox, « au passage par le bureau ») n'est jamais modifié.
+  - Courbe de ventilateur : nouvelle courbe progressive par défaut,
+    variante « maximale » au choix, essai de 20 minutes ; la courbe
+    d'usine n'est publiée nulle part (voir section 4).
+
+Nouveaux onglets :
+  - Bilan : « Avant de jouer » (état de la console en un écran), Mode
+    Xbox, Batterie et veille, Système, Écran et téléviseur.
+  - Mesure : relevé technique, mesure d'une session de jeu et
+    comparaison, images par seconde (journal d'AMD Software ; PresentMon
+    seulement si vous déposez vous-même l'exécutable dans
+    C:\ProgramData\OptimiseurPC\outils), diagnostic (rapports Windows,
+    santé du SSD, TRIM, durée des démarrages), chargeur et stockage,
+    capteurs ASUS (expérimental, désactivé par défaut, lecture seule).
+  - Réseau : voir section 2.
+
+Améliorations :
+  - Jeux : 40 fiches (corrections par des mesures directes à 35 W, 9 jeux
+    ajoutés, 7 fiches « à mesurer ») ; chaque fiche dit si ses chiffres
+    viennent de la Xbox Ally X, à quelle puissance et à quelle date ;
+    profils de jeu Xbox par défaut signalés (ils n'agissent que sur
+    batterie) ; jeux Game Pass sur carte microSD détectés ; notes
+    personnelles par jeu ; sauvegarde et restauration des réglages
+    graphiques (Cyberpunk 2077, Red Dead Redemption 2, Forza Horizon 5) ;
+    fiche affichée au lancement d'un jeu (option) ; fiches personnelles
+    dans un fichier jeux.json placé à côté du script ou dans
+    C:\ProgramData\OptimiseurPC.
+  - Préparer une session de jeu : bilan avant / après, programmes à
+    « conserver en session » (onglet Logiciels > Programmes en cours),
+    bouton « Fin de session ». La relance passe par une tâche planifiée
+    éphémère (\OptimiseurPC_Relance_xxxxxxxx), créée puis supprimée
+    aussitôt, pour que les programmes repartent sans droits
+    administrateur ; un programme qui ne redémarre pas reste dans la
+    liste pour un nouvel essai.
+  - Nettoyage : éléments « à la demande » (caches de shaders DirectX et
+    AMD, caches web de Steam et d'Epic, vidages de plantage, anciens
+    journaux de maintenance, fichiers d'installation du pilote AMD),
+    jamais cochés par défaut.
+  - AMD : Auto SR sur l'écran intégré (depuis le 10/11/2026), règles de
+    FSR 4.1, ordre de préférence des mises à l'échelle.
+  - Maintenance : « Tout rétablir comme avant l'Optimiseur » et
+    réparation de Gaming Services (option avancée).
+  - Ouverture plus rapide : chaque onglet se charge à sa première
+    ouverture.
+
+
+2. RÉSEAU, JEU EN NUAGE ET LECTURE À DISTANCE
+--------------------------------------------------------------------------
+Onglet Réseau (l'application n'installe et ne télécharge rien) :
+  - Wi-Fi : bande (2,4 / 5 / 6 GHz), signal, débits et pilote MediaTek,
+    lus par l'interface de Windows. Depuis Windows 11 24H2, le nom du
+    réseau et les débits demandent l'autorisation de localisation
+    (Paramètres > Confidentialité et sécurité > Localisation).
+  - Test de connexion de 60 secondes : latence, gigue et pertes vers la
+    box et vers Internet ; liens vers un test de débit dans le navigateur.
+  - Optimiser le Wi-Fi (réversible, avec sauvegarde) : « mode flux »
+    temporaire (balayage Wi-Fi en arrière-plan coupé pendant la session,
+    rétabli par Windows à la déconnexion et par l'Optimiseur à sa
+    fermeture), carte Wi-Fi en performances maximales sur secteur, bande
+    préférée de l'adaptateur si elle existe ; contrôle du trafic de fond
+    (mises à jour, téléchargements) avant une session de streaming.
+  - Jeu en nuage et lecture à distance : guides pas à pas.
+
+Réponses de la recherche (sources datées dans l'application) :
+  - Le levier principal est le réseau, pas le logiciel : Xbox Series S
+    reliée à la box par câble Ethernet, console en 5 ou 6 GHz près de la
+    box, jamais en 2,4 GHz (conseil officiel de Microsoft) ; au moins
+    20 Mbit/s pour le jeu en nuage et 10 Mbit/s pour la lecture à
+    distance. Le Wi-Fi de la console (MediaTek MT7922) a été mesuré à
+    environ 1,7 Gbit/s : c'est la stabilité qui compte, pas le débit.
+  - Jeu en nuage : client officiel (application Xbox) recommandé. Le
+    1440p et le débit le plus élevé sont réservés au Game Pass Ultimate,
+    pour une partie des jeux, avec choix de la résolution avant le
+    lancement.
+  - Lecture à distance depuis la Series S : client officiel recommandé ;
+    1080p en version publique, 1440p seulement en test Insider.
+  - Logiciels tiers : Better xCloud (script pour Edge) apporte une
+    netteté supplémentaire et des statistiques de flux, mais ne
+    fonctionne que sur l'ancien site xbox.com/play, en cours de
+    remplacement : option pour utilisateur averti. XStreaming et
+    Greenlight sont des solutions de repli, sans preuve d'une meilleure
+    image.
+  - Aucune astuce de registre réseau, aucun changement de DNS ni d'IPv6 :
+    sans preuve de gain ou contredits par Microsoft.
+
+
+3. CONTENU ET LANCEMENT
+--------------------------------------------------------------------------
+- Lancer_OptimiseurPC.bat : lanceur (double-clic).
+- OptimiseurPC.ps1        : application (Windows PowerShell 5.1 + WPF).
+- LISEZMOI.txt            : ce fichier.
+Aucune installation : Windows PowerShell 5.1 est fourni avec Windows 11.
+Les deux premiers fichiers doivent rester dans le même dossier.
+
+1. Extraire l'archive dans un dossier (par exemple Documents\OptimiseurPC).
+   Ne pas lancer depuis l'intérieur du fichier .zip.
+2. Double-cliquer sur Lancer_OptimiseurPC.bat.
+3. Accepter la demande d'autorisation administrateur de Windows.
+
+Si Windows affiche « Windows a protégé votre ordinateur » (SmartScreen) :
+clic droit sur chaque fichier > Propriétés > cocher « Débloquer » > OK,
+puis relancer. Si l'antivirus bloque le script : il lit et modifie des
+réglages système, ce qui peut déclencher une alerte heuristique.
+Vérifier le contenu du script avant d'autoriser.
+
+
+4. VENTILATION, PUISSANCE ET AMD (onglet Console)
+--------------------------------------------------------------------------
+  - Profil 1 « Turbo longue session » (secteur) : puissance d'usine
+    maximale (SPL 35 W, SPPT 45 W, FPPT 55 W, valeurs mesurées), plafond
+    30 fps ; option silence 30 W (30/30/40 W, non mesurée).
+  - Profil 2 « Batterie équilibré » : 17/24/30 W, courbe d'usine.
+  - Courbe de ventilateur progressive (température °C : ventilateur %) :
+    40:10 / 50:25 / 55:35 / 60:50 / 65:65 / 70:80 / 80:100 / 100:100.
+    Variante maximale : 40:10 / 50:25 / 55:35 / 60:75 / 65:80 / 70:85 /
+    80:100 / 100:100. Au-dessus de 75 °C, les deux ventilent autant.
+    Aucune n'est validée sur cette console : noter d'abord la courbe
+    affichée par Armoury Crate (usine), ne placer aucun point en dessous,
+    puis faire l'essai de 20 minutes décrit dans l'application.
+  - Prérequis : Armoury Crate SE 2.2.6.0 ou plus (corrige des réglages
+    SPL du mode Manuel mal appliqués) ; BIOS 317 ou plus avant d'essayer
+    les cœurs P/E.
+  - Mémoire vidéo : 8 Go conseillés pour les jeux AAA (valeur par défaut
+    selon Microsoft, modifiable) ; jamais 16 Go ni Auto.
+  - Essai par jeu 35 W / 30 W : si l'écart est inférieur à 2 fps, garder
+    30 W pour ce jeu (moins de chaleur et de bruit) et le noter dans sa
+    fiche.
+  - AMD : mise à l'échelle du jeu (FSR 3 Qualité par défaut, FSR 4.1 en
+    option : sortie 1080p, jamais avec RSR, coût de 3 à 9 %), puis Auto
+    SR pour un jeu DirectX 11/12 sans bonne mise à l'échelle, puis RSR ;
+    AFMF, Boost et HYPR-RX désactivés ; un seul limiteur d'images.
+  L'Optimiseur n'écrit rien dans le matériel : ces réglages se saisissent
+  à la main dans Armoury Crate SE et AMD Software.
+
+
+5. RÉVERSIBILITÉ ET FICHIERS
+--------------------------------------------------------------------------
+Maintenance > « Tout rétablir » annule ce que l'Optimiseur a modifié et
+sait restaurer : réglages console, services, programmes au démarrage
+qu'il a désactivés, blocage de l'arrière-plan, intégrité de la mémoire,
+bouton d'alimentation, réglages mémoire du Bilan, réglages Wi-Fi.
+Non réversible : fichiers supprimés par le nettoyage (dont la corbeille).
+Applications désinstallées : à réinstaller depuis le Microsoft Store ou
+le site de l'éditeur.
+
+Fichiers créés dans C:\ProgramData\OptimiseurPC :
+  - journal_AAAA-MM.log : historique de toutes les actions ;
+  - sauvegarde_*.json : valeurs d'origine (services, réglages, sécurité,
+    démarrage, bouton d'alimentation, mémoire, Wi-Fi) ;
+  - session_programmes_*.json : préparation de session ;
+  - mes_jeux.json : vos notes par jeu ;
+  - releves, mesures, rapports, sauvegardes\jeux, outils : relevés
+    techniques, mesures de sessions, rapports Windows, copies de réglages
+    de jeux, dépôt facultatif de PresentMon.
+  - xbm_appel_en_cours.tmp : s'il subsiste après une fermeture brutale,
+    la lecture de l'état du mode Xbox est désactivée ; le supprimer pour
+    la réactiver.
+
+
+6. LIMITES ET POINTS DE VIGILANCE
+--------------------------------------------------------------------------
+- Non exécutée sur la console avant livraison : les lectures matérielles
+  (zones thermiques, capteurs ASUS, batterie, Wi-Fi, mode Xbox) sont
+  marquées « à valider » ; comparez-les au moniteur du Command Center.
+- Une seule tâche de fond à la fois : pendant la mesure d'une session,
+  les autres actions en arrière-plan attendent.
+- Le test de débit d'un lecteur écrit un fichier temporaire de 256 Mo et
+  le supprime aussitôt (usure négligeable, mais évitez de le répéter sur
+  une carte microSD).
+- Nettoyage du registre, désactivation du fichier d'échange, de SysMain,
+  de Windows Update ou de Defender, astuces de registre « réseau » ou
+  « gaming » : volontairement absents (contredits par Microsoft ou sans
+  preuve de gain).
+- La purge manuelle de la mémoire utilise une API Windows non documentée
+  (NtSetSystemInformation) ; un échec est indiqué dans le journal.
+- PC géré par l'entreprise, élévation avec un autre compte, dossier sur
+  un lecteur réseau : détectés et signalés comme dans les versions
+  précédentes.
+- Toutes les sources sont datées dans l'application ; les versions de
+  référence (Armoury Crate SE, BIOS, pilote) datent du 26/11/2026 : une
+  version plus récente peut exister.

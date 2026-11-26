@@ -1,0 +1,290 @@
+                <!-- ===================== MESURE ===================== -->
+                <TabItem x:Name="OngletMesure" Header="Mesure">
+                    <TabControl x:Name="TabMesSous" Margin="8" Background="#F3F4F6">
+
+                        <!-- Relevé technique -->
+                        <TabItem Header="Relevé technique">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Relevé technique pour le développeur"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Rassemble dans un fichier texte ce qu’il faut pour finaliser les fonctions liées au matériel : appareil, BIOS, Windows, pilote graphique, écrans, paquets, services, démarrage, capteurs, batterie, alimentation et veille, sécurité, réseau, stockage, journaux AMD, processus. Lecture seule : rien n’est modifié. Durée : une à trois minutes, en arrière-plan."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le fichier est enregistré dans C:\ProgramData\OptimiseurPC\releves. Il ne contient ni mot de passe, ni contenu de vos fichiers personnels, ni numéro de série ; le nom du réseau Wi-Fi, les adresses physiques et les noms des comptes sont masqués. Il liste en revanche vos programmes et services : relisez-le avant de l’envoyer. Sa dernière partie contient quelques questions à compléter à la main."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Pour un relevé complet : console sur secteur, AMD Software ouvert au moins une fois ; si vous le souhaitez, activez d’abord l’option du sous-onglet « Capteurs ASUS » : ses lectures seront jointes."/>
+                                            <TextBlock x:Name="TxtRelEtat" TextWrapping="Wrap" Margin="0,0,0,10" Text="Aucun relevé créé pendant cette séance."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnRelLancer" Style="{StaticResource BoutonPrincipal}" Content="Créer le relevé"/>
+                                                <Button x:Name="BtnRelOuvrir" Content="Ouvrir le dossier"/>
+                                                <Button x:Name="BtnRelCopier" Content="Copier le chemin"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Session de jeu -->
+                        <TabItem Header="Session">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Mesurer une session de jeu"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Un relevé toutes les 2 secondes : occupation 3D du circuit graphique (tous processus), mémoire graphique dédiée et partagée, zones thermiques (température et limitation), charge et performance du processeur, mémoire disponible, puissance de charge ou de décharge de la batterie, et capteurs ASUS si l’option est active. Démarrez, lancez le jeu, jouez, puis revenez appuyer sur « Terminer ». Arrêt automatique au bout de 4 heures. Fichier CSV dans C:\ProgramData\OptimiseurPC\mesures."/>
+                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Pendant la mesure, les autres fonctions qui travaillent en arrière-plan (relevé technique, rapports, vérification du chargeur, test de débit, capture PresentMon, lecture des capteurs ASUS) attendent sa fin : l’application n’exécute qu’une tâche de fond à la fois."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Les « zones thermiques » sont des capteurs choisis par le constructeur, pas forcément le processeur : leurs températures sont affichées « à valider ». Comparez-les au moniteur du Command Center."/>
+                                            <TextBlock x:Name="TxtMesEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Text="Aucune mesure en cours."/>
+                                            <TextBlock x:Name="TxtMesDirect" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,0,0,10" Foreground="#111827"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesDemarrer" Style="{StaticResource BoutonPrincipal}" Content="Démarrer la mesure"/>
+                                                <Button x:Name="BtnMesTerminer" Content="Terminer" IsEnabled="False"/>
+                                                <Button x:Name="BtnMesOuvrirDossier" Content="Ouvrir le dossier des mesures"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtMesResume" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,4,0,0" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Text="Le résumé de la session (médiane, maximum, durée au-dessus de 85 °C, dérive après 10 minutes) s’affichera ici."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Comparer deux sessions"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Choisissez deux fichiers de mesure : A (référence, par exemple avant un réglage) et B (après). Écart = (B − A) / A. Un écart inférieur à 3 % n’est pas significatif. Comparez des sessions de même durée, sur la même scène, console chaude."/>
+                                            <WrapPanel Margin="0,0,0,4">
+                                                <TextBlock Text="Session A :" VerticalAlignment="Center" Width="90" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesSessionA" Width="460" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="32"/>
+                                            </WrapPanel>
+                                            <WrapPanel Margin="0,0,0,4">
+                                                <TextBlock Text="Session B :" VerticalAlignment="Center" Width="90" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesSessionB" Width="460" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="32"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesComparer" Style="{StaticResource BoutonPrincipal}" Content="Comparer"/>
+                                                <Button x:Name="BtnMesActualiserListe" Content="Actualiser la liste"/>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="TxtMesComparaison" Style="{StaticResource Note}" Margin="0,4,0,8"/>
+                                            <DataGrid x:Name="GrilleMesComparaison" Height="300" IsReadOnly="True">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Mesure" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Médiane A" Binding="{Binding Description}" Width="90"/>
+                                                    <DataGridTextColumn Header="Médiane B" Binding="{Binding Etat}" Width="90"/>
+                                                    <DataGridTextColumn Header="Écart" Binding="{Binding Info}" Width="150" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Maximum A" Binding="{Binding Avis}" Width="90"/>
+                                                    <DataGridTextColumn Header="Maximum B" Binding="{Binding Source}" Width="90"/>
+                                                    <DataGridTextColumn Header="Écart max." Binding="{Binding Cle}" Width="150" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Images par seconde -->
+                        <TabItem Header="Images par seconde">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Protocole de mesure"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Text="1. Même scène ou banc d’essai intégré au jeu, pour chaque réglage comparé.&#x0a;2. Console chaude : au moins 10 minutes de jeu avant la première passe.&#x0a;3. Sur secteur, limiteur d’images par seconde désactivé et affichage des fps d’Armoury Crate coupé pendant la mesure.&#x0a;4. Trois passes par réglage ; la médiane est retenue.&#x0a;5. Un écart inférieur à 3 % entre deux réglages n’est pas significatif."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="AMD Software : journal de performances (sans outil tiers)"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="1. Ouvrez AMD Software: Adrenalin Edition et cherchez « Metrics » (page « Performance Metrics »).&#x0a;2. Dans le volet des options de suivi, choisissez les mesures (Frame Rate, Frame Time, 99th% FPS, températures, puissance) et un intervalle (« Sampling Interval ») de 1 seconde.&#x0a;3. Démarrez l’enregistrement au doigt avec la commande « Start Logging » de cette page. Le raccourci Ctrl+Maj+L suppose un clavier : sur la console, utilisez la commande à l’écran (ou affectez ce raccourci à un bouton dans Armoury Crate SE).&#x0a;4. Jouez la scène de test, puis arrêtez l’enregistrement de la même façon.&#x0a;5. Revenez ici et appuyez sur « Analyser le dernier journal »."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Libellés tirés de l’article AMD DH3-038 (en anglais ; libellés français à vérifier). La présence de cette page avec le pilote fourni par ASUS et le format du fichier ne sont pas encore vérifiés sur la console. Dossier par défaut : C:\Users\&lt;nom&gt;\AppData\Local\AMD\CN. Si les colonnes ne sont pas reconnues, l’en-tête du fichier s’affiche : créez alors un relevé technique, qui en contient la première ligne, et joignez-y le fichier si possible."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesAmdAnalyser" Style="{StaticResource BoutonPrincipal}" Content="Analyser le dernier journal"/>
+                                                <Button x:Name="BtnMesAmdChoisir" Content="Choisir un fichier…"/>
+                                                <Button x:Name="BtnMesAmdOuvrir" Content="Ouvrir le dossier du journal"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtMesAmdResultat" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,4,0,0" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="PresentMon (outil tiers d’Intel, licence MIT, facultatif)"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="L’Optimiseur ne télécharge ni n’installe PresentMon. Cette carte ne s’active que si vous avez déposé vous-même l’exécutable console (fichier PresentMon-…-x64.exe, page des versions du dépôt officiel GameTechDev/PresentMon) dans C:\ProgramData\OptimiseurPC\outils. PresentMon observe les événements de présentation d’images de Windows sans s’injecter dans le jeu ; sa compatibilité avec chaque anti-triche n’est pas documentée."/>
+                                            <TextBlock x:Name="TxtMesPmEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Processus du jeu :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesPmProcessus" IsEditable="True" Width="320" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="32"/>
+                                                <Button x:Name="BtnMesPmActualiser" Content="Actualiser la liste"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <TextBlock Text="Durée de la capture :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesPmDuree" Width="160" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="32"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesPmLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer la capture"/>
+                                                <Button x:Name="BtnMesPmOutils" Content="Ouvrir le dossier outils"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtMesPmResultat" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,4,0,0" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Passes de cette séance"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Chaque analyse réussie (journal AMD ou PresentMon) ajoute une passe. Au bout de trois passes, la médiane est calculée. La liste est vidée à la fermeture de l’application."/>
+                                            <TextBox x:Name="TxtMesPasses" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" MaxHeight="300" VerticalScrollBarVisibility="Auto" Text="Aucune passe."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesPassesEffacer" Content="Effacer les passes"/>
+                                                <Button x:Name="BtnMesPassesCopier" Content="Copier les passes"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Diagnostic -->
+                        <TabItem Header="Diagnostic">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Rapports Windows"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Rapports produits par Windows (powercfg), enregistrés dans C:\ProgramData\OptimiseurPC\rapports puis ouverts dans le navigateur. Batterie : 14 derniers jours (usure, capacité, autonomie). Énergie : 60 secondes d’observation ; lancez-le au repos, sans jeu ni programme ouvert. Veille : décharge et activité pendant les périodes de veille (veille moderne seulement)."/>
+                                            <TextBlock x:Name="TxtDiagEtat" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnDiagBatterie" Content="Rapport de batterie"/>
+                                                <Button x:Name="BtnDiagEnergie" Content="Rapport d’énergie (60 s)"/>
+                                                <Button x:Name="BtnDiagVeille" Content="Rapport de veille"/>
+                                                <Button x:Name="BtnDiagOuvrirRapports" Content="Ouvrir le dossier des rapports"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Santé du SSD et des disques"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Compteurs de fiabilité lus par Windows : usure (en % de la durée de vie prévue), température, heures de fonctionnement, erreurs non corrigées. Une valeur vide signifie que le disque ne la communique pas."/>
+                                            <DataGrid x:Name="GrilleDiagSsd" Height="160" IsReadOnly="True">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Disque" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Type, bus, taille" Binding="{Binding Description}" Width="190" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="État" Binding="{Binding Etat}" Width="80"/>
+                                                    <DataGridTextColumn Header="Usure" Binding="{Binding Info}" Width="70"/>
+                                                    <DataGridTextColumn Header="Température" Binding="{Binding Avis}" Width="140" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Heures" Binding="{Binding Source}" Width="70"/>
+                                                    <DataGridTextColumn Header="Erreurs" Binding="{Binding Cle}" Width="120" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock x:Name="TxtDiagSsd" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                            <WrapPanel Margin="0,10,0,0">
+                                                <Button x:Name="BtnDiagSsd" Style="{StaticResource BoutonPrincipal}" Content="Lire la santé des disques"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="TRIM du SSD"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le TRIM permet au SSD de garder ses performances en écriture. Valeur lue : DisableDeleteNotify (0 = TRIM actif, 1 = TRIM désactivé). Aucune modification n’est proposée ici."/>
+                                            <TextBlock x:Name="TxtDiagTrim" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnDiagTrim" Content="Vérifier le TRIM"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Durée des derniers démarrages"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Événement 100 du journal Microsoft-Windows-Diagnostics-Performance/Operational. Windows ne l’écrit pas à chaque démarrage. « Après l’ouverture de session » : temps pendant lequel les programmes de démarrage se chargent encore."/>
+                                            <DataGrid x:Name="GrilleDiagDemarrages" Height="220" IsReadOnly="True">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Date" Binding="{Binding Nom}" Width="160"/>
+                                                    <DataGridTextColumn Header="Durée totale" Binding="{Binding Info}" Width="120"/>
+                                                    <DataGridTextColumn Header="Jusqu’au bureau" Binding="{Binding Etat}" Width="130"/>
+                                                    <DataGridTextColumn Header="Après l’ouverture de session" Binding="{Binding Description}" Width="*"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock x:Name="TxtDiagDemarrages" Style="{StaticResource Note}" Margin="0,6,0,6"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnDiagDemarrages" Content="Lire les derniers démarrages"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Chargeur et stockage -->
+                        <TabItem Header="Chargeur et stockage">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Le chargeur suffit-il en jeu ?"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="À lancer pendant une partie exigeante, en mode Turbo, sur secteur : l’état de la batterie est relevé toutes les 10 secondes pendant 3 minutes. Si la batterie se décharge sur plus de la moitié des relevés alors que le secteur est branché, le chargeur ou la station ne fournit pas assez. Les décharges brèves sont tolérées : la puce peut tirer jusqu’à 55 W pendant quelques secondes (mesure de presse). Repères mesurés par Chimolog : chargeur fourni de 65 W ; 52,3 W à la prise en Turbo 35 W."/>
+                                            <TextBlock x:Name="TxtStoChargeur" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnStoChargeur" Style="{StaticResource BoutonPrincipal}" Content="Vérifier le chargeur (3 min)"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Lecteurs et emplacement des jeux"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="ASUS impose NTFS pour installer des jeux sur la carte microSD, conseille au moins 512 Go et indique 2 To au maximum. Conseil : gros jeux AAA sur le SSD interne, jeux légers sur la carte. La colonne « Jeux » compte les jeux détectés par l’onglet Jeux."/>
+                                            <DataGrid x:Name="GrilleStoLecteurs" Height="200" IsReadOnly="True">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Lecteur" Binding="{Binding Nom}" Width="160" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Type" Binding="{Binding Description}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Système" Binding="{Binding Etat}" Width="75"/>
+                                                    <DataGridTextColumn Header="Taille" Binding="{Binding Info}" Width="90"/>
+                                                    <DataGridTextColumn Header="Libre" Binding="{Binding Source}" Width="90"/>
+                                                    <DataGridTextColumn Header="Jeux" Binding="{Binding Cle}" Width="55"/>
+                                                    <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock x:Name="TxtStoAlerte" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnStoActualiser" Style="{StaticResource BoutonPrincipal}" Content="Lire les lecteurs"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Débit séquentiel d’un lecteur"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Écrit un fichier temporaire de 256 Mo à la racine du lecteur, le relit sans passer par le cache de Windows, puis le supprime. Refusé si l’espace libre ne dépasse pas 1,25 Go. Chaque test use un peu une carte mémoire : ne le répétez pas sans raison. Repère : un utilisateur du forum ROG relève environ 97 Mo/s sur le lecteur de carte intégré (contre 150 à 170 Mo/s avec les mêmes cartes dans un lecteur USB), alors qu’ASUS annonce un lecteur UHS-II ; mesure communautaire, non confirmée. Lisez d’abord les lecteurs (carte ci-dessus)."/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Lecteur :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboStoLecteur" Width="320" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="32"/>
+                                                <Button x:Name="BtnStoDebit" Style="{StaticResource BoutonPrincipal}" Content="Mesurer le débit"/>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="TxtStoDebit" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Capteurs ASUS (expérimental) -->
+                        <TabItem Header="Capteurs ASUS">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Capteurs ASUS (expérimental, lecture seule)"/>
+                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Interface non documentée par ASUS, décrite par le projet libre G-Helper : un changement de micrologiciel peut la rendre muette ou fausse. L’Optimiseur n’y fait que des lectures (méthode DSTS) ; il n’écrit jamais dans le matériel. Les valeurs ne sont pas validées sur la ROG Xbox Ally X : comparez chacune au moniteur du Command Center."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Valeurs lues : température du processeur, vitesse des deux ventilateurs (unité probable : centaines de tours par minute), limites de puissance soutenue (SPL), lente (SPPT) et rapide (FPPT), mode de fonctionnement. Une fois l’option active, la mesure de session relève aussi la température et les ventilateurs (un relevé sur trois, soit toutes les 6 secondes)."/>
+                                            <CheckBox x:Name="ChkAsusActiver" Content="Activer la lecture des capteurs ASUS (expérimental)" Margin="0,0,0,10"/>
+                                            <TextBlock x:Name="TxtAsusEtat" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnAsusLire" Style="{StaticResource BoutonPrincipal}" Content="Lire les capteurs" IsEnabled="False"/>
+                                            </WrapPanel>
+                                            <DataGrid x:Name="GrilleAsusCapteurs" Height="250" IsReadOnly="True">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Capteur" Binding="{Binding Nom}" Width="230" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Valeur" Binding="{Binding Info}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Brut" Binding="{Binding Description}" Width="95"/>
+                                                    <DataGridTextColumn Header="État" Binding="{Binding Etat}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="À vérifier" Binding="{Binding Avis}" Width="200" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </TabItem>

@@ -1,0 +1,76 @@
+                <!-- ===================== JEUX ===================== -->
+                <TabItem x:Name="OngletJeux" Header="Jeux">
+                    <DockPanel Margin="12">
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Jeux détectés (Steam, Xbox / Game Pass y compris sur carte microSD, Epic, EA, Ubisoft, GOG, Battle.net). Choisissez une priorité puis un jeu : la fiche donne les réglages Armoury Crate, jeu et AMD Software, chacun avec sa fiabilité (mesuré, source secondaire, déduction). Sous-onglets : vos notes, et la sauvegarde des réglages du jeu."/>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBlock Text="Priorité :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                            <ComboBox x:Name="ComboPriorite" Width="330" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
+                            <Button x:Name="BtnJeuxDetecter" Style="{StaticResource BoutonPrincipal}" Content="Détecter les jeux"/>
+                            <Button x:Name="BtnJeuxCopier" Content="Copier la fiche"/>
+                            <Button x:Name="BtnJeuxExporter" Content="Exporter toutes les fiches"/>
+                            <CheckBox x:Name="ChkJeuxFicheAuto" Content="Afficher la fiche au lancement d’un jeu" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="4,0,8,8" ToolTip="Vérification toutes les 20 secondes, suspendue pendant les tâches de fond. Seul un jeu lancé après l’activation est reconnu."/>
+                        </WrapPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="480" MinWidth="280"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*" MinWidth="380"/>
+                            </Grid.ColumnDefinitions>
+                            <DataGrid x:Name="GrilleJeux" Grid.Column="0" SelectionMode="Single" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Jeu" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                    <DataGridTextColumn Header="Plateforme" Binding="{Binding Source}" Width="110"/>
+                                    <DataGridTextColumn Header="Lecteur" Binding="{Binding Info}" Width="58"/>
+                                    <DataGridTextColumn Header="MàJ" Binding="{Binding Avis}" Width="44"/>
+                                    <DataGridTextColumn Header="Fiche" Binding="{Binding Etat}" Width="82"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Columns" ToolTip="Glisser pour élargir la liste ou la fiche"/>
+                            <TabControl x:Name="TabJeuxDetail" Grid.Column="2">
+                                <TabItem Header="Fiche">
+                                    <TextBox x:Name="TxtFicheJeu" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12.5" Padding="10" Background="White" BorderBrush="#E5E7EB" Text="Sélectionnez un jeu dans la liste."/>
+                                </TabItem>
+                                <TabItem Header="Mes notes">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel Margin="10">
+                                            <TextBlock x:Name="TxtJeuxNoteJeu" Style="{StaticResource Titre}" TextWrapping="Wrap" Text="Sélectionnez un jeu dans la liste."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Vos réglages validés, les images par seconde constatées et le profil retenu après l’essai 35 W / 30 W (protocole dans la fiche). Enregistrés dans C:\ProgramData\OptimiseurPC\mes_jeux.json et affichés en tête de la fiche."/>
+                                            <TextBlock Text="Profil retenu après l’essai 35 W / 30 W :" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="ComboJeuxProfilRetenu" Width="360" HorizontalAlignment="Left" Margin="0,0,0,10" VerticalContentAlignment="Center">
+                                                <ComboBoxItem Content="Pas encore essayé" Tag="" IsSelected="True"/>
+                                                <ComboBoxItem Content="35 W : profil 1 « Turbo longue session »" Tag="35 W"/>
+                                                <ComboBoxItem Content="30 W : option silence (30/30/40 W)" Tag="30 W"/>
+                                            </ComboBox>
+                                            <TextBlock Text="Images par seconde constatées (moyenne, 1 % bas, scène, puissance) :" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtJeuxNoteFps" Padding="6" Margin="0,0,0,10"/>
+                                            <TextBlock Text="Réglages validés :" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtJeuxNoteReglages" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="220" VerticalScrollBarVisibility="Auto" Padding="6" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnJeuxEnregistrerNote" Style="{StaticResource BoutonPrincipal}" Content="Enregistrer mes notes" IsEnabled="False"/>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="TxtJeuxNoteEtat" Style="{StaticResource Note}" Text=""/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Sauvegarde des réglages">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel Margin="10">
+                                            <TextBlock Style="{StaticResource Titre}" Text="Réglages graphiques du jeu"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Copie horodatée du fichier de réglages du jeu dans C:\ProgramData\OptimiseurPC\sauvegardes\jeux. L’application ne modifie jamais ces réglages d’elle-même : la restauration se fait à votre demande, jeu fermé, après une sauvegarde de l’état actuel."/>
+                                            <TextBlock x:Name="TxtJeuxConfigEtat" TextWrapping="Wrap" Margin="0,0,0,10" Text="Sélectionnez un jeu dans la liste."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnJeuxSauverReglages" Style="{StaticResource BoutonPrincipal}" Content="Sauvegarder mes réglages" IsEnabled="False"/>
+                                                <Button x:Name="BtnJeuxOuvrirConfig" Content="Ouvrir le dossier de configuration" IsEnabled="False"/>
+                                            </WrapPanel>
+                                            <TextBlock Text="Sauvegarde à restaurer :" Margin="0,6,0,4"/>
+                                            <ComboBox x:Name="ComboJeuxSauvegardes" Width="360" HorizontalAlignment="Left" Margin="0,0,0,8" VerticalContentAlignment="Center"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnJeuxRestaurerReglages" Style="{StaticResource BoutonAttention}" Content="Restaurer" IsEnabled="False"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                            </TabControl>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>

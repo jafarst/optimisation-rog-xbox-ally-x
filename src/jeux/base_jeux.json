@@ -1,0 +1,1570 @@
+[
+ {
+  "nom": "Cyberpunk 2077",
+  "alias": [
+   "Cyberpunk 2077",
+   "Cyberpunk2077",
+   "cyberpunk",
+   "CP2077",
+   "Cyberpunk2077.exe"
+  ],
+  "steamAppId": 1091500,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité ; option : FSR 4.1 Qualité avec le pilote en préversion (image plus propre, environ 4 fps de moins)",
+  "preset": "Élevé (High)",
+  "reglagesCles": [
+   "Ray tracing désactivé",
+   "FSR Qualité, netteté 0,5",
+   "Flou de mouvement désactivé",
+   "Monter à Ultra seulement si les 1 % bas restent au-dessus de 30"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "Moyen + FSR Qualité : 53 fps moyens à 35 W, 40 à 17 W (mesuré, NoobFeed) ; PC Gamer à 35 W : Moyen natif 41 fps (1 % bas 34), avec mise à l'échelle 53 (44) (mesuré) ; Élevé + FSR Qualité : non mesuré, au-dessus de 30 attendu (déduction)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu",
+   "Chill via limiteur ACSE"
+  ],
+  "remarques": "Mesure directe NoobFeed (Xbox Ally X, 19/10/2025) : 1080p Moyen + FSR Qualité, 53 fps à 35 W, 40 fps à 17 W (1 % bas non publiés). Notebookcheck (Xbox Ally X, 35 W) : Ultra sans FSR 28 fps (min 22,7). X20 à 35 W : Low 52,7 / Medium 43,1 / High 33,4 / Ultra 29,3. FSR 4.1 coûte environ 4 fps contre FSR 2.1 (56,5 → 52,8 fps à 25 W, 1080p Balanced, test utilisateur) mais donne une image plus propre. La combinaison High + FSR Qualité reste une déduction.",
+  "sources": [
+   "https://www.notebookcheck.net/Full-screen-Xbox-experience-for-gaming-handhelds-Asus-ROG-Xbox-Ally-X-review.1139045.0.html",
+   "https://notebookcheck.net/A-stunning-OLED-screen-Asus-ROG-Xbox-Ally-X20-Gaming-Handheld-Review.1425337.0.html",
+   "https://www.tomshardware.com/video-games/console-gaming/asus-rog-xbox-ally-x-review",
+   "https://www.pcguide.com/news/rog-xbox-ally-x-handhelds-already-have-fsr-4-1-support-as-fans-test-early-driver-in-cyberpunk-2077-update-2-5/",
+   "https://www.noobfeed.com/hardware/fsr-rog-xbox-ally-image-quality",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally",
+   "https://www.pcgamer.com/hardware/handheld-gaming-pcs/xbox-ally-x-20-vs-xbox-ally-x-a-wickedly-bright-oled-screen-and-frosty-temps-make-for-a-begrudgingly-attractive-upgrade-for-the-asus-handheld/",
+   "https://www.pcgamingwiki.com/wiki/Cyberpunk_2077"
+  ],
+  "fiabilite": "mesuré (Moyen + FSR Qualité, 35 W) ; préréglage Élevé : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": [
+   {
+    "magasin": "tous",
+    "type": "fichier",
+    "chemin": "%LOCALAPPDATA%\\CD Projekt Red\\Cyberpunk 2077\\UserSettings.json",
+    "source": "PCGamingWiki (dossier de configuration, fichier UserSettings.json cité), consulté le 26/11/2026"
+   }
+  ],
+  "repliNuage": false
+ },
+ {
+  "nom": "Alan Wake 2",
+  "alias": [
+   "Alan Wake 2",
+   "AlanWake2",
+   "Alan Wake II",
+   "AlanWake2.exe"
+  ],
+  "steamAppId": null,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1280x720 (rendu interne 640x360)",
+  "upscaler": "FSR 2 (rendu 640x360)",
+  "preset": "Bas (Low)",
+  "reglagesCles": [
+   "Ray tracing désactivé",
+   "Preset Low",
+   "FSR 2 avec rendu 640x360"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "32 à 53 fps (mesuré, Tom's Hardware)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Graphismes hauts non tenables à 30 fps sur cet APU. Jeu absent de Steam (Epic Games Store), d'où steamAppId null. Précision de relecture : Tom's Hardware ne précise pas le préréglage de la mesure 32-53 fps ; le préréglage Bas provient d'un test sur batterie à 17 W.",
+  "sources": [
+   "https://www.tomshardware.com/video-games/console-gaming/asus-rog-xbox-ally-x-review"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": true
+ },
+ {
+  "nom": "Black Myth: Wukong",
+  "alias": [
+   "Black Myth Wukong",
+   "BlackMythWukong",
+   "b1",
+   "b1-Win64-Shipping.exe"
+  ],
+  "steamAppId": 2358720,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR, Super Resolution 67 à 75 %",
+  "preset": "Moyen (Medium) + textures Élevées",
+  "reglagesCles": [
+   "Textures High",
+   "Distance d'affichage High",
+   "Végétation Medium",
+   "Full Ray Tracing désactivé",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "Xbox Ally X à 35 W : 1080p Moyen natif 26 fps (1 % bas 19), avec mise à l'échelle 39 (30) (mesuré, PC Gamer) ; environ 37 fps (1080p Medium, 75 %, mesuré sur X20)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "RSR désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "PC Gamer (Xbox Ally X, 15/10/2026) : le natif ne tient pas 30 fps ; avec mise à l'échelle, 1 % bas à 30. ROG (Ally X) : Low + textures High, FSR 67 %, FG activé, environ 60 fps. NoobFeed (X20) : 1080p Medium 75 %, 37 fps, et FSR 4.1 n'apporte quasiment aucun écart de fps. FG désactivé car la base est inférieure aux 60 fps recommandés par AMD.",
+  "sources": [
+   "https://rog.asus.com/articles/rog-ally/black-myth-wukong-on-the-rog-ally-and-rog-ally-x-performance-guide--best-settings",
+   "https://www.noobfeed.com/hardware/fsr-rog-xbox-ally-image-quality",
+   "https://www.pcgamer.com/hardware/handheld-gaming-pcs/xbox-ally-x-20-vs-xbox-ally-x-a-wickedly-bright-oled-screen-and-frosty-temps-make-for-a-begrudgingly-attractive-upgrade-for-the-asus-handheld/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "15/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Indiana Jones and the Great Circle",
+  "alias": [
+   "Indiana Jones et le Cercle Ancien",
+   "Indiana Jones and the Great Circle",
+   "The Great Circle",
+   "TheGreatCircle",
+   "TheGreatCircle.exe"
+  ],
+  "steamAppId": 2677660,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité par défaut ; la mesure est en FSR Équilibré : y revenir si le jeu passe sous 30 fps (ou résolution dynamique du jeu)",
+  "preset": "Bas (Low), mesuré ; Moyen (Medium) à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Low (mesuré : 43 fps à 35 W en FSR Équilibré)",
+   "Essai : Medium + FSR Qualité, à garder si les 1 % bas restent au-dessus de 30",
+   "Plein écran",
+   "Texture pool adapté à 8 Go",
+   "Limiteur du jeu ou du Command Center (un seul)"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "Low + FSR Équilibré : 43 fps moyens à 35 W, 34 à 17 W (mesuré, NoobFeed) ; Medium + FSR Qualité : non mesuré (déduction)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Mesure directe NoobFeed (Xbox Ally X, 19/10/2025) : 1080p Low, FSR Équilibré, 43 fps à 35 W ; la source note moins de saccades liées à la mémoire vidéo que sur l'ancienne Ally. Ancienne Ally X à 30 W (gamegpu) : Medium dynamique 26 moy. / 24 min, Low dynamique 34 / 31. Windows Central (ancienne Ally X) : le jeu ne démarrerait qu'au TDP maximal (non confirmé ailleurs). Passage en Medium : essai, non mesuré.",
+  "sources": [
+   "https://en.gamegpu.com/test-gpu/action-fps-tps/indiana-jones-and-the-great-circle-test-na-asus-rog-ally-i-asus-rog-ally-x",
+   "https://www.windowscentral.com/gaming/best-handheld-settings-indiana-jones-and-the-great-circle-rog-ally-steam-deck",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally",
+   "https://news.xbox.com/en-us/2025/11/25/rog-xbox-ally-updates-improvements-november-2025/"
+  ],
+  "fiabilite": "mesuré (Low + FSR Équilibré, 35 W) ; Medium : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": true,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "DOOM: The Dark Ages",
+  "alias": [
+   "DOOM The Dark Ages",
+   "DOOMTheDarkAges",
+   "Doom Dark Ages",
+   "DOOMTheDarkAges.exe"
+  ],
+  "steamAppId": 3017860,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité (ou XeSS Qualité)",
+  "preset": "Réglages portables automatiques (mise à jour 2.2), puis textures et ombres relevées",
+  "reglagesCles": [
+   "Partir du preset auto 2.2",
+   "Résolution dynamique selon besoin",
+   "Flou de mouvement désactivé"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "id Software : Z2E environ 60 fps en 1080p à pleine puissance branché ; Club386 25 W XeSS Qualité 30-38 fps",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Digital Foundry (pré-série) : 540p→1080p, FSR 3 Performance, Low, DRS, environ 50 fps. NoobFeed : environ 20 fps de moins en Xbox Full Screen Experience qu'en Windows, contradiction avec HotHardware.",
+  "sources": [
+   "https://www.windowscentral.com/gaming/pc-gaming/doom-the-dark-ages-update-2-2-xbox-ally-x",
+   "https://www.club386.com/asus-rog-xbox-ally-x-review/",
+   "https://www.notebookcheck.net/Asus-ROG-Xbox-Ally-X-Digital-Foundry-cautions-gamers-as-handheld-console-s-performance-is-reportedly-uninspiring.1103840.0.html",
+   "https://www.noobfeed.com/hardware/xbox-full-screen-windows-aaa-performance",
+   "https://news.xbox.com/en-us/2025/11/25/rog-xbox-ally-updates-improvements-november-2025/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": null,
+  "profilXboxParDefaut": true,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Forza Horizon 5",
+  "alias": [
+   "Forza Horizon 5",
+   "ForzaHorizon5",
+   "FH5",
+   "ForzaHorizon5.exe"
+  ],
+  "steamAppId": 1551360,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Aucune nécessaire (mesure en natif avec MSAA 2x) ; FSR Qualité si besoin ; option : FSR 4.1 Qualité avec le pilote en préversion",
+  "preset": "Élevé (High) à Ultra",
+  "reglagesCles": [
+   "Preset High minimum (mesuré : 73 fps à 35 W avec MSAA 2x)",
+   "Monter vers Ultra tant que les minimums restent ≥ 40"
+  ],
+  "planFps": "plafond 40 fps (60 si stable)",
+  "fpsAttendus": "High + MSAA 2x : 73 fps moyens à 35 W, 60 à 17 W (mesuré, NoobFeed) ; High : 60 fps stables (Wccftech) ; préréglage Bas en 720p à 35 W : 117 fps (Club386)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "RSR désactivé"
+  ],
+  "remarques": "Mesure directe NoobFeed (Xbox Ally X, 19/10/2025) : 1080p High, MSAA 2x, 73 fps à 35 W : confirme la fiche. FSR 4.1 : environ +1 fps contre FSR 3 et panneaux plus lisibles (NoobFeed, X20, Moyen, mise à l'échelle Performance). Montée en Ultra avec plafond 40 : déduction. Les 117 fps de Club386 sont mesurés en préréglage Bas, 720p.",
+  "sources": [
+   "https://www.club386.com/asus-rog-xbox-ally-x-review/",
+   "https://wccftech.com/review/asus-rog-xbox-ally-x-this-is-an-xbox/",
+   "https://www.noobfeed.com/hardware/fsr-rog-xbox-ally-image-quality",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally",
+   "https://news.xbox.com/en-us/2025/11/25/rog-xbox-ally-updates-improvements-november-2025/",
+   "https://www.pcgamingwiki.com/wiki/Forza_Horizon_5"
+  ],
+  "fiabilite": "mesuré (High + MSAA 2x, 35 W) ; Ultra : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": true,
+  "asd": null,
+  "configFichier": [
+   {
+    "magasin": "Xbox / Game Pass",
+    "type": "fichier",
+    "chemin": "%LOCALAPPDATA%\\Packages\\Microsoft.624F8B84B80_8wekyb3d8bbwe\\LocalCache\\Local\\User_GamingLocalStorageDirectory\\ConnectedStorage\\ForzaUserConfigSelections\\UserConfigSelections",
+    "source": "PCGamingWiki, consulté le 26/11/2026 (format non documenté)"
+   },
+   {
+    "magasin": "Steam",
+    "type": "dossier",
+    "chemin": "%LOCALAPPDATA%\\ForzaHorizon5\\User_SteamLocalStorageDirectory\\ConnectedStorage\\ForzaUserConfigSelections",
+    "source": "PCGamingWiki, consulté le 26/11/2026 (dossier seulement, nom de fichier non documenté)"
+   }
+  ],
+  "repliNuage": false
+ },
+ {
+  "nom": "Forza Horizon 6",
+  "alias": [
+   "Forza Horizon 6",
+   "ForzaHorizon6",
+   "FH6",
+   "ForzaHorizon6.exe"
+  ],
+  "steamAppId": 2483190,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3.1.5 Qualité",
+  "preset": "Élevé (High)",
+  "reglagesCles": [
+   "Anticrénelage désactivé (FSR reconstruit)",
+   "Flou de mouvement court",
+   "Plein écran"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "60 fps stables, mi-50 en ville dense (High + FSR Qualité, 35 W)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "RSR désactivé"
+  ],
+  "remarques": "Avec un plafond 40, la marge permet de monter certains réglages vers Ultra (déduction). NoobFeed a dû passer en Medium + FSR Balanced pour viser 60 fps en ville. GameTechPlanet (relayé par WindowsForum, 18/11/2026), Xbox Ally X, réglages non précisés : 34 fps à 17 W, 42 fps à 25 W.",
+  "sources": [
+   "https://www.noobfeed.com/articles/forza-horizon-6-rog-ally-x-1080p-60-fps",
+   "https://windowsforum.com/news/rog-xbox-ally-x20-vs-ally-x-cooler-thermals-oled-upgrade-and-modest-fps-gains.453021/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": "18/11/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Clair Obscur: Expedition 33",
+  "alias": [
+   "Clair Obscur Expedition 33",
+   "Expedition 33",
+   "Expedition33",
+   "Sandfall",
+   "SandFall-Win64-Shipping.exe"
+  ],
+  "steamAppId": 1903340,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "TSR ou FSR Balanced",
+  "preset": "Bas à Moyen (Low/Medium)",
+  "reglagesCles": [
+   "Preset Low, quelques réglages Medium",
+   "Upscaling Balanced"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "27 à 30 fps (1080p Low TSR, pré-série) ; mi-20 à 30 en monde ouvert",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Graphismes hauts non tenables à 30 fps. Un YouTubeur rapporte 30-60 fps en réglages proches de ceux par défaut (scène non précisée).",
+  "sources": [
+   "https://www.notebookcheck.net/Asus-ROG-Xbox-Ally-X-Digital-Foundry-cautions-gamers-as-handheld-console-s-performance-is-reportedly-uninspiring.1103840.0.html",
+   "https://www.noobfeed.com/hardware/xbox-full-screen-windows-aaa-performance",
+   "https://www.purexbox.com/news/2025/10/seven-games-tested-on-rog-xbox-ally-x-in-45-minutes-of-impressive-pre-release-footage"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": true
+ },
+ {
+  "nom": "Assassin's Creed Shadows",
+  "alias": [
+   "Assassin's Creed Shadows",
+   "Assassins Creed Shadows",
+   "ACShadows",
+   "AC Shadows",
+   "ACShadows.exe"
+  ],
+  "steamAppId": 3159330,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité d'abord (choix par défaut, non mesuré pour ce jeu) ; si le jeu passe sous 30 fps : Équilibré, puis Performance (réglage de la mesure)",
+  "preset": "Bas (Low), mesuré",
+  "reglagesCles": [
+   "RTGI : Diffuse Everywhere (ou Hideout Only si trop lourd)",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps ; 40 à essayer (44 fps moyens et 1 % bas 33 mesurés en FSR Performance)",
+  "fpsAttendus": "Low + FSR 2 Performance : 44 fps moyens, 1 % bas 33, à 35 W ; 34 fps (1 % bas 26) à 17 W (mesuré, NoobFeed) ; FSR Qualité : non mesuré",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Mesure directe NoobFeed (Xbox Ally X, 19/10/2025) : 1080p Low, FSR 2 Performance, 44 fps (1 % bas 33) à 35 W. Avec FSR Qualité, les 1 % bas risquent de passer sous 30 (déduction) : revenir vers Performance si besoin. Windows Central (ancienne Ally X) : 1080p Low, FSR Performance, FG activé, 41 fps (23 sans FG), 5,6 Go de VRAM utilisés. FG désactivé ici car la base est inférieure au seuil AMD de 60 fps.",
+  "sources": [
+   "https://www.windowscentral.com/gaming/assassins-creed-shadows-on-gaming-handhelds",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré (Low + FSR Performance, 35 W) ; FSR Qualité : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Monster Hunter Wilds",
+  "alias": [
+   "Monster Hunter Wilds",
+   "MonsterHunterWilds",
+   "MH Wilds",
+   "MHWilds",
+   "MonsterHunterWilds.exe"
+  ],
+  "steamAppId": 2246340,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Balanced",
+  "preset": "Bas à Moyen (personnalisé)",
+  "reglagesCles": [
+   "Distance de rendu High",
+   "Ombres basses",
+   "Génération d'images désactivée",
+   "Netteté FSR 0,5"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "30 à 40 fps en réglages personnalisés (Xbox Ally X, YouTubeur)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "The Backdash (Ally) : FSR 3 Ultra Performance + FG obligatoire, 40-60 fps, VRAM 8 Go sur Ally X. Sans FG, chutes sous 30 possibles. FG désactivé : déduction (seuil AMD).",
+  "sources": [
+   "https://www.purexbox.com/news/2025/10/seven-games-tested-on-rog-xbox-ally-x-in-45-minutes-of-impressive-pre-release-footage",
+   "https://thebackdash.com/tech/best-monster-hunter-wilds-settings-for-the-rog-ally/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Kingdom Come: Deliverance II",
+  "alias": [
+   "Kingdom Come Deliverance II",
+   "Kingdom Come Deliverance 2",
+   "KingdomComeDeliverance2",
+   "KCD2",
+   "KingdomCome.exe"
+  ],
+  "steamAppId": 1771300,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité",
+  "preset": "Moyen (Medium), mesuré ; personnages et végétation Élevés à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Medium (mesuré : 46 fps à 35 W)",
+   "Essai : personnages High, végétation High",
+   "Plein écran",
+   "VSync désactivée si VRR"
+  ],
+  "planFps": "plafond 30 fps ; 40 envisageable (46 fps moyens mesurés)",
+  "fpsAttendus": "Medium + FSR Qualité : 46 fps moyens à 35 W, 36 à 17 W (mesuré, NoobFeed) ; avec personnages et végétation High : non mesuré (déduction)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Mesure directe NoobFeed (Xbox Ally X, 19/10/2025) : 1080p Medium, FSR Qualité, 46 fps à 35 W (1 % bas non publiés). TechPowerUp (ancienne Ally) : 900p FSR Qualité Medium + végétation et personnages High, 25-30 W, du bas 30 au début 50. Windows Central utilise AFMF 2 sur une base de 23-30 fps, contraire au seuil AMD.",
+  "sources": [
+   "https://www.windowscentral.com/gaming/kingdom-come-deliverance-ii-gaming-handheld-guide",
+   "https://techpowerup.com/review/kingdom-come-deliverance-2-steam-deck-rog-ally-fps-performance-benchmark/7.html",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré (Medium + FSR Qualité, 35 W) ; réglages High : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Gears of War: Reloaded",
+  "alias": [
+   "Gears of War Reloaded",
+   "GearsOfWarReloaded",
+   "Gears Reloaded"
+  ],
+  "steamAppId": 2523720,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité",
+  "preset": "Élevé (High)",
+  "reglagesCles": [
+   "Textures High",
+   "Preset High"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "60 fps sans puissance maximale (Xbox Ally X, YouTubeur)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "RSR désactivé"
+  ],
+  "remarques": "PC Gamer (ancienne Ally 15 W, Low + textures Medium, FSR Balanced) : 60 fps dans les couloirs, moins de 40 en zone ouverte. Passage en High : déduction. Shaders précompilés déjà actifs sur la console en novembre 2025 (Windows Central, 10/11/2025).",
+  "sources": [
+   "https://www.purexbox.com/news/2025/10/seven-games-tested-on-rog-xbox-ally-x-in-45-minutes-of-impressive-pre-release-footage",
+   "https://www.pcgamer.com/hardware/gears-of-war-reloaded-pc-performance-the-updated-graphics-are-easy-work-for-any-desktop-gpu-from-the-past-six-years-but-theyre-still-enough-to-give-handhelds-grief",
+   "https://news.xbox.com/2026/04/30/rog-xbox-ally-update-docking-library-vibration-auto-sr/",
+   "https://www.windowscentral.com/gaming/xbox/xbox-ally-2026-update-roadmap-improvements-next-gen"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": true,
+  "asd": true,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "ELDEN RING",
+  "alias": [
+   "Elden Ring",
+   "ELDEN RING",
+   "eldenring",
+   "Shadow of the Erdtree",
+   "eldenring.exe"
+  ],
+  "steamAppId": 1245620,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Aucun en 1080p ; le guide ROG utilise RSR seulement en 720p",
+  "preset": "Élevé (High)",
+  "reglagesCles": [
+   "Preset High",
+   "Limiteur ACSE à 30 ou 40"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "plus de 30 fps en High (Xbox Ally X, YouTubeur) ; 40-50 en mélange Low/Medium (ROG, Z1E)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé en 1080p",
+   "RIS 10-20 % optionnel",
+   "AFMF désactivé"
+  ],
+  "remarques": "75 °C relevés en High (YouTubeur). Le guide ROG de 2024 concerne l'ancien Z1 Extreme.",
+  "sources": [
+   "https://www.purexbox.com/news/2025/10/seven-games-tested-on-rog-xbox-ally-x-in-45-minutes-of-impressive-pre-release-footage",
+   "https://rog.asus.com/in/articles/rog-ally/elden-ring-on-the-rog-ally-performance-guide--best-settings/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "ELDEN RING NIGHTREIGN",
+  "alias": [
+   "Elden Ring Nightreign",
+   "ELDEN RING NIGHTREIGN",
+   "Nightreign",
+   "nightreign.exe"
+  ],
+  "steamAppId": 2622380,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Aucun",
+  "preset": "Élevé (High)",
+  "reglagesCles": [
+   "Preset High"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "plus de 30 fps en High (Xbox Ally X, YouTubeur)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "RIS 10-20 % optionnel"
+  ],
+  "remarques": "HotHardware : la Xbox Ally X dépasse l'ancienne ROG Ally X en moyenne et en 1 % low (valeurs non lisibles dans le texte).",
+  "sources": [
+   "https://www.purexbox.com/news/2025/10/seven-games-tested-on-rog-xbox-ally-x-in-45-minutes-of-impressive-pre-release-footage",
+   "https://hothardware.com/reviews/asus-rog-xbox-ally-x-review?page=3"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Red Dead Redemption 2",
+  "alias": [
+   "Red Dead Redemption 2",
+   "RDR2",
+   "RedDeadRedemption2",
+   "RDR2.exe"
+  ],
+  "steamAppId": 1174180,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 2 Qualité",
+  "preset": "Personnalisé (textures Ultra, mélange High/Medium)",
+  "reglagesCles": [
+   "Textures Ultra",
+   "Ombres Medium à High",
+   "SSAO Medium",
+   "Volumétrie Low à Medium",
+   "Géométrie LOD 10/10",
+   "API DirectX 12 ou Vulkan"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "Z1E 2023 : 40-50 fps avec réglages optimisés FSR Qualité ; Xbox Ally X : 66 fps en 720p « favor performance » (batterie)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Wccftech se contredit (texte environ 40 fps à 17 W en Ultra, capture 69,85 fps de moyenne). Montée en High : déduction. Le jeu réinitialise system.xml après un changement de carte graphique, sauf argument -ignoreDifferentVideoCard (PCGamingWiki) : sauvegarder ses réglages avant une mise à jour du pilote est utile.",
+  "sources": [
+   "https://rog.asus.com/za/articles/rog-ally/red-dead-redemption-2-on-the-rog-ally-performance-guide--best-settings/",
+   "https://www.tomshardware.com/video-games/console-gaming/asus-rog-xbox-ally-x-review",
+   "https://wccftech.com/review/asus-rog-xbox-ally-x-this-is-an-xbox/",
+   "https://www.pcgamingwiki.com/wiki/Red_Dead_Redemption_2"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": [
+   {
+    "magasin": "tous",
+    "type": "dossier",
+    "chemin": "%USERPROFILE%\\Documents\\Rockstar Games\\Red Dead Redemption 2\\Settings",
+    "source": "PCGamingWiki, consulté le 26/11/2026 (dont system.xml)"
+   },
+   {
+    "magasin": "tous",
+    "type": "dossier",
+    "chemin": "%DOCUMENTS%\\Rockstar Games\\Red Dead Redemption 2\\Settings",
+    "source": "même dossier si Documents est déplacé (OneDrive) : déduction"
+   }
+  ],
+  "repliNuage": false
+ },
+ {
+  "nom": "God of War Ragnarök",
+  "alias": [
+   "God of War Ragnarok",
+   "God of War Ragnarök",
+   "GoWR",
+   "GoWR.exe"
+  ],
+  "steamAppId": 2322010,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3.1 Qualité",
+  "preset": "Personnalisé (textures High, éclairage High, reste Medium)",
+  "reglagesCles": [
+   "Textures High",
+   "Éclairage High",
+   "Filtrage anisotrope Ultra",
+   "Ombres Low à Medium",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "40-50 fps (Ally/Ally X, FSR Qualité, sans FG)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "ROG : FG activé, 60-80 fps ; VRAM d'au moins 6 Go pour les textures High. Relèvement des réglages sur Xbox Ally X : déduction.",
+  "sources": [
+   "https://rog.asus.com/us/articles/rog-ally/god-of-war-ragnarok-on-the-rog-ally-and-rog-ally-x-performance-guide--best-settings/"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Marvel's Spider-Man 2",
+  "alias": [
+   "Marvel's Spider-Man 2",
+   "Spider-Man 2",
+   "SpiderMan2",
+   "Spider-Man2.exe"
+  ],
+  "steamAppId": 2651280,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité",
+  "preset": "Moyen à Élevé",
+  "reglagesCles": [
+   "Preset Medium, textures High si la VRAM le permet",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "plus de 40 fps en Medium + FSR (Xbox Ally X)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Test d'ElAnalistaDeBits relayé par Tech4Gamers : 80 fps avec FG. Montée vers High : déduction.",
+  "sources": [
+   "https://tech4gamers.com/xbox-ally-x-spider-man-2/"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Battlefield 6",
+  "alias": [
+   "Battlefield 6",
+   "Battlefield™ 6",
+   "BF6",
+   "bf6.exe"
+  ],
+  "steamAppId": 2807960,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée, à régler avant de lancer le jeu",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité",
+  "preset": "Bas à Moyen",
+  "reglagesCles": [
+   "Preset Low/Medium",
+   "Ne pas changer le TDP en partie (anti-triche)"
+  ],
+  "planFps": "plafond 60 fps en multijoueur",
+  "fpsAttendus": "environ 60 fps fluctuants en 1080p Low + FSR ; Ally X 45-55",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Jeu compétitif : l'objectif 30 fps « beauté » ne s'applique pas. Tests de YouTubeurs sur matériel de pré-série. Génération NT mélange Ally X et Xbox Ally X.",
+  "sources": [
+   "https://www.generation-nt.com/actualites/battlefield-6-rog-ally-x-console-portable-steam-deck-performance-fps-2064268",
+   "https://www.windowscentral.com/gaming/xbox/how-to-change-xbox-ally-tdp-settings"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Call of Duty: Black Ops 6",
+  "alias": [
+   "Call of Duty Black Ops 6",
+   "Black Ops 6",
+   "BO6",
+   "cod.exe",
+   "Black Ops 7"
+  ],
+  "steamAppId": 4384550,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée, à régler avant de lancer le jeu",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité",
+  "preset": "Personnalisé (guide ROG)",
+  "reglagesCles": [
+   "Textures Normal (Ally X ou VRAM 6 Go et plus)",
+   "Tessellation Near ou All",
+   "Ombres High",
+   "Shaders Low",
+   "Résolution dynamique désactivée",
+   "VRAM Scale Target 80"
+  ],
+  "planFps": "plafond 60 fps en multijoueur, 40 en campagne",
+  "fpsAttendus": "environ 60 fps sans FG, environ 90 avec FG (Z1E)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Guide ROG publié pour Ally et Ally X ; la Xbox Ally X a de la marge en plus. Campagne avec des réglages plus élevés et un plafond 40 : déduction. Black Ops 7 a succédé à ce jeu (profil de jeu par défaut Xbox cité dès le 25/11/2025) : aucune mesure trouvée ; une fiche « données insuffisantes » lui est consacrée.",
+  "sources": [
+   "https://rog.asus.com/no/articles/rog-ally/call-of-duty-modern-warfare-ii-on-the-rog-ally-performance-guide--best-settings/",
+   "https://news.xbox.com/en-us/2025/11/25/rog-xbox-ally-updates-improvements-november-2025/"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": true,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Borderlands 4",
+  "alias": [
+   "Borderlands 4",
+   "Borderlands4",
+   "BL4",
+   "Borderlands4.exe"
+  ],
+  "steamAppId": 1285190,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1280x720",
+  "upscaler": "FSR Performance",
+  "preset": "Bas (Low)",
+  "reglagesCles": [
+   "Preset Low",
+   "FSR Performance",
+   "Génération d'images déconseillée (instable selon la source)"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "40-50 fps sur HX 370 (même iGPU) à 54 W ; moins à 35 W (déduction)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Deux essais existent sur Xbox Ally X, tous deux avec génération d'images : 900p Low sous SteamOS à 35 W (passages sous 60 fps) et 1080p Low à 45 W imposés par un outil tiers, hors réglage ASUS (jouable, artefacts) (NoobFeed, 31/10/2025 et 26/10/2025). La base sans génération d'images reste inconnue. Test indirect : mini-PC Ryzen AI 9 HX 370 (même circuit graphique) à 54 W. Graphismes hauts non tenables.",
+  "sources": [
+   "https://www.windowscentral.com/hardware/handheld-gaming-pc/borderlands-4-on-xbox-ally-x-my-unscientific-testing",
+   "https://www.noobfeed.com/hardware/steamos-rog-xbox-ally-x-vs-steam-deck-oled",
+   "https://www.noobfeed.com/articles/rog-xbox-allyx-dock-mode-performance"
+  ],
+  "fiabilite": "déduction (base sans génération d'images inconnue)",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": true
+ },
+ {
+  "nom": "Avowed",
+  "alias": [
+   "Avowed",
+   "Avowed.exe"
+  ],
+  "steamAppId": 2457220,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité, netteté 0 %",
+  "preset": "Bas à Moyen + distance d'affichage Élevée",
+  "reglagesCles": [
+   "Distance d'affichage High",
+   "Ray tracing désactivé",
+   "Flou de mouvement 20 %",
+   "FOV 90"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "Ally X 900p FSR Qualité Low : 36-40 fps, creux à 30",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "AFMF ne fonctionne pas avec la version Xbox App / Game Pass sans modifier l'exécutable (Windows Central). Passage en 1080p sur Xbox Ally X : déduction.",
+  "sources": [
+   "https://windowscentral.com/gaming/avowed-gaming-handheld-guide"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "The Elder Scrolls IV: Oblivion Remastered",
+  "alias": [
+   "Oblivion Remastered",
+   "OblivionRemastered",
+   "The Elder Scrolls IV Oblivion Remastered",
+   "OblivionRemastered.exe"
+  ],
+  "steamAppId": 2623190,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR Qualité",
+  "preset": "Moyen (Medium)",
+  "reglagesCles": [
+   "Génération d'images désactivée",
+   "VSync selon VRR"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "Ally X 1080p Low FSR Balanced : environ 50 (40-60) ; FSE : milieu des 60 (réglages inconnus)",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Passage Low→Medium et Balanced→Quality avec la marge Xbox Ally X : déduction.",
+  "sources": [
+   "https://www.windowscentral.com/gaming/pc-gaming/can-i-play-the-elder-scrolls-iv-oblivion-remastered-on-gaming-handhelds",
+   "https://www.noobfeed.com/hardware/xbox-full-screen-windows-aaa-performance"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Crimson Desert",
+  "alias": [
+   "Crimson Desert",
+   "CrimsonDesert",
+   "CrimsonDesert.exe"
+  ],
+  "steamAppId": 3321460,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Performance",
+  "preset": "Bas (Low) + textures Moyennes",
+  "reglagesCles": [
+   "Textures Medium",
+   "Ray tracing désactivé",
+   "Génération d'images déconseillée en 1080p"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "30 à 50 fps (25 W) ; 35 W non testé",
+  "vram": "8 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "NoobFeed a dû revenir à un pilote d'octobre (les pilotes plus récents gelaient le jeu au moment du test). Graphismes hauts non tenables. Le 720p est jugé le plus stable.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-xbox-ally-x-crimson-desert-benchmark"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": true
+ },
+ {
+  "nom": "Resident Evil Requiem",
+  "alias": [
+   "Resident Evil Requiem",
+   "RESIDENT EVIL requiem",
+   "RE Requiem",
+   "re9"
+  ],
+  "steamAppId": 3764200,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Upscaling du jeu en Balanced",
+  "preset": "Personnalisé",
+  "reglagesCles": [
+   "Ray tracing désactivé (ou Normal si ≥ 30 fps)",
+   "Hair Strands désactivé",
+   "Flou de mouvement désactivé",
+   "CPU Boost du jeu désactivé"
+  ],
+  "planFps": "plafond 40 fps",
+  "fpsAttendus": "20 W, 720p, upscaling Performance, sans RT : 55-60 fps ; RT Normal + 10 Go : environ 30 en extérieur, 40 en intérieur",
+  "vram": "10 Go",
+  "amd": [
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu",
+   "RIS 80 % selon la source (déconseillé au-delà de 20 % par ROG)"
+  ],
+  "remarques": "Contradiction sur la netteté : NoobFeed utilise RIS à 80 %, ROG conseille 10-20 %. La transposition en 1080p Balanced à 35 W est une déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/xbox-ally-x-ray-tracing-performance",
+   "https://rog.asus.com/articles/guides/fsr-vs-rsr-vs-ris-using-the-rog-allys-upscaling-and-sharpening-features"
+  ],
+  "fiabilite": "déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 20,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Hogwarts Legacy",
+  "alias": [
+   "Hogwarts Legacy",
+   "HogwartsLegacy",
+   "L'Héritage de Poudlard",
+   "HogwartsLegacy.exe"
+  ],
+  "steamAppId": 990080,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité (réglage de la mesure) ; option : FSR 4.1 Qualité avec le pilote en préversion si le jeu le permet",
+  "preset": "Moyen (Medium), mesuré ; Élevé (High) à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Medium (mesuré : 44 fps à 35 W)",
+   "Essai : textures puis ombres en High, à garder si les 1 % bas restent au-dessus de 30",
+   "Ray tracing désactivé",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "Medium + FSR Qualité : 44 fps moyens à 35 W, 38 à 17 W (mesuré, NoobFeed ; 1 % bas non publiés)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "NoobFeed note une cadence plus régulière que sur l'ancienne ROG Ally, sans chiffrer les 1 % bas. Un autre essai (vidéaste relayé par Tom's Hardware, réglages non précisés) donne 60 fps à 35 W en mode Xbox. Passage en High : déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally",
+   "https://www.tomshardware.com/video-games/handheld-gaming/rog-xbox-ally-runs-better-on-linux-than-the-windows-it-ships-with-new-test-shows-up-to-32-percent-higher-fps-with-more-stable-framerates-and-quicker-sleep-resume-times"
+  ],
+  "fiabilite": "mesuré (Medium + FSR Qualité, 35 W) ; High : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "The Last of Us Part II Remastered",
+  "alias": [
+   "The Last of Us Part II Remastered",
+   "The Last of Us Part II",
+   "TLOU Part II",
+   "TLOU2"
+  ],
+  "steamAppId": 2531310,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité par défaut ; la mesure est en FSR Équilibré : y revenir si le jeu passe sous 30 fps ; option : FSR 4.1 avec le pilote en préversion",
+  "preset": "Moyen (Medium), mesuré ; Élevé à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Medium (mesuré : 43 fps à 35 W en FSR Équilibré)",
+   "Essai : FSR Qualité, puis textures High",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "Medium + FSR Équilibré : 43 fps moyens à 35 W ; 36 fps (1 % bas 30) à 17 W (mesuré, NoobFeed)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "NoobFeed attribue la stabilité à la mémoire plus grande de la Xbox Ally X (le texte se contredit sur la quantité). FSR Qualité et réglages High : déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré (Medium + FSR Équilibré, 35 W) ; FSR Qualité et High : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Diablo IV",
+  "alias": [
+   "Diablo IV",
+   "Diablo 4",
+   "DiabloIV",
+   "Diablo IV.exe"
+  ],
+  "steamAppId": 2344520,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité (réglage de la mesure) ; option : FSR 4.1 avec le pilote en préversion",
+  "preset": "Moyen (Medium), mesuré ; Élevé (High) à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Medium (mesuré : 66 fps à 35 W)",
+   "Monter vers High tant que les 1 % bas restent au-dessus de 40",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 40 fps (60 si stable)",
+  "fpsAttendus": "Medium + FSR Qualité : 66 fps moyens à 35 W ; 59 fps (1 % bas 45) à 17 W (mesuré, NoobFeed)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Marge importante en Medium : niveau atteignable en High non mesuré (déduction). PurePC publie aussi des graphiques pour ce jeu, non exploités.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré (Medium + FSR Qualité, 35 W) ; High : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Shadow of the Tomb Raider",
+  "alias": [
+   "Shadow of the Tomb Raider",
+   "Shadow of the Tomb Raider Definitive Edition",
+   "ShadowOfTheTombRaider",
+   "SOTTR.exe"
+  ],
+  "steamAppId": 750920,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Natif dans la mesure (aucune mise à l'échelle indiquée) ; celle du jeu en Qualité si besoin",
+  "preset": "Moyen (Medium), mesuré ; Élevé à essayer",
+  "reglagesCles": [
+   "Partir du préréglage Medium (mesuré : 50 fps à 35 W)",
+   "Essai : préréglage High, à garder si les 1 % bas restent au-dessus de 30",
+   "Ray tracing désactivé"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "Medium : 50 fps moyens à 35 W ; 44 fps (1 % bas 31) à 17 W (mesuré, NoobFeed)",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Cadence jugée plus régulière qu'avec l'ancienne ROG Ally. Passage en High : déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré (Medium, 35 W) ; High : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "19/10/2025",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Baldur's Gate 3",
+  "alias": [
+   "Baldur's Gate 3",
+   "Baldurs Gate 3",
+   "BaldursGate3",
+   "bg3.exe",
+   "bg3_dx11.exe"
+  ],
+  "steamAppId": 1086940,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Natif dans la mesure ; mise à l'échelle du jeu en Qualité si les combats passent sous 30 fps",
+  "preset": "Ultra (mesuré en natif) ; Élevé si les 1 % bas passent sous 30",
+  "reglagesCles": [
+   "Préréglage Ultra : 32,5 fps moyens mesurés en natif",
+   "Si la ville ou les combats descendent sous 30 : préréglage High, ou mise à l'échelle en Qualité",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "1080p Ultra natif, Turbo sur secteur : 32,5 fps moyens (mesuré, Notebookcheck) ; X20 : 29,8 fps, minimum 24,9",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Notebookcheck ne publie pas de minimum pour la Xbox Ally X ; sur la X20 (autre modèle de la même gamme), le minimum descend à 24,9 fps : la moyenne de 32,5 laisse peu de marge. Ultra + mise à l'échelle Qualité ou High natif : déduction.",
+  "sources": [
+   "https://notebookcheck.net/A-stunning-OLED-screen-Asus-ROG-Xbox-Ally-X20-Gaming-Handheld-Review.1425337.0.html"
+  ],
+  "fiabilite": "mesuré (Ultra natif, Turbo sur secteur) ; variantes : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "16/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Grand Theft Auto V Legacy",
+  "alias": [
+   "Grand Theft Auto V",
+   "Grand Theft Auto V Legacy",
+   "GTA V",
+   "GTA5",
+   "GTA5.exe"
+  ],
+  "steamAppId": 271590,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "Aucune dans la mesure (natif, MSAA 4x)",
+  "preset": "Réglages maximum (mesuré) ; anticrénelage MSAA à baisser en premier",
+  "reglagesCles": [
+   "Mesure : réglages maximum, MSAA 4x, filtrage anisotrope 16x : 31,1 fps moyens",
+   "Si le jeu passe sous 30 : MSAA 4x vers 2x ou FXAA en premier (déduction)",
+   "Ensuite : herbe et ombres d'un cran (déduction)"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "1080p réglages maximum, MSAA 4x, AF 16x, Turbo sur secteur : 31,1 fps moyens, 1 % bas 19,2 (mesuré, Notebookcheck) ; X20 : 34,7",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Les 1 % bas mesurés (19,2 fps) sont nettement sous 30 : baisser l'anticrénelage d'abord (déduction). La version Enhanced est une autre édition, non mesurée sur la console : elle a sa propre fiche « données insuffisantes ».",
+  "sources": [
+   "https://notebookcheck.net/A-stunning-OLED-screen-Asus-ROG-Xbox-Ally-X20-Gaming-Handheld-Review.1425337.0.html"
+  ],
+  "fiabilite": "mesuré (réglages maximum, Turbo sur secteur) ; réglages conseillés : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 35,
+  "mesureDate": "16/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "ARC Raiders",
+  "alias": [
+   "ARC Raiders",
+   "ARCRaiders"
+  ],
+  "steamAppId": 1808500,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR 3 Qualité par défaut ; la mesure est en FSR 3 Équilibré (y revenir si besoin)",
+  "preset": "Moyen (Medium), mesuré à 17 et 25 W ; Élevé à essayer à 35 W",
+  "reglagesCles": [
+   "Partir de Medium + FSR 3 (mesuré : 62 à 69 fps sans plafond à 25 W)",
+   "À 35 W : essayer High, puis FSR Qualité (déduction)",
+   "Ne pas modifier le profil de puissance pendant une partie en ligne"
+  ],
+  "planFps": "plafond 40 fps ; 60 si les 1 % bas le permettent (jeu en ligne)",
+  "fpsAttendus": "1080p Medium + FSR 3 Équilibré : 45 à 50 fps à 17 W, 62 à 69 fps sans plafond à 25 W (NoobFeed, 1 % bas non publiés) ; 35 W non testé",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Appareil désigné « ROG Ally X avec Z2 Extreme » par la source (modèle Xbox implicite) ; essai sur batterie. Cadence jugée régulière en combat, sans saccade marquée. Passage en High à 35 W : déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/arc-raiders-rog-ally-x-performance"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": "02/02/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "PRAGMATA",
+  "alias": [
+   "PRAGMATA",
+   "Pragmata"
+  ],
+  "steamAppId": 3357650,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080 (900p jugé bon compromis par la source)",
+  "upscaler": "FSR 3 Performance dans la mesure ; à 35 W, essayer Équilibré puis Qualité (déduction)",
+  "preset": "Personnalisé (source) : éclairage du monde au minimum, maillage moyen, textures High",
+  "reglagesCles": [
+   "Textures High (réserve de 2 Go), filtrage 8x",
+   "Maillage Medium, cache d'ombres activé, SSAO",
+   "Éclairage du monde et volumétrique au minimum, cheveux en Low",
+   "Génération d'images désactivée"
+  ],
+  "planFps": "plafond 30 fps (40 si stable)",
+  "fpsAttendus": "1080p réglages personnalisés + FSR 3 Performance, sans génération d'images, 25 W sur batterie : 40 à 65 fps selon la zone (NoobFeed, ni moyenne ni 1 % bas) ; 35 W non testé",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "La source active ensuite la génération d'images, sans chiffre ; elle reste désactivée ici (seuil AMD de 60 fps de base). Mémoire vidéo réglée à 8 Go par la source (10 Go possibles). Relèvement de la mise à l'échelle à 35 W : déduction.",
+  "sources": [
+   "https://www.noobfeed.com/hardware/rog-xbox-ally-x-pragmata-1080p-fsr3-upscaling"
+  ],
+  "fiabilite": "source secondaire",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": "19/04/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Halo: Campaign Evolved",
+  "alias": [
+   "Halo Campaign Evolved",
+   "HaloCampaignEvolved"
+  ],
+  "steamAppId": 2806050,
+  "mode": "Profil 1 « Turbo longue session » : 35 W d'usine (55/45/35 W) + ventilation renforcée",
+  "resolution": "1920x1080",
+  "upscaler": "FSR, mode « Medium » du jeu (meilleur compromis selon la source) ; TSR possible",
+  "preset": "Très bas (Very Low), mesuré à 17 W ; à 35 W, essayer Bas puis Moyen (déduction)",
+  "reglagesCles": [
+   "Point de départ mesuré : Très bas + FSR « Medium », 43 fps (1 % bas 34) à 17 W",
+   "À 35 W : essayer Bas puis Moyen, à garder si les 1 % bas restent au-dessus de 30 (déduction)",
+   "Flou de mouvement désactivé (conseil de la source)"
+  ],
+  "planFps": "plafond 30 fps",
+  "fpsAttendus": "17 W sur secteur, 1080p : Très bas + FSR « Low » 49 fps (1 % bas 39) ; Très bas + FSR « Medium » 43 (34) ; Bas + FSR « Low » 32 (27) ; Moyen + FSR « Low » 28 (24) (mesuré, PC Gamer) ; 35 W non testé",
+  "vram": "8 Go",
+  "amd": [
+   "RSR désactivé",
+   "AFMF désactivé",
+   "Anti-Lag : sans effet avec le limiteur du Command Center (Chill) ; l'activer seulement avec le limiteur du jeu"
+  ],
+  "remarques": "Aucune mesure à 35 W. Le gain de 17 à 35 W mesuré par NoobFeed sur neuf autres jeux va de +12 à +33 % : appliqué ici, Moyen + FSR « Low » donnerait environ 31 à 37 fps de moyenne, 1 % bas incertains (déduction). La source juge l'écart visuel entre préréglages faible.",
+  "sources": [
+   "https://www.pcgamer.com/hardware/handheld-gaming-pcs/i-would-only-play-halo-campaign-evolved-on-handheld-with-upscaling/",
+   "https://www.noobfeed.com/hardware/rog-ally-xbox-x-vs-original-ally"
+  ],
+  "fiabilite": "mesuré à 17 W ; réglages à 35 W : déduction",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 17,
+  "mesureDate": "23/07/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Starfield",
+  "alias": [
+   "Starfield",
+   "Starfield.exe"
+  ],
+  "steamAppId": 1716740,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "Aucune donnée fiable trouvée sur Xbox Ally X (recherches de 2025 et du 26/11/2026). Partir de la recommandation générale et mesurer.",
+  "sources": [],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "The Outer Worlds 2",
+  "alias": [
+   "The Outer Worlds 2",
+   "TheOuterWorlds2",
+   "Outer Worlds 2"
+  ],
+  "steamAppId": 1449110,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "Aucune donnée fiable trouvée sur Xbox Ally X (recherche du 26/11/2026). Partir de la recommandation générale et mesurer.",
+  "sources": [],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Call of Duty: Black Ops 7",
+  "alias": [
+   "Call of Duty Black Ops 7",
+   "CoD Black Ops 7"
+  ],
+  "steamAppId": 3606480,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "Cité comme jouable sur la console par ROG (17/05/2026), sans chiffre. Point de départ possible : la fiche Call of Duty: Black Ops 6 (même série ; transposition non mesurée, déduction). Activision exige TPM 2.0 et Secure Boot pour ce jeu (page d'assistance, contrôlée le 26/11/2026). Ne rien modifier pendant une partie en ligne.",
+  "sources": [
+   "https://rog.asus.com/in/articles/rog-ally/can-the-rog-xbox-ally-handle-aaa-gaming/",
+   "https://news.xbox.com/en-us/2025/11/25/rog-xbox-ally-updates-improvements-november-2025/",
+   "https://support.activision.com/articles/trusted-platform-module-and-secure-boot"
+  ],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": true,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Gears of War: E-Day",
+  "alias": [
+   "Gears of War E-Day",
+   "Gears E-Day",
+   "GearsOfWarEDay"
+  ],
+  "steamAppId": 3010850,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "NoobFeed (18/10/2026) : environ 11, 17 et 22 fps à 13, 17 et 25 W, réglages non précisés ; gain faible à 35 W. Shaders précompilés annoncés par Microsoft pour ce jeu. FSR 4.1 cité parmi les jeux de l'aperçu (Windows Central, 29/10/2026). Fiche impossible sans les réglages : mesurer.",
+  "sources": [
+   "https://www.noobfeed.com/articles/xbox-ally-x-vs-x20-faster-new-handheld",
+   "https://devblogs.microsoft.com/directx/advanced-shader-delivery-is-available-now-across-hardware",
+   "https://www.windowscentral.com/hardware/handheld-gaming-pc/a-year-later-xbox-ally-x-re-review"
+  ],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": "18/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": true,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "CONTROL Resonant",
+  "alias": [
+   "Control Resonant",
+   "ControlResonant"
+  ],
+  "steamAppId": 3669870,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "NoobFeed (18/10/2026) : environ 26 fps à 25 W, réglages non précisés. FSR 4.1 cité parmi les jeux de l'aperçu (Windows Central, 29/10/2026). Mesurer avant de fixer des réglages.",
+  "sources": [
+   "https://www.noobfeed.com/articles/xbox-ally-x-vs-x20-faster-new-handheld",
+   "https://www.windowscentral.com/hardware/handheld-gaming-pc/a-year-later-xbox-ally-x-re-review"
+  ],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": true,
+  "mesurePuissanceW": 25,
+  "mesureDate": "18/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "The Witcher 3: Wild Hunt",
+  "alias": [
+   "The Witcher 3 Wild Hunt",
+   "The Witcher 3",
+   "Witcher 3",
+   "witcher3.exe"
+  ],
+  "steamAppId": 292030,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "Windows Central (29/10/2026) : 1080p à 60 fps, mode et réglages non précisés. PCGH ne publie que l'autonomie (Medium, FSR 2 Qualité). FSR 4.1 cité parmi les jeux de l'aperçu. Mesurer avant de fixer des réglages.",
+  "sources": [
+   "https://www.windowscentral.com/hardware/handheld-gaming-pc/a-year-later-xbox-ally-x-re-review",
+   "https://www.pcgameshardware.de/Handheld-PC-Hardware-279763/Tests/Asus-ROG-Xbox-Ally-X-mit-Ryzen-Z2-AI-Extreme-Preis-Release-Steam-1484282/"
+  ],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": true,
+  "mesurePuissanceW": null,
+  "mesureDate": "29/10/2026",
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ },
+ {
+  "nom": "Grand Theft Auto V Enhanced",
+  "alias": [
+   "Grand Theft Auto V Enhanced",
+   "GTA V Enhanced"
+  ],
+  "steamAppId": 3240220,
+  "donneesInsuffisantes": true,
+  "mode": null,
+  "resolution": null,
+  "upscaler": null,
+  "preset": null,
+  "reglagesCles": [],
+  "planFps": null,
+  "fpsAttendus": null,
+  "vram": null,
+  "amd": [],
+  "remarques": "Édition distincte de la version d'origine : aucune mesure trouvée sur Xbox Ally X. La fiche « Grand Theft Auto V Legacy » ne s'applique pas telle quelle. Partir de la recommandation générale et mesurer.",
+  "sources": [],
+  "fiabilite": "données insuffisantes",
+  "mesureDirecte": false,
+  "mesurePuissanceW": null,
+  "mesureDate": null,
+  "profilXboxParDefaut": null,
+  "asd": null,
+  "configFichier": null,
+  "repliNuage": false
+ }
+]

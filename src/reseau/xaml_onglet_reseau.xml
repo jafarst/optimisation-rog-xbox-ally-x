@@ -1,0 +1,213 @@
+                <!-- ===================== RÉSEAU ET JEU EN NUAGE (module reseau) ===================== -->
+                <TabItem x:Name="OngletReseau" Header="Réseau">
+                    <TabControl x:Name="OngletsRes" Margin="12">
+
+                        <!-- Wi-Fi : état de la connexion, pilotes, propriétés avancées -->
+                        <TabItem x:Name="OngletResWifi" Header="Wi-Fi">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="10,10,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Connexion Wi-Fi"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Lecture seule, par l’API Wi-Fi de Windows (valeurs numériques, indépendantes de la langue). Depuis Windows 11 24H2, le nom du réseau, la norme et les débits exigent l’autorisation de localisation (Paramètres &gt; Confidentialité et sécurité &gt; Localisation, y compris « Autoriser les applications de bureau à accéder à votre position ») ; la bande et le signal passent par une lecture « temps réel » qui n’en a pas besoin, mais que Microsoft documente encore en préversion. Verdict : 2,4 GHz = à corriger ; 5 ou 6 GHz = bon ; signal faible = à voir (seuils indicatifs)."/>
+                                            <TextBlock x:Name="TxtWifiVerdict" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="#4B5563" Text="Lecture non encore réalisée."/>
+                                            <TextBox x:Name="TxtWifiDetails" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnWifiLire" Style="{StaticResource BoutonPrincipal}" Content="Lire / actualiser"/>
+                                                <Button x:Name="BtnWifiLocalisation" Content="Paramètres de localisation"/>
+                                                <Button x:Name="BtnWifiReseaux" Content="Réseaux Wi-Fi connus"/>
+                                                <Button x:Name="BtnWifiCopier" Content="Copier l’état"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Pilotes MediaTek (Wi-Fi et Bluetooth)"/>
+                                            <TextBox x:Name="TxtWifiPilotes" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnWifiGestionnaire" Content="Gestionnaire de périphériques"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Propriétés avancées de la carte Wi-Fi"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Affichées en lecture. Aucune source MediaTek ou ASUS ne donne de valeurs conseillées pour la carte MT7922 : seule la bande préférée peut être réglée ici, et seulement si le pilote propose cette propriété (repérée par son mot-clé de registre). L’itinérance et l’économie d’énergie MIMO ne sont jamais modifiées. Régler la bande redémarre la carte (coupure de quelques secondes) ; la valeur d’origine est sauvegardée. Le pilote peut ignorer ce réglage (cas signalé en 2023 sur le MT7922)."/>
+                                            <DataGrid x:Name="GrilleWifiProprietes" Height="240" IsReadOnly="True" SelectionMode="Single">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Propriété" Binding="{Binding Nom}" Width="200" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Valeur" Binding="{Binding Info}" Width="140" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Mot-clé de registre" Binding="{Binding Cle}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Valeurs possibles" Binding="{Binding Description}" Width="220" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock x:Name="TxtWifiBande" TextWrapping="Wrap" Margin="0,10,0,10" Text="Bande préférée : lisez d’abord l’état du Wi-Fi."/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Valeur :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboWifiBande" Width="300" Margin="0,0,8,8" VerticalContentAlignment="Center" IsEnabled="False"/>
+                                                <Button x:Name="BtnWifiBandeAppliquer" Style="{StaticResource BoutonPrincipal}" Content="Appliquer cette bande préférée" IsEnabled="False"/>
+                                                <Button x:Name="BtnWifiBandeRestaurer" Content="Rétablir la valeur d’origine"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Test de connexion : latence, gigue, pertes -->
+                        <TabItem x:Name="OngletResTest" Header="Test de connexion">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="10,10,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Latence, gigue et pertes (60 secondes)"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Requêtes d’écho vers la box (passerelle) et vers une adresse Internet publique, en alternance, une par cible toutes les 0,2 seconde, sans outil tiers. Lancez le test dans les conditions de jeu (même pièce, sur secteur ou non), avant et après chaque réglage. Le résultat s’affiche ici et s’ajoute au journal. Certaines box répondent lentement à l’écho quand elles sont chargées : jugez alors surtout la ligne Internet."/>
+                                            <TextBlock x:Name="TxtResVerdict" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="#4B5563" Text="Aucun test réalisé depuis l’ouverture."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnResTester" Style="{StaticResource BoutonPrincipal}" Content="Tester la connexion (60 s)"/>
+                                                <Button x:Name="BtnResArreter" Content="Arrêter le test"/>
+                                                <Button x:Name="BtnResCopier" Content="Copier le résultat"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtResResultat" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Débit Internet"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Windows n’intègre pas de test de débit et l’Optimiseur ne télécharge rien : ces boutons ouvrent les sites recommandés par Microsoft dans le navigateur. Repères : au moins 20 Mbit/s pour le jeu en nuage [officiel, Xbox Wire 19/12/2025, mis à jour le 16/11/2026] ; 10 Mbit/s en réception pour la lecture à distance [officiel, xbox.com] ; jusqu’à 27 Mbit/s pour un flux 1440p [presse, 01/10/2025] : prévoyez une marge nette au-dessus."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnResFast" Content="Fast.com"/>
+                                                <Button x:Name="BtnResSpeedtest" Content="Speedtest.net"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Comment lire le résultat"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Microsoft ne publie aucun seuil de latence, de gigue ou de pertes pour le jeu en nuage ou la lecture à distance. Repères indicatifs du rapport de recherche [déduction] : vers la box en Wi-Fi, latence médiane sous 5 ms, pics rares et sous 20 ms, aucune perte ; vers Internet, moins de 1 % de pertes et une gigue sous 5 ms. Gigue : moyenne des écarts entre deux réponses successives. Des pics revenant à intervalle régulier (par exemple toutes les 10 ou 20 secondes) orientent vers un balayage Wi-Fi en arrière-plan : essayez alors le mode flux et refaites le test. Les serveurs du jeu en nuage ne sont pas une cible d’écho connue : le test mesure votre réseau, pas le service Xbox."/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Optimiser le Wi-Fi : guide, mode flux, économie d'énergie, session de streaming -->
+                        <TabItem x:Name="OngletResOptimiser" Header="Optimiser le Wi-Fi">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="10,10,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Guide pas à pas : box et Wi-Fi"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le levier principal, sans aucun réglage de Windows : 5 ou 6 GHz pour la console portable, câble Ethernet pour la Xbox Series S."/>
+                                            <TextBox x:Name="TxtResGuideWifi" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Mode flux (le temps d’une session)"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Coupe le balayage Wi-Fi en arrière-plan et active le mode « diffusion multimédia » du pilote, par l’API Wi-Fi de Windows, sur la connexion en cours. Microsoft indique que ces deux réglages reviennent d’eux-mêmes à la déconnexion du Wi-Fi ; l’Optimiseur les rétablit aussi avec le bouton « Désactiver le mode flux », avec « Tout rétablir » et à sa fermeture : laissez-le ouvert pendant la session. Gain non mesuré sur la console : comparez un test de connexion avant et après, et ne le gardez que si les pics diminuent. Pendant le mode flux, Windows peut moins bien basculer vers un meilleur point d’accès (réseau maillé). La configuration automatique du Wi-Fi n’est jamais coupée."/>
+                                            <TextBlock x:Name="TxtWifiModeFlux" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="Mode flux : inactif."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnWifiModeFluxActiver" Style="{StaticResource BoutonPrincipal}" Content="Activer le mode flux"/>
+                                                <Button x:Name="BtnWifiModeFluxDesactiver" Content="Désactiver le mode flux"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Carte Wi-Fi : performances maximales sur secteur"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Règle « Paramètres de la carte sans fil &gt; Mode économie d’énergie » du mode d’alimentation actif sur « Performances maximales », pour l’alimentation secteur uniquement : la valeur sur batterie n’est jamais modifiée. Microsoft indique que l’économie d’énergie Wi-Fi réduit la consommation au prix d’une latence accrue [officiel, 24/08/2021, ancien] ; gain non mesuré sur l’Ally X. La valeur d’origine est sauvegardée dans C:\ProgramData\OptimiseurPC\reseau et peut être rétablie. Armoury Crate SE gérant les modes d’alimentation, relisez la valeur après un changement de mode."/>
+                                            <TextBlock x:Name="TxtWifiAlimentation" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="Valeur non lue."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnWifiAlimAppliquer" Style="{StaticResource BoutonPrincipal}" Content="Performances maximales sur secteur"/>
+                                                <Button x:Name="BtnWifiAlimRestaurer" Content="Rétablir la valeur d’origine"/>
+                                                <Button x:Name="BtnWifiAlimLire" Content="Relire"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Avant une session de streaming"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Contrôle en lecture seule de ce qui peut prendre la bande passante du flux : téléchargements de Windows Update et du Microsoft Store (optimisation de la distribution), transferts en arrière-plan (BITS), mises à jour Steam en attente (onglet Jeux), lanceurs ouverts et trafic reçu pendant 5 secondes. Rien n’est arrêté automatiquement : les boutons ouvrent les réglages à mettre en pause vous-même. Pensez aussi aux téléchargements de la console Xbox."/>
+                                            <TextBlock x:Name="TxtResAvantVerdict" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="#4B5563" Text="Contrôle non encore réalisé."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnResAvantVerifier" Style="{StaticResource BoutonPrincipal}" Content="Vérifier le trafic de fond"/>
+                                                <Button x:Name="BtnResWindowsUpdate" Content="Windows Update (pause)"/>
+                                                <Button x:Name="BtnResSteamTelechargements" Content="Téléchargements Steam"/>
+                                                <Button x:Name="BtnResPreparerSession" Content="Préparer une session de jeu"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtResAvantSession" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Jeu en nuage -->
+                        <TabItem x:Name="OngletNuage" Header="Jeu en nuage">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="10,10,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Xbox Cloud Gaming : la meilleure image sur l’Ally X"/>
+                                            <TextBox x:Name="TxtNuageGuide" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnNuageAppXbox" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir l’application Xbox"/>
+                                                <Button x:Name="BtnNuageSiteWeb" Content="xbox.com/play dans Edge"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Logiciels tiers : fiche d’information"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="L’Optimiseur n’installe rien. Le client officiel reste la voie recommandée : aucun de ces outils n’est un client « plus puissant », et aucune mesure publiée ne montre une meilleure image. Les boutons ouvrent uniquement les pages officielles des projets. Avant d’installer une application de bureau, comparez l’empreinte SHA-256 du fichier téléchargé à celle publiée par le projet (bouton ci-dessous). Ces outils demandent la connexion de votre compte Microsoft."/>
+                                            <DataGrid x:Name="GrilleNuageTiers" IsReadOnly="True" SelectionMode="Single" MaxHeight="420">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Outil" Binding="{Binding Nom}" Width="120" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Forme et licence" Binding="{Binding Description}" Width="140" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Maintenance" Binding="{Binding Etat}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Apport" Binding="{Binding Info}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Risques" Binding="{Binding Source}" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Recommandation" Binding="{Binding Avis}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <WrapPanel Margin="0,10,0,0">
+                                                <Button x:Name="BtnNuageBetterXcloud" Content="Better xCloud (site officiel)"/>
+                                                <Button x:Name="BtnNuageXStreaming" Content="XStreaming (GitHub)"/>
+                                                <Button x:Name="BtnNuageGreenlight" Content="Greenlight (GitHub)"/>
+                                                <Button x:Name="BtnNuageEmpreinte" Content="Calculer l’empreinte SHA-256 d’un fichier"/>
+                                            </WrapPanel>
+                                            <TextBox x:Name="TxtNuageBetterXcloud" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Lecture à distance depuis la Series S -->
+                        <TabItem x:Name="OngletNuageDistance" Header="Lecture à distance">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="10,10,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Lecture à distance depuis la Xbox Series S"/>
+                                            <TextBox x:Name="TxtNuageDistance" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnNuageDistanceAppXbox" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir l’application Xbox"/>
+                                                <Button x:Name="BtnNuageDistanceNavigateur" Content="xbox.com/remoteplay dans Edge"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Station d’accueil, Bluetooth, 2,4 GHz, répéteurs"/>
+                                            <TextBlock x:Name="TxtResEthernet" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="#4B5563" Text="Liaison utilisée : lisez l’état du Wi-Fi (onglet Wi-Fi)."/>
+                                            <TextBox x:Name="TxtResStation" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </TabItem>
