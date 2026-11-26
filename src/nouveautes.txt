@@ -1,0 +1,4 @@
+Nouveautés de la version publiée (lignes commençant par « - »), affichées par le lanceur :
+- Lanceur OptimiseurXboxAllyX.exe : recherche de mise à jour à chaque lancement, installation après accord, ancienne version conservée.
+- Jeux : bouton « Réglages ROG Ally Life » qui trouve la page du jeu sur rogallylife.com (Xbox Ally X en priorité) et l'ouvre dans le navigateur.
+- Jeux : sous-onglet « ROG Ally Life » pour chercher n'importe quel jeu et ouvrir la page choisie.

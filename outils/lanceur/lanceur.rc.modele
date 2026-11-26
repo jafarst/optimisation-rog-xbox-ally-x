@@ -1,0 +1,27 @@
+#pragma code_page(65001)
+1 ICON "optimiseur.ico"
+1 24 "lanceur.manifest"
+1 VERSIONINFO
+FILEVERSION @V1@,@V2@,0,0
+PRODUCTVERSION @V1@,@V2@,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040C04B0"
+    BEGIN
+      VALUE "FileDescription", "Optimiseur Xbox Ally X - lanceur et mises à jour"
+      VALUE "FileVersion", "@V1@.@V2@.0.0"
+      VALUE "InternalName", "OptimiseurXboxAllyX"
+      VALUE "OriginalFilename", "OptimiseurXboxAllyX.exe"
+      VALUE "ProductName", "Optimisation ROG Xbox Ally X"
+      VALUE "ProductVersion", "@V1@.@V2@"
+      VALUE "LegalCopyright", "github.com/jafarst/optimisation-rog-xbox-ally-x"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x040C, 1200
+  END
+END

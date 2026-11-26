@@ -1,11 +1,12 @@
                 <!-- ===================== JEUX ===================== -->
                 <TabItem x:Name="OngletJeux" Header="Jeux">
                     <DockPanel Margin="12">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Jeux détectés (Steam, Xbox / Game Pass y compris sur carte microSD, Epic, EA, Ubisoft, GOG, Battle.net). Choisissez une priorité puis un jeu : la fiche donne les réglages Armoury Crate, jeu et AMD Software, chacun avec sa fiabilité (mesuré, source secondaire, déduction). Sous-onglets : vos notes, et la sauvegarde des réglages du jeu."/>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Jeux détectés (Steam, Xbox / Game Pass y compris sur carte microSD, Epic, EA, Ubisoft, GOG, Battle.net). Choisissez une priorité puis un jeu : la fiche donne les réglages Armoury Crate, jeu et AMD Software, chacun avec sa fiabilité (mesuré, source secondaire, déduction). Sous-onglets : vos notes, les réglages publiés par ROG Ally Life, et la sauvegarde des réglages du jeu."/>
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                             <TextBlock Text="Priorité :" VerticalAlignment="Center" Margin="0,0,8,8"/>
                             <ComboBox x:Name="ComboPriorite" Width="330" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
                             <Button x:Name="BtnJeuxDetecter" Style="{StaticResource BoutonPrincipal}" Content="Détecter les jeux"/>
+                            <Button x:Name="BtnJeuxRal" Content="Réglages ROG Ally Life" ToolTip="Cherche le jeu sélectionné sur rogallylife.com et ouvre sa page de réglages dans le navigateur (Xbox Ally X en priorité)."/>
                             <Button x:Name="BtnJeuxCopier" Content="Copier la fiche"/>
                             <Button x:Name="BtnJeuxExporter" Content="Exporter toutes les fiches"/>
                             <CheckBox x:Name="ChkJeuxFicheAuto" Content="Afficher la fiche au lancement d’un jeu" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="4,0,8,8" ToolTip="Vérification toutes les 20 secondes, suspendue pendant les tâches de fond. Seul un jeu lancé après l’activation est reconnu."/>
@@ -49,6 +50,33 @@
                                                 <Button x:Name="BtnJeuxEnregistrerNote" Style="{StaticResource BoutonPrincipal}" Content="Enregistrer mes notes" IsEnabled="False"/>
                                             </WrapPanel>
                                             <TextBlock x:Name="TxtJeuxNoteEtat" Style="{StaticResource Note}" Text=""/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem x:Name="OngletJeuxRal" Header="ROG Ally Life">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel Margin="10">
+                                            <TextBlock Style="{StaticResource Titre}" Text="Réglages publiés par ROG Ally Life"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="rogallylife.com est un site indépendant (en anglais) qui publie, jeu par jeu, des réglages testés sur ROG Ally, Ally X et Xbox Ally X : puissance en watts, définition, FSR, réglages du jeu et images par seconde obtenues. L’Optimiseur cherche la page du jeu et l’ouvre dans votre navigateur ; il ne copie ni n’applique rien lui-même."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Pour appliquer : réglages graphiques dans le menu du jeu ; puissance (W) dans un profil de jeu Armoury Crate SE (jeu sélectionné dans la bibliothèque, bouton X) pour ne pas toucher aux autres jeux ; puis reportez ce qui fonctionne dans « Mes notes ». Une page « ROG Ally » ou « Ally X » concerne un modèle voisin : la Xbox Ally X fait en général un peu mieux à puissance égale."/>
+                                            <TextBlock Text="Jeu recherché :" Margin="0,4,0,4"/>
+                                            <WrapPanel>
+                                                <TextBox x:Name="TxtJeuxRalRecherche" Width="300" Padding="6" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
+                                                <Button x:Name="BtnJeuxRalChercher" Style="{StaticResource BoutonPrincipal}" Content="Chercher"/>
+                                                <Button x:Name="BtnJeuxRalRechercheSite" Content="Rechercher sur le site"/>
+                                                <Button x:Name="BtnJeuxRalListe" Content="Liste des jeux Xbox Ally X"/>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="TxtJeuxRalEtat" TextWrapping="Wrap" Margin="0,0,0,8" Text="Sélectionnez un jeu dans la liste."/>
+                                            <DataGrid x:Name="GrilleJeuxRal" SelectionMode="Single" IsReadOnly="True" MinHeight="140" MaxHeight="360">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Page" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Appareil" Binding="{Binding Source}" Width="130"/>
+                                                    <DataGridTextColumn Header="Date" Binding="{Binding Info}" Width="84"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button x:Name="BtnJeuxRalOuvrir" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir la page" IsEnabled="False"/>
+                                            </WrapPanel>
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>

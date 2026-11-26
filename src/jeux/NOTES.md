@@ -164,3 +164,14 @@ Command Center (Armoury Crate SE version 3), avec la réserve « contenu du prof
 - Nouvelles variables lues par d'autres modules : `$script:JeuxDetectes` garde ses clés ; `Lecteur`, `MajEnAttente`,
   `DerniereMaj` sont toujours présentes.
 - La surveillance lit `$script:ProcessusProteges` (base) s'il existe.
+
+## 7. ROG Ally Life (version 1.4)
+- Bouton « Réglages ROG Ally Life » et sous-onglet du même nom : recherche par l'interface publique WordPress de
+  rogallylife.com (`/wp-json/wp/v2/posts?search=…&orderby=relevance&per_page=50&_fields=title,link,date`), titres,
+  liens et dates seulement ; aucune donnée du site n'est copiée dans le dépôt ni dans l'application.
+- Classement : niveau 0 = même jeu (nom isolé dans le titre égal au nom nettoyé), 1 = suite ou extension, 2 = variante
+  courte du nom, 3 = autre ; puis appareil (Xbox Ally X, X20, Ally X / Xbox Ally, Ally) ; puis date. Ouverture
+  automatique seulement au niveau 0 avec « Settings » dans le titre.
+- Non vérifié : disponibilité réelle de l'API du site depuis la console (refusée depuis l'environnement de
+  développement, proxy en 403), ouverture par `explorer.exe` depuis la session administrateur, classement sur 5 ou 6
+  jeux réels. Repli en cas d'échec : page de recherche du site (`/?s=`) ouverte dans le navigateur.

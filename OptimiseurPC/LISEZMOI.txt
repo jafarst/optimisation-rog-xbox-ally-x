@@ -1,5 +1,5 @@
 ﻿OPTIMISEUR PC - WINDOWS 11 / ROG XBOX ALLY X
-Version 1.3 - novembre 2026
+Version 1.4 - novembre 2026
 ==========================================================================
 
 IMPORTANT : l'application a été vérifiée par analyse du code (syntaxe,
@@ -11,7 +11,9 @@ restauration, puis Mesure > Relevé technique (voir section 0).
 0. ROG XBOX ALLY X : DÉMARRAGE RAPIDE
 --------------------------------------------------------------------------
 Lancement : passer en mode bureau Windows (vue des tâches > Bureau
-Windows), puis double-cliquer sur Lancer_OptimiseurPC.bat. La console est
+Windows), puis double-cliquer sur OptimiseurXboxAllyX.exe (il cherche
+d'abord une mise à jour, voir section 3) ou sur Lancer_OptimiseurPC.bat
+(sans recherche de mise à jour). La console est
 reconnue (référence ASUS RC73XA) : le profil console s'active et l'onglet
 « Bilan » s'ouvre. Pour lancer l'Optimiseur sans quitter le mode Xbox,
 voir Bilan > Mode Xbox (non testé).
@@ -50,8 +52,22 @@ Votre choix « ne garder qu'Edge » vise les applications de bureautique
 conditionnent le Game Pass et le mode Xbox.
 
 
-1. NOUVEAUTÉS DE LA VERSION 1.3 (recherche du 26/11/2026)
+1. NOUVEAUTÉS
 --------------------------------------------------------------------------
+Version 1.4 :
+  - Lanceur OptimiseurXboxAllyX.exe : recherche une nouvelle version sur
+    GitHub à chaque lancement et propose de l'installer (section 3).
+  - Jeux : bouton « Réglages ROG Ally Life » et sous-onglet du même nom.
+    L'Optimiseur cherche le jeu sur rogallylife.com (site indépendant, en
+    anglais, réglages testés jeu par jeu sur ROG Ally, Ally X et Xbox
+    Ally X) et ouvre sa page dans le navigateur, Xbox Ally X en priorité.
+    Rien n'est copié ni appliqué automatiquement : réglages graphiques
+    dans le menu du jeu, puissance dans un profil de jeu Armoury Crate SE
+    (jeu sélectionné dans la bibliothèque, bouton X), puis « Mes notes ».
+    Si le site refuse la recherche automatique, sa propre page de
+    recherche s'ouvre dans le navigateur.
+
+Version 1.3 (recherche du 26/11/2026) :
 Corrections importantes :
   - La mémoire n'est plus purgée automatiquement (optimisation rapide,
     préparation de session) : la mémoire « en attente » fait déjà partie
@@ -159,22 +175,58 @@ Réponses de la recherche (sources datées dans l'application) :
 
 3. CONTENU ET LANCEMENT
 --------------------------------------------------------------------------
-- Lancer_OptimiseurPC.bat : lanceur (double-clic).
+- OptimiseurXboxAllyX.exe : lanceur conseillé (recherche de mise à jour).
+- Lancer_OptimiseurPC.bat : lanceur de secours, sans mise à jour.
 - OptimiseurPC.ps1        : application (Windows PowerShell 5.1 + WPF).
+- version.json            : numéro de version et empreintes des fichiers.
 - LISEZMOI.txt            : ce fichier.
-Aucune installation : Windows PowerShell 5.1 est fourni avec Windows 11.
-Les deux premiers fichiers doivent rester dans le même dossier.
+Aucune installation : Windows PowerShell 5.1 et .NET Framework 4.8 sont
+fournis avec Windows 11. Tous les fichiers restent dans le même dossier.
 
 1. Extraire l'archive dans un dossier (par exemple Documents\OptimiseurPC).
-   Ne pas lancer depuis l'intérieur du fichier .zip.
-2. Double-cliquer sur Lancer_OptimiseurPC.bat.
+   Ne pas lancer depuis l'intérieur du fichier .zip, ni depuis
+   « Program Files » (la mise à jour ne pourrait pas écrire).
+2. Double-cliquer sur OptimiseurXboxAllyX.exe.
 3. Accepter la demande d'autorisation administrateur de Windows.
 
+Mise à jour automatique (OptimiseurXboxAllyX.exe) :
+  - À chaque lancement, le lanceur lit version.json sur le dépôt GitHub
+    github.com/jafarst/optimisation-rog-xbox-ally-x (en général moins
+    d'une seconde, 20 secondes au plus sur un réseau qui ne répond pas ;
+    sans connexion, l'Optimiseur s'ouvre normalement).
+  - Si une version plus récente existe, il affiche sa date et ses
+    nouveautés et demande l'accord : « Oui » installe puis ouvre,
+    « Non » ouvre la version actuelle (proposée de nouveau la fois
+    suivante).
+  - Chaque fichier téléchargé est contrôlé (taille et empreinte SHA-256)
+    avant de remplacer quoi que ce soit ; au moindre écart, rien n'est
+    modifié. La version remplacée est copiée dans le sous-dossier
+    « ancienne_version » : pour revenir en arrière, recopier son contenu
+    dans le dossier de l'Optimiseur (puis répondre « Non » à la mise à
+    jour proposée).
+  - Le lanceur se met lui-même à jour de la même façon.
+  - Le dépôt GitHub doit rester public : un dépôt privé n'est pas
+    lisible sans compte, la recherche échouerait (sans autre effet).
+  - Raccourci sans recherche : ajouter --sans-maj après le chemin du
+    lanceur dans la cible du raccourci.
+  - Journal du lanceur : %LOCALAPPDATA%\OptimiseurPC\lanceur.log.
+  - Sécurité : le lanceur fait confiance au dépôt GitHub (fichiers
+    contrôlés, mais non signés). Garder la double authentification
+    activée sur le compte GitHub, et ne jamais renommer ni supprimer le
+    compte ou le dépôt : un tiers pourrait reprendre le nom libéré.
+
 Si Windows affiche « Windows a protégé votre ordinateur » (SmartScreen) :
-clic droit sur chaque fichier > Propriétés > cocher « Débloquer » > OK,
-puis relancer. Si l'antivirus bloque le script : il lit et modifie des
-réglages système, ce qui peut déclencher une alerte heuristique.
-Vérifier le contenu du script avant d'autoriser.
+le lanceur n'est pas signé numériquement. Cliquer sur « Informations
+complémentaires » puis « Exécuter quand même », ou avant le premier
+lancement : clic droit sur l'archive .zip > Propriétés > cocher
+« Débloquer » > OK, puis extraire. Si l'antivirus bloque le lanceur ou
+le script (un programme qui télécharge puis lance PowerShell en
+administrateur peut déclencher une alerte heuristique) : utiliser
+Lancer_OptimiseurPC.bat, et vérifier le contenu avant d'autoriser.
+Si le « Contrôle intelligent des applications » de Windows 11 est actif
+(Sécurité Windows > Contrôle des applications et du navigateur), un
+exécutable non signé est bloqué sans bouton « Exécuter quand même » :
+utiliser alors Lancer_OptimiseurPC.bat.
 
 
 4. VENTILATION, PUISSANCE ET AMD (onglet Console)
@@ -216,6 +268,10 @@ Non réversible : fichiers supprimés par le nettoyage (dont la corbeille).
 Applications désinstallées : à réinstaller depuis le Microsoft Store ou
 le site de l'éditeur.
 
+Dans le dossier de l'Optimiseur, le lanceur crée « ancienne_version »
+(version remplacée par la dernière mise à jour) et, pendant une mise à
+jour seulement, « .maj_en_cours » (supprimé ensuite).
+
 Fichiers créés dans C:\ProgramData\OptimiseurPC :
   - journal_AAAA-MM.log : historique de toutes les actions ;
   - sauvegarde_*.json : valeurs d'origine (services, réglages, sécurité,
@@ -249,6 +305,13 @@ Fichiers créés dans C:\ProgramData\OptimiseurPC :
 - PC géré par l'entreprise, élévation avec un autre compte, dossier sur
   un lecteur réseau : détectés et signalés comme dans les versions
   précédentes.
+- Mise à jour automatique : dépend de GitHub et d'un dépôt public ; le
+  lanceur n'est pas signé (avertissement SmartScreen possible au premier
+  lancement). Non testé sur la console avant livraison.
+- ROG Ally Life : site tiers, indépendant d'ASUS et de Microsoft ; ses
+  réglages n'ont pas été vérifiés par l'Optimiseur. La recherche
+  automatique utilise l'interface publique du site et peut être refusée
+  (la recherche du site s'ouvre alors dans le navigateur).
 - Toutes les sources sont datées dans l'application ; les versions de
   référence (Armoury Crate SE, BIOS, pilote) datent du 26/11/2026 : une
   version plus récente peut exister.

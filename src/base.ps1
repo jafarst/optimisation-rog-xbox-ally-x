@@ -1,11 +1,12 @@
 #Requires -Version 5.1
 <#
     Optimiseur PC pour Windows 11
-    Version 1.3 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
+    Version 1.4 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
     en nuage, ventilation, batterie, AMD)
 
     Interface graphique WPF en Windows PowerShell 5.1 (fourni avec Windows 11, aucune installation).
-    Lancement : double-clic sur Lancer_OptimiseurPC.bat (Windows demande l'autorisation administrateur).
+    Lancement : double-clic sur OptimiseurXboxAllyX.exe (recherche de mise à jour) ou sur Lancer_OptimiseurPC.bat
+    (Windows demande l'autorisation administrateur).
     Journal et sauvegardes : C:\ProgramData\OptimiseurPC
 
     Fonctions : tableau de bord, bilan de la console, jeux, mesure et diagnostic, reseau et jeu en nuage,
@@ -196,7 +197,7 @@ if (-not ('OptimiseurPC.Item' -as [type])) {
 # =============================================================================
 # 2. Variables globales
 # =============================================================================
-$script:AppVersion = '1.3'
+$script:AppVersion = '1.4'
 $script:DossierDonnees = Join-Path $env:ProgramData 'OptimiseurPC'
 if (-not (Test-Path -LiteralPath $script:DossierDonnees)) {
     New-Item -ItemType Directory -Path $script:DossierDonnees -Force | Out-Null

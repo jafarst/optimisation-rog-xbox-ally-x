@@ -239,6 +239,8 @@ function Get-TexteFiche {
         Add-EssaiEtapesFiche -Sb $sb
         Add-Lignes -Sb $sb -Titre 'SOURCES DES RÈGLES GÉNÉRALES' -Valeurs $script:SourcesGenerales
     }
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('AUTRE SOURCE : réglages testés jeu par jeu sur rogallylife.com (site indépendant, en anglais) : bouton « Réglages ROG Ally Life » ou sous-onglet du même nom.')
     return $sb.ToString()
 }
 
@@ -260,6 +262,9 @@ function Show-FicheSelectionnee {
     # Les champs de notes ne sont rechargés que si le jeu change (un changement de priorité garde la saisie en cours)
     if ((Get-CleNoteJeu -Jeu $jeu) -ne $script:JeuxNotesCleAffichee) { Update-PanneauNotesJeu -Jeu $jeu }
     Update-PanneauReglagesJeu -Jeu $jeu
+    # Onglet ROG Ally Life : nom du jeu prérempli, résultats précédents effacés si le jeu change
+    $cle = Get-CleNoteJeu -Jeu $jeu
+    if ($cle -ne $script:RalJeuAffiche) { $script:RalJeuAffiche = $cle; Update-PanneauRal -Jeu $jeu }
 }
 
 function Update-GrilleJeux {
@@ -806,4 +811,139 @@ function Initialize-ModuleJeux {
         $script:JeuxInitEnCours = $true
         try { $script:UI.ChkJeuxFicheAuto.IsChecked = $true } finally { $script:JeuxInitEnCours = $false }
     }
+}
+
+# ---------- ROG Ally Life (rogallylife.com) ----------
+# Liens ouverts par l'Explorateur : le navigateur démarre avec les droits normaux, pas en administrateur
+function Open-JeuxLien {
+    param([string]$Adresse)
+    if (-not $Adresse) { return }
+    try { Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"{0}"' -f $Adresse) -ErrorAction Stop }
+    catch { Start-Process $Adresse }
+    Write-Journal ('Ouverture : ' + $Adresse)
+}
+
+# Nom du jeu nettoyé pour la recherche (symboles, éditions), puis variantes plus courtes
+function Get-RalRequetes {
+    param([string]$Nom)
+    $n = [string]$Nom
+    $n = $n -replace '[™®©]', ''
+    $n = $n -replace '\([^)]*\)|\[[^\]]*\]', ' '
+    $n = $n -replace '(?i)\b(standard|deluxe|ultimate|gold|premium|complete|definitive|digital|enhanced|anniversary|game of the year|goty)\s+edition\b', ' '
+    $n = $n -replace '(?i)\b(for windows|windows edition|pc edition)\b', ' '
+    $n = ($n -replace '\s+', ' ').Trim(' ', '-', ':')
+    $liste = New-Object System.Collections.Generic.List[string]
+    if ($n) { $liste.Add($n) }
+    $court = ($n -split '\s*[:–—]\s*|\s+-\s+')[0].Trim()
+    if ($court -and ($court -ne $n)) { $liste.Add($court) }
+    $mots = @($court -split ' ' | Where-Object { $_ })
+    if ($mots.Count -ge 4) { $liste.Add(($mots[0..2] -join ' ')) }
+    return @($liste | Select-Object -Unique)
+}
+
+function Update-PanneauRal {
+    param($Jeu)
+    $script:RalPages = @()
+    $script:UI.GrilleJeuxRal.ItemsSource = $null
+    $script:UI.BtnJeuxRalOuvrir.IsEnabled = $false
+    if ($Jeu) {
+        $script:UI.TxtJeuxRalRecherche.Text = (@(Get-RalRequetes -Nom $Jeu.Nom) | Select-Object -First 1)
+        $script:UI.TxtJeuxRalEtat.Text = 'Cliquez sur « Chercher » (ou « Réglages ROG Ally Life » au-dessus de la liste) pour trouver la page de ce jeu.'
+    } else {
+        $script:UI.TxtJeuxRalEtat.Text = 'Saisissez le nom d''un jeu, puis cliquez sur « Chercher ».'
+    }
+}
+
+# $Ouvrir : ouvre directement la meilleure page (réglages du jeu, Xbox Ally X en priorité)
+function Start-RalRecherche {
+    param([string]$Texte, [bool]$Ouvrir = $false)
+    $Texte = ([string]$Texte).Trim()
+    if (-not $Texte) { Show-Message 'Saisissez le nom du jeu à chercher.'; return }
+    $requetes = @(Get-RalRequetes -Nom $Texte)
+    if ($requetes.Count -eq 0) { $requetes = @($Texte) }
+    # Cle : jeu sélectionné au moment de la demande (les résultats d'un jeu qui n'est plus sélectionné n'ouvrent rien)
+    $entree = @{ Requetes = $requetes; Noms = $requetes; Ouvrir = $Ouvrir; Texte = $Texte; Cle = $script:RalJeuAffiche }
+    # Tâche de fond en cours (mesure d'une session : jusqu'à 4 h) : la recherche du site s'ouvre tout de suite
+    if ($script:Tache -and $Ouvrir) {
+        $adresse = $script:RalAdresseRecherche -f [Uri]::EscapeDataString($requetes[0])
+        $script:UI.TxtJeuxRalEtat.Text = 'Tâche « ' + $script:Tache.Nom + ' » en cours : la recherche de « ' + $requetes[0] + ' » s''ouvre directement sur le site.'
+        Open-JeuxLien $adresse
+        return
+    }
+    $script:UI.TxtJeuxRalEtat.Text = 'Recherche de « ' + $Texte + ' » sur rogallylife.com...'
+    # Recherche en attente : la dernière demande remplace la précédente (une seule recherche mise en file)
+    $dejaEnFile = ($null -ne $script:RalEntreeEnAttente)
+    $script:RalEntreeEnAttente = $entree
+    if ($script:Tache) {
+        $script:UI.TxtJeuxRalEtat.Text = 'Recherche de « ' + $Texte + ' » en attente de la fin de la tâche « ' + $script:Tache.Nom + ' ».'
+        if (-not $dejaEnFile) { Add-TacheEnAttente { Start-RalRechercheEnAttente } }
+    } elseif (-not $dejaEnFile) { Start-RalRechercheEnAttente }
+}
+
+function Start-RalRechercheEnAttente {
+    $entree = $script:RalEntreeEnAttente
+    $script:RalEntreeEnAttente = $null
+    if (-not $entree) { return }
+    $ok = Start-Tache -Nom 'Recherche sur ROG Ally Life' -Entree $entree -Code '$Sync.Resultat = Find-RalPages -Requetes $Entree.Requetes -NomsJeu $Entree.Noms; $Sync.Resultat.Entree = $Entree' -ALaFin { Show-RalResultats -Resultat $Sync.Resultat }
+    if (-not $ok) { $script:UI.TxtJeuxRalEtat.Text = 'Recherche non lancée : une autre tâche est en cours.' }
+}
+
+function Show-RalResultats {
+    param($Resultat)
+    if (-not $Resultat) { $script:UI.TxtJeuxRalEtat.Text = 'Recherche interrompue.'; return }
+    $entree = $Resultat.Entree
+    $texte = [string]$entree.Texte
+    $adresseSite = $script:RalAdresseRecherche -f [Uri]::EscapeDataString($texte)
+    # Jeu changé pendant la recherche : résultats affichés pour information, rien n'est ouvert
+    $perime = ([string]$entree.Cle -ne [string]$script:RalJeuAffiche)
+    $prefixe = ''
+    if ($perime) { $prefixe = 'Résultats pour « ' + $texte + ' » (recherche lancée avant le changement de jeu). ' }
+    if (-not $Resultat.Ok) {
+        Write-Journal ('ROG Ally Life : recherche impossible (' + $Resultat.Erreur + ').')
+        if ($perime) { $script:UI.TxtJeuxRalEtat.Text = $prefixe + 'Le site n''a pas répondu à la recherche automatique.'; return }
+        $script:UI.TxtJeuxRalEtat.Text = 'Le site n''a pas répondu à la recherche automatique (' + $Resultat.Erreur + '). La recherche du site s''ouvre dans le navigateur.'
+        Open-JeuxLien $adresseSite
+        return
+    }
+    $script:RalPages = @($Resultat.Pages)
+    $items = New-Object System.Collections.Generic.List[object]
+    $i = 0
+    foreach ($p in $script:RalPages) {
+        $item = New-Object OptimiseurPC.Item
+        $item.Id = [string]$i
+        $item.Nom = $p.Titre
+        $item.Source = $p.Appareil
+        if ($p.Date) { $item.Info = $p.Date.ToString('dd/MM/yyyy') } else { $item.Info = '' }
+        $item.Chemin = $p.Lien
+        $items.Add($item)
+        $i++
+    }
+    $script:UI.GrilleJeuxRal.ItemsSource = @($items.ToArray())
+    $meilleure = @($script:RalPages | Where-Object { $_.Correspond -and $_.Reglages }) | Select-Object -First 1
+    if ($meilleure) {
+        for ($k = 0; $k -lt $script:RalPages.Count; $k++) { if ($script:RalPages[$k].Lien -eq $meilleure.Lien) { $script:UI.GrilleJeuxRal.SelectedIndex = $k; break } }
+        $script:UI.TxtJeuxRalEtat.Text = $prefixe + ('{0} page(s) trouvée(s). Page retenue : {1}{2}.' -f $script:RalPages.Count, $meilleure.Titre, $(if ($meilleure.Rang -ne 1) { ' (aucune page propre à la Xbox Ally X : réglages d''un modèle voisin, à adapter)' } else { '' }))
+        if ($entree.Ouvrir -and (-not $perime)) { Open-JeuxLien $meilleure.Lien }
+    } elseif ($script:RalPages.Count -gt 0) {
+        $script:UI.TxtJeuxRalEtat.Text = $prefixe + ('{0} page(s) trouvée(s), aucune n''est la page de réglages de « {1} » lui-même (suite, autre jeu de la série ou autre sujet). Choisissez une page dans la liste ou utilisez « Rechercher sur le site ».' -f $script:RalPages.Count, $texte)
+    } else {
+        $script:UI.TxtJeuxRalEtat.Text = $prefixe + 'Aucune page trouvée pour « ' + $texte + ' ». Le jeu n''est peut-être pas encore couvert : essayez un nom plus court ou « Liste des jeux Xbox Ally X ».'
+        if ($entree.Ouvrir -and (-not $perime)) { Open-JeuxLien $adresseSite }
+    }
+    if ($Resultat.Erreur) { Write-Journal ('ROG Ally Life : requête suivante impossible (' + $Resultat.Erreur + '), pages déjà trouvées conservées.') }
+    Write-Journal ('ROG Ally Life : « {0} » : {1} page(s), recherche « {2} ».' -f $texte, $script:RalPages.Count, $Resultat.Requete)
+}
+
+function Open-RalPageSelectionnee {
+    $item = $script:UI.GrilleJeuxRal.SelectedItem
+    if ($item -and $item.Chemin) { Open-JeuxLien $item.Chemin }
+}
+
+# Bouton de la barre de l'onglet : recherche du jeu sélectionné et ouverture directe de sa page
+function Invoke-RalJeuSelectionne {
+    $jeu = Get-JeuSelectionne
+    $script:UI.TabJeuxDetail.SelectedItem = $script:UI.OngletJeuxRal
+    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste (ou saisissez son nom dans l''onglet « ROG Ally Life »).'; return }
+    $script:UI.TxtJeuxRalRecherche.Text = (@(Get-RalRequetes -Nom $jeu.Nom) | Select-Object -First 1)
+    Start-RalRecherche -Texte $jeu.Nom -Ouvrir $true
 }

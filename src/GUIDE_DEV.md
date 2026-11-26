@@ -1,12 +1,14 @@
-# Guide des développeurs – Optimiseur PC, version 1.3
+# Guide des développeurs – Optimiseur PC, version 1.4
 
 À lire en entier avant d'écrire une ligne. Il décrit le cadre commun aux quatre modules.
 
 ## 1. Le projet et ses contraintes
 
-- Application Windows PowerShell 5.1 (pas PowerShell 7) avec interface WPF, lancée en administrateur par un
-  fichier .bat. Un seul script livré (`OptimiseurPC.ps1`), assemblé à partir de `src/`.
-- Aucune dépendance : pas de module à installer, pas d'exécutable tiers embarqué, pas d'accès Internet requis.
+- Application Windows PowerShell 5.1 (pas PowerShell 7) avec interface WPF, lancée en administrateur par le lanceur
+  `OptimiseurXboxAllyX.exe` (section 8) ou, en secours, par un fichier .bat. Un seul script livré (`OptimiseurPC.ps1`),
+  assemblé à partir de `src/`.
+- Aucune dépendance : pas de module à installer, pas d'exécutable tiers embarqué. Internet n'est requis que pour la
+  recherche de mise à jour du lanceur et la recherche ROG Ally Life (onglet Jeux), toutes deux facultatives.
 - Appareil visé : console portable ASUS ROG Xbox Ally X (RC73XA), Windows 11 Famille, écran tactile 7 pouces
   1920x1080 à 150 % (environ 1280x720 points logiques). L'application doit aussi rester utilisable sur un PC ordinaire.
 - L'application n'a JAMAIS été exécutée sur la console, et il n'y a pas de PowerShell dans cet environnement :
@@ -231,7 +233,39 @@ python3 -I outils/assembler.py --out /tmp/<module>_tout.ps1 \
   && python3 -I outils/controle.py /tmp/<module>_tout.ps1
 ```
 
-Le premier contrôle doit se terminer par `RÉSULTAT : OK`. Toujours écrire dans `/tmp/…` : ne jamais assembler
-vers le fichier par défaut. La ligne « Fonctions appelées sans définition » est un avertissement : vérifier que
+Le premier contrôle doit se terminer par `RÉSULTAT : OK`. Pendant le développement d'un module, toujours écrire
+dans `/tmp/…` : l'assemblage vers le fichier par défaut (`build/`) est réservé à la publication (section 8). La ligne « Fonctions appelées sans définition » est un avertissement : vérifier que
 chaque nom listé est bien une commande native de Windows PowerShell 5.1 ou une fonction définie par un autre module.
 Si le contrôle de syntaxe signale une construction pourtant valide, la simplifier plutôt que l'ignorer, et le noter dans `NOTES.md`.
+
+## 8. Publication d'une version et lanceur
+
+Le lanceur `OptimiseurPC/OptimiseurXboxAllyX.exe` (sources : `outils/lanceur/`) lit à chaque lancement
+`https://raw.githubusercontent.com/jafarst/optimisation-rog-xbox-ally-x/main/OptimiseurPC/version.json`.
+Il compare `version` à la valeur de `$script:AppVersion` du script installé, et `lanceur.version` à sa propre
+constante `VersionTexte` (`outils/lanceur/Lanceur.cs`).
+
+1. Augmenter `$script:AppVersion` dans `src/base.ps1` (sinon aucune mise à jour n'est proposée).
+2. Remplacer le contenu de `src/nouveautes.txt` (lignes « - », affichées par le lanceur, 12 au plus).
+3. `python3 -I outils/assembler.py` puis `python3 -I outils/controle.py build/OptimiseurPC.ps1`.
+4. Si le lanceur a changé : augmenter `VersionTexte`, `sh outils/construire_lanceur.sh`, `sh outils/lanceur/test/tester.sh`.
+   Ne pas recompiler sans changement : chaque compilation produit un fichier différent.
+5. `python3 -I outils/empaqueter.py` (régénère `OptimiseurPC/version.json` : tailles et SHA-256 ; refuse un exe
+   dont la version ne correspond pas à `VersionTexte`).
+6. `sh outils/lanceur/test/tester.sh` APRÈS l'empaquetage : les tests lisent le `version.json` qui sera publié.
+7. Pousser sur `main` en un seul commit (script et `version.json` ensemble). Pendant les quelques minutes du cache
+   de GitHub, une empreinte peut ne pas correspondre : le lanceur refuse alors l'installation sans rien modifier
+   et la proposera au lancement suivant.
+
+Le lanceur lit `$script:AppVersion` dans tout le script (ligne de la forme `$script:AppVersion = '1.4'`, en début de
+ligne) : ne pas changer cette forme.
+
+Sécurité : le compte GitHub `jafarst` est la seule garantie (pas de signature). Une personne qui prendrait le contrôle
+du dépôt pourrait publier un script lancé en administrateur après un clic sur « Oui ». Donc : authentification à deux
+facteurs sur le compte ; ne jamais renommer ni supprimer le compte ou le dépôt tant que des lanceurs sont installés
+(le nom libéré pourrait être repris : publier d'abord une version dont le lanceur ne cherche plus de mise à jour) ;
+relire ce qui est poussé. Durcissement possible plus tard : signature RSA de `version.json` (clé privée gardée hors
+du dépôt), ou lecture par l'identifiant numérique du dépôt (API GitHub) contre la reprise du nom.
+
+Règles du manifeste, vérifiées par le lanceur : noms de fichiers simples (lettres, chiffres, `._-`), extensions
+`.ps1 .txt .bat .md`, `OptimiseurPC.ps1` obligatoire, 20 fichiers et 32 Mo par fichier au plus, lanceur en `.exe`.

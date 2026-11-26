@@ -375,3 +375,82 @@ function Get-JeuxInstalles {
     }
     return $res
 }
+
+# ---------- ROG Ally Life (rogallylife.com) : pages de réglages d'un jeu ----------
+# Interroge l'interface publique WordPress du site : seuls les titres, adresses et dates sont lus, rien n'est copié.
+# Résultat : Ok, Erreur, Requete (dernière recherche faite), Pages (Titre, Lien, Date, Appareil, Rang, Correspond, Reglages)
+function Get-RalAppareil {
+    param([string]$Titre)
+    if ($Titre -match '(?i)xbox\s*ally\s*x\s*20') { return @{ Libelle = 'ROG Xbox Ally X20'; Rang = 2 } }
+    if ($Titre -match '(?i)xbox\s*ally\s*x\b') { return @{ Libelle = 'ROG Xbox Ally X'; Rang = 1 } }
+    if ($Titre -match '(?i)xbox\s*ally\b') { return @{ Libelle = 'ROG Xbox Ally'; Rang = 3 } }
+    if ($Titre -match '(?i)\bally\s*x\b') { return @{ Libelle = 'ROG Ally X'; Rang = 3 } }
+    if ($Titre -match '(?i)rog\s*ally\b') { return @{ Libelle = 'ROG Ally'; Rang = 4 } }
+    return @{ Libelle = ''; Rang = 9 }
+}
+
+function Find-RalPages {
+    param([string[]]$Requetes, [string[]]$NomsJeu)
+    $res = @{ Ok = $false; Erreur = ''; Requete = ''; Pages = @() }
+    # TLS 1.2 ajouté si .NET s'en tient à d'anciens protocoles (aucun effet si Windows choisit déjà)
+    try {
+        $p = [Net.ServicePointManager]::SecurityProtocol
+        if (([int]$p -ne 0) -and (([int]$p -band 3072) -eq 0)) { [Net.ServicePointManager]::SecurityProtocol = $p -bor [Net.SecurityProtocolType]::Tls12 }
+    } catch { }
+    # Premier nom = nom complet nettoyé (référence du « même jeu ») ; les suivants = variantes raccourcies
+    $normeComplete = ''
+    if (@($NomsJeu).Count -gt 0) { $normeComplete = Get-NomNormalise ([string]@($NomsJeu)[0]) }
+    $normes = @($NomsJeu | Where-Object { $_ } | ForEach-Object { Get-NomNormalise $_ } | Where-Object { $_.Length -ge 3 })
+    $ci = [Globalization.CultureInfo]::InvariantCulture
+    $pages = New-Object System.Collections.Generic.List[object]
+    $liens = New-Object 'System.Collections.Generic.HashSet[string]' -ArgumentList ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($requete in @($Requetes | Where-Object { $_ })) {
+        $res.Requete = $requete
+        $url = 'https://rogallylife.com/wp-json/wp/v2/posts?search={0}&orderby=relevance&per_page=50&_fields=title,link,date' -f [Uri]::EscapeDataString($requete)
+        $brut = $null
+        $erreur = ''
+        try { $brut = Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 12 -UserAgent 'OptimiseurPC (Windows PowerShell)' -UseBasicParsing -ErrorAction Stop }
+        catch { $erreur = $_.Exception.Message }
+        # Page HTML au lieu de JSON (protection anti-robots, maintenance) : traitée comme une erreur
+        if ((-not $erreur) -and ($brut -is [string])) { $erreur = 'réponse inattendue du site (page web au lieu de données)' }
+        if ($erreur) {
+            $res.Erreur = $erreur
+            # Les pages déjà trouvées par une requête précédente sont gardées
+            if ($pages.Count -eq 0) { $res.Ok = $false; return $res }
+            break
+        }
+        $res.Ok = $true
+        foreach ($e in @($brut)) {
+            if (-not $e -or -not $e.link) { continue }
+            $lien = [string]$e.link
+            if ($lien -notmatch '^https://rogallylife\.com/') { continue }
+            if (-not $liens.Add($lien)) { continue }
+            $titre = [Net.WebUtility]::HtmlDecode([string]$e.title.rendered)
+            $app = Get-RalAppareil $titre
+            $normeTitre = Get-NomNormalise $titre
+            # Nom du jeu isolé dans le titre : « <Jeu> ROG Xbox Ally X Game Settings », « The Best Settings For <Jeu> On The ROG Xbox Ally X »
+            $partie = $titre -replace '(?i)^the best settings for\s+', ''
+            $partie = $partie -replace '(?i)\s+(on\s+the\s+)?(rog\s+)?(xbox\s+)?ally\b.*$', ''
+            $partie = $partie -replace '\([^)]*\)|\[[^\]]*\]', ' '
+            $normePartie = Get-NomNormalise $partie
+            $variante = $false
+            foreach ($n in $normes) { if ($normeTitre.Contains($n)) { $variante = $true; break } }
+            # Niveau 0 : même jeu ; 1 : titre contenant le nom complet (suite, extension) ; 2 : variante courte seulement ; 3 : autre
+            if ($normeComplete -and ($normePartie -eq $normeComplete)) { $niveau = 0 }
+            elseif ($normeComplete -and $normeTitre.Contains($normeComplete)) { $niveau = 1 }
+            elseif ($variante) { $niveau = 2 }
+            else { $niveau = 3 }
+            $reglages = $titre -match '(?i)settings|r.glages'
+            $date = $null
+            try { $date = [datetime]::Parse([string]$e.date, $ci) } catch { }
+            $score = $niveau * 100 + $app.Rang * 10
+            if (-not $reglages) { $score += 50 }
+            # Correspond (ouverture automatique) : seulement le même jeu
+            $pages.Add([pscustomobject]@{ Titre = $titre; Lien = $lien; Date = $date; Appareil = $app.Libelle; Rang = $app.Rang; Niveau = $niveau; Correspond = ($niveau -eq 0); Reglages = $reglages; Score = $score })
+        }
+        # Requête suivante (nom raccourci) seulement si aucune page de réglages du même jeu n'a été trouvée
+        if (@($pages | Where-Object { $_.Correspond -and $_.Reglages }).Count -gt 0) { break }
+    }
+    $res.Pages = @($pages | Sort-Object -Property @{ Expression = 'Score'; Ascending = $true }, @{ Expression = 'Date'; Descending = $true })
+    return $res
+}

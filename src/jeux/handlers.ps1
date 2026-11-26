@@ -8,6 +8,23 @@
         }
     })
     $UI.BtnJeuxExporter.Add_Click({ Invoke-Securise { Export-FichesJeux } })
+    # ROG Ally Life : recherche de la page de réglages du jeu (titres et adresses seulement)
+    $UI.BtnJeuxRal.Add_Click({ Invoke-Securise { Invoke-RalJeuSelectionne } })
+    $UI.BtnJeuxRalChercher.Add_Click({ Invoke-Securise { Start-RalRecherche -Texte $UI.TxtJeuxRalRecherche.Text } })
+    $UI.TxtJeuxRalRecherche.Add_KeyDown({
+        param($s, $e)
+        if ($e.Key -eq [System.Windows.Input.Key]::Return) { $e.Handled = $true; Invoke-Securise { Start-RalRecherche -Texte $UI.TxtJeuxRalRecherche.Text } }
+    })
+    $UI.BtnJeuxRalRechercheSite.Add_Click({
+        Invoke-Securise {
+            $t = ([string]$UI.TxtJeuxRalRecherche.Text).Trim()
+            if ($t) { Open-JeuxLien ($script:RalAdresseRecherche -f [Uri]::EscapeDataString($t)) } else { Open-JeuxLien $script:RalAdresseListe }
+        }
+    })
+    $UI.BtnJeuxRalListe.Add_Click({ Invoke-Securise { Open-JeuxLien $script:RalAdresseListe } })
+    $UI.BtnJeuxRalOuvrir.Add_Click({ Invoke-Securise { Open-RalPageSelectionnee } })
+    $UI.GrilleJeuxRal.Add_SelectionChanged({ $UI.BtnJeuxRalOuvrir.IsEnabled = ($null -ne $UI.GrilleJeuxRal.SelectedItem) })
+    $UI.GrilleJeuxRal.Add_MouseDoubleClick({ Invoke-Securise { Open-RalPageSelectionnee } })
     # Notes personnelles et sauvegarde des réglages du jeu sélectionné
     $UI.BtnJeuxEnregistrerNote.Add_Click({ Invoke-Securise { Save-NoteJeuSelectionne } })
     $UI.BtnJeuxSauverReglages.Add_Click({ Invoke-Securise { Backup-ReglagesJeuSelectionne } })
