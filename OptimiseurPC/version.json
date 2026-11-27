@@ -1,21 +1,21 @@
 {
-  "version": "1.4",
-  "date": "2026-11-26",
+  "version": "1.5",
+  "date": "2026-11-27",
   "nouveautes": [
-    "Lanceur OptimiseurXboxAllyX.exe : recherche de mise à jour à chaque lancement, installation après accord, ancienne version conservée.",
-    "Jeux : bouton « Réglages ROG Ally Life » qui trouve la page du jeu sur rogallylife.com (Xbox Ally X en priorité) et l'ouvre dans le navigateur.",
-    "Jeux : sous-onglet « ROG Ally Life » pour chercher n'importe quel jeu et ouvrir la page choisie."
+    "Maintenance : autotest en lecture seule de toutes les fonctions de lecture, avec rapport à envoyer (bouton « Copier le rapport »).",
+    "Mesure : essai « Avant / après » pour comparer un réglage (images par seconde, 1 % bas, consommation, températures) avec un verdict qui tient compte de la variation entre passages.",
+    "Mesure : PresentMon (Intel) téléchargeable sur demande, vérifié (taille, SHA-256, signature d'Intel)."
   ],
   "fichiers": [
     {
       "nom": "OptimiseurPC.ps1",
-      "sha256": "528bb25c22cc98b27f2c9e8bfe6a98f3a232c92f7d8424cca91d874b8294dfaf",
-      "taille": 926903
+      "sha256": "e7806458ba16de394d7e6a7c1ad8e03aae82adb0c44c4103d2d9a3cb5f18a641",
+      "taille": 1182220
     },
     {
       "nom": "LISEZMOI.txt",
-      "sha256": "6a81a207b000e234b45706eec27c1f5abb5330d394358abaaec2f40ab0c1adb1",
-      "taille": 18887
+      "sha256": "cd17aaf5657b2921dfdf766ae89dad44b552eda034ae7d0592a3cf3d04496f21",
+      "taille": 20867
     },
     {
       "nom": "Lancer_OptimiseurPC.bat",

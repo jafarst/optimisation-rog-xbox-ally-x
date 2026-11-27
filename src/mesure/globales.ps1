@@ -25,6 +25,27 @@ $script:MesPasses            = New-Object System.Collections.ArrayList
 $script:MesDureesPresentMon  = @(60, 120, 180, 300)
 $script:MesDureePresentMonDefaut = 180
 
+# Essai « Avant / après » (un dossier par essai sous essais\ ; passages enregistrés dès leur fin)
+$script:MesDossierEssais     = Join-Path $script:DossierDonnees 'essais'
+$script:MesNomTachePassage   = 'Passage d''un essai avant / après'
+$script:MesEssaiDurees       = @(120, 180, 300)
+$script:MesEssaiDureeDefaut  = 180
+$script:MesEssaiChauffes     = @(30, 45, 60)  # secondes exclues des statistiques au début de chaque passage
+$script:MesEssaiChauffeDefaut = 45
+$script:MesEssaiIntervalle   = 2            # secondes entre deux relevés des capteurs
+$script:MesEssaiNomSession   = 'OptimiseurPC_Essai'   # session de trace de PresentMon pendant un passage
+$script:MesEssai             = $null        # essai affiché (table de hachage, voir Read-MesEssai)
+$script:MesEssaiPassageEnCours = $false
+$script:MesEssaiPassageInfo  = $null
+$script:MesEssaiMinuterie    = $null
+
+# PresentMon : téléchargement sur demande seulement, version épinglée et vérifiée (taille, SHA-256, signature d'Intel)
+$script:MesPmUrl             = 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe'
+$script:MesPmNomFichier      = 'PresentMon-2.6.0-x64.exe'
+$script:MesPmTaille          = 980320
+$script:MesPmSha256          = 'b2a706bc6ad475749e3b7e3409263aa1e6906d45bdcf993f6dbc0f660188f1af'
+$script:MesPmEditeur         = 'Intel Corporation'
+
 # Relevé technique
 $script:RelDernierFichier    = $null
 

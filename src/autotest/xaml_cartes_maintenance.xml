@@ -1,0 +1,44 @@
+                            <!-- Module autotest : vérification en lecture seule de toutes les fonctions de lecture de l’application -->
+                            <Border x:Name="BrdAuto" Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Autotest de l’Optimiseur"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Vérifie, sans rien modifier sur la console, que chaque fonction de lecture de l’application fonctionne : environnement, composants C#, chargement de chaque onglet, puis les lectures des modules Bilan, Jeux, Mesure et Réseau. Aucun réglage, service, registre ni fichier système n’est modifié : seuls le rapport (dossier C:\ProgramData\OptimiseurPC\autotest), le journal de l’application et un petit fichier témoin du mode Xbox, supprimé aussitôt, sont écrits. Durée : 1 à 3 minutes (un peu plus avec les tests Internet) ; chaque onglet s’ouvre un instant au début, puis les tests continuent en arrière-plan."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="À la fin, appuyez sur « Copier le rapport » et collez-le dans votre message au développeur : il corrigera toutes les erreurs d’un coup. Si l’application se ferme pendant l’autotest, relancez-la et envoyez quand même le dernier fichier du dossier (bouton « Ouvrir le dossier »)."/>
+                                    <CheckBox x:Name="ChkAutoInternet" Content="Inclure les tests Internet (GitHub, rogallylife.com, temps de réponse)" IsChecked="False" MinHeight="34" Padding="6,0,0,0" VerticalContentAlignment="Center" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="TxtAutoEtat" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,0,8" Text="Autotest non lancé."/>
+                                    <ProgressBar x:Name="BarAuto" Height="12" Maximum="100" Margin="0,0,0,10" Visibility="Collapsed"/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnAutoLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’autotest" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoCopier" Content="Copier le rapport" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoDossier" Content="Ouvrir le dossier" MinHeight="40"/>
+                                    </WrapPanel>
+                                    <DataGrid x:Name="GrilleAuto" Height="320" IsReadOnly="True" SelectionMode="Single" Margin="0,4,0,0">
+                                        <DataGrid.RowStyle>
+                                            <Style TargetType="DataGridRow">
+                                                <Setter Property="MinHeight" Value="32"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Échec">
+                                                        <Setter Property="Foreground" Value="#B42318"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Avertissement">
+                                                        <Setter Property="Foreground" Value="#B54708"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Non applicable">
+                                                        <Setter Property="Foreground" Value="#4B5563"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DataGrid.RowStyle>
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Module" Binding="{Binding Source}" Width="110"/>
+                                            <DataGridTextColumn Header="Test" Binding="{Binding Nom}" Width="240" ElementStyle="{StaticResource TexteRetour}"/>
+                                            <DataGridTextColumn Header="Résultat" Binding="{Binding Etat}" Width="115"/>
+                                            <DataGridTextColumn Header="Durée" Binding="{Binding Info}" Width="80"/>
+                                            <DataGridTextColumn Header="Détail" Binding="{Binding Description}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,4" Text="Détail complet de la ligne touchée dans la liste :"/>
+                                    <TextBox x:Name="TxtAutoDetail" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MinHeight="60" MaxHeight="300" VerticalScrollBarVisibility="Auto"/>
+                                </StackPanel>
+                            </Border>

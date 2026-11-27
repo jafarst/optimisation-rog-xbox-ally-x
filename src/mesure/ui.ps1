@@ -51,6 +51,8 @@ function Initialize-MesOnglet {
     if (@($script:MesErreursCompilation).Count -gt 0) {
         Write-Journal ('Module Mesure : composant(s) non compilé(s), fonctions concernées indisponibles : ' + (@($script:MesErreursCompilation) -join ' | '))
     }
+    # Essai avant / après : en dernier, pour qu'une erreur de lecture d'un ancien essai n'empêche pas le reste de l'onglet
+    try { Initialize-MesEssai } catch { Write-Journal ('Essai avant / après : chargement impossible (' + $_.Exception.Message + ').') }
 }
 
 # ---------- Relevé technique ----------
@@ -347,14 +349,19 @@ function Update-MesPresentMon {
         $script:UI.TxtMesPmEtat.Text = 'Exécutable trouvé : ' + [IO.Path]::GetFileName($exe) + '. Choisissez le processus du jeu (le jeu doit être lancé) et la durée.'
         Set-MesCouleur $script:UI.TxtMesPmEtat 'ok'
     } else {
-        $script:UI.TxtMesPmEtat.Text = ('Carte inactive : aucun fichier PresentMon*.exe dans {0}. Déposez-y vous-même l''exécutable console, puis appuyez sur « Actualiser la liste ».' -f $script:MesDossierOutils)
+        $script:UI.TxtMesPmEtat.Text = ('Carte inactive : aucun fichier PresentMon*.exe dans {0}. Appuyez sur « Télécharger PresentMon (Intel) » (téléchargement vérifié, après confirmation) ou déposez-y vous-même l''exécutable console, puis appuyez sur « Actualiser la liste ».' -f $script:MesDossierOutils)
         Set-MesCouleur $script:UI.TxtMesPmEtat 'neutre'
     }
+    # Même information dans l'essai avant / après
+    try { Update-MesEssaiPm } catch { }
 }
 
-# Processus ayant une fenêtre (jeux en cours), hors composants protégés de Windows
+# Processus ayant une fenêtre (jeux en cours), hors composants protégés de Windows.
+# -Combo (facultatif) : liste à remplir ; par défaut celle de la carte PresentMon.
 function Update-MesListeProcessus {
-    $combo = $script:UI.ComboMesPmProcessus
+    param($Combo = $null)
+    # Les noms de variables ne distinguent pas la casse : $combo est le paramètre $Combo
+    if ($null -eq $combo) { $combo = $script:UI.ComboMesPmProcessus }
     $saisi = [string]$combo.Text
     $combo.Items.Clear()
     $vus = @{}
@@ -393,6 +400,8 @@ function Show-MesResultatPresentMon {
     $script:UI.TxtMesPmResultat.Text = [string]$r.Texte
     if ($r.Reconnu -and ($null -ne $r.Moyenne)) { Add-MesPasse -Source 'PresentMon' -Moyenne $r.Moyenne -BasUnPourCent $r.Bas1 -Fichier ([string]$r.Fichier) }
 }
+
+#@@INCLURE:ui_essai.ps1@@
 
 # ---------- Diagnostic ----------
 function Start-DiagRapport {

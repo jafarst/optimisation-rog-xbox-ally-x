@@ -1,11 +1,12 @@
 ﻿OPTIMISEUR PC - WINDOWS 11 / ROG XBOX ALLY X
-Version 1.4 - novembre 2026
+Version 1.5 - novembre 2026
 ==========================================================================
 
 IMPORTANT : l'application a été vérifiée par analyse du code (syntaxe,
 interface, cohérence) mais n'a encore jamais été exécutée sur la console.
 Premier lancement conseillé : Maintenance > Créer un point de
-restauration, puis Mesure > Relevé technique (voir section 0).
+restauration, puis Maintenance > Autotest de l'Optimiseur, puis Mesure >
+Relevé technique (voir section 0).
 
 
 0. ROG XBOX ALLY X : DÉMARRAGE RAPIDE
@@ -24,9 +25,13 @@ aux jeux selon ASUS) : redémarrer avant une longue session.
 
 Premier essai (ordre conseillé) :
   1. Maintenance > Créer un point de restauration.
-  2. Mesure > Relevé technique > Lancer, relire le fichier, puis me
-     l'envoyer : il permet de valider sur votre console les fonctions qui
-     lisent le matériel (capteurs, batterie, Wi-Fi, mode Xbox).
+  2. Maintenance > Autotest de l'Optimiseur : cocher « Inclure les tests
+     Internet », appuyer sur « Lancer l'autotest » (quelques minutes,
+     aucun réglage modifié), puis « Copier le rapport » et me l'envoyer.
+     Ensuite Mesure > Relevé technique > « Créer le relevé », et
+     m'envoyer aussi le fichier : ensemble, ils
+     permettent de corriger d'un coup ce qui ne fonctionne pas sur votre
+     console (capteurs, batterie, Wi-Fi, mode Xbox, onglets).
   3. Bilan > Avant de jouer : corriger ce qui est en rouge ou orange.
   4. Console > Réglages console > Appliquer la sélection.
   5. Console > Ventilation et puissance : saisir le profil 1 dans
@@ -54,6 +59,28 @@ conditionnent le Game Pass et le mode Xbox.
 
 1. NOUVEAUTÉS
 --------------------------------------------------------------------------
+Version 1.5 :
+  - Maintenance : « Autotest de l'Optimiseur ». Vérifie en quelques
+    minutes, sans rien modifier, que chaque fonction de lecture marche
+    sur votre console (onglets, bilan, jeux, mesure, réseau ; tests
+    Internet facultatifs : GitHub, rogallylife.com, temps de réponse).
+    Rapport enregistré
+    dans C:\ProgramData\OptimiseurPC\autotest, noms de compte masqués ;
+    « Copier le rapport » le met dans le presse-papiers pour l'envoyer.
+  - Mesure : essai « Avant / après ». Vous changez vous-même UN réglage
+    (watts, FSR, réglage du jeu, optimisation Windows) entre deux séries
+    de passages du même jeu ; l'Optimiseur compare images par seconde,
+    1 % bas, consommation, températures, et conclut en tenant compte de
+    la variation normale entre passages. Conseils : même passage du jeu,
+    même durée, tout l'essai sur batterie (consommation mesurée) ou tout
+    sur secteur (non mesurée), au moins deux passages par état (A, B, A,
+    B). Les passages sont enregistrés au fur et à mesure (dossier
+    « essais ») : on peut redémarrer entre « Avant » et « Après ».
+  - Mesure : bouton « Télécharger PresentMon (Intel) », sur demande
+    seulement : un fichier d'environ 1 Mo (version 2.6.0, dépôt officiel
+    GitHub d'Intel), gardé seulement si sa taille, son empreinte SHA-256
+    et la signature d'Intel sont correctes. Rien n'est installé.
+
 Version 1.4 :
   - Lanceur OptimiseurXboxAllyX.exe : recherche une nouvelle version sur
     GitHub à chaque lancement et propose de l'installer (section 3).
@@ -96,9 +123,10 @@ Nouveaux onglets :
   - Bilan : « Avant de jouer » (état de la console en un écran), Mode
     Xbox, Batterie et veille, Système, Écran et téléviseur.
   - Mesure : relevé technique, mesure d'une session de jeu et
-    comparaison, images par seconde (journal d'AMD Software ; PresentMon
-    seulement si vous déposez vous-même l'exécutable dans
-    C:\ProgramData\OptimiseurPC\outils), diagnostic (rapports Windows,
+    comparaison, images par seconde (journal d'AMD Software ; PresentMon,
+    outil gratuit d'Intel, téléchargé sur votre demande depuis la version
+    1.5, ou déposé par vous dans C:\ProgramData\OptimiseurPC\outils),
+    diagnostic (rapports Windows,
     santé du SSD, TRIM, durée des démarrages), chargeur et stockage,
     capteurs ASUS (expérimental, désactivé par défaut, lecture seule).
   - Réseau : voir section 2.
@@ -278,9 +306,11 @@ Fichiers créés dans C:\ProgramData\OptimiseurPC :
     démarrage, bouton d'alimentation, mémoire, Wi-Fi) ;
   - session_programmes_*.json : préparation de session ;
   - mes_jeux.json : vos notes par jeu ;
-  - releves, mesures, rapports, sauvegardes\jeux, outils : relevés
-    techniques, mesures de sessions, rapports Windows, copies de réglages
-    de jeux, dépôt facultatif de PresentMon.
+  - autotest : rapports de l'autotest (onglet Maintenance) ;
+  - releves, mesures, rapports, sauvegardes\jeux, outils, essais :
+    relevés techniques, mesures de sessions, rapports Windows, copies de
+    réglages de jeux, PresentMon (téléchargé sur demande ou déposé par
+    vous ; pour le retirer, supprimer le fichier), essais avant / après.
   - xbm_appel_en_cours.tmp : s'il subsiste après une fermeture brutale,
     la lecture de l'état du mode Xbox est désactivée ; le supprimer pour
     la réactiver.

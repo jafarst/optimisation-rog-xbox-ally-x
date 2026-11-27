@@ -1,4 +1,4 @@
 Nouveautés de la version publiée (lignes commençant par « - »), affichées par le lanceur :
-- Lanceur OptimiseurXboxAllyX.exe : recherche de mise à jour à chaque lancement, installation après accord, ancienne version conservée.
-- Jeux : bouton « Réglages ROG Ally Life » qui trouve la page du jeu sur rogallylife.com (Xbox Ally X en priorité) et l'ouvre dans le navigateur.
-- Jeux : sous-onglet « ROG Ally Life » pour chercher n'importe quel jeu et ouvrir la page choisie.
+- Maintenance : autotest en lecture seule de toutes les fonctions de lecture, avec rapport à envoyer (bouton « Copier le rapport »).
+- Mesure : essai « Avant / après » pour comparer un réglage (images par seconde, 1 % bas, consommation, températures) avec un verdict qui tient compte de la variation entre passages.
+- Mesure : PresentMon (Intel) téléchargeable sur demande, vérifié (taille, SHA-256, signature d'Intel).

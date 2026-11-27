@@ -414,4 +414,5 @@ function Add-RelBloc {
 #@@INCLURE:releve_blocs.ps1@@
 #@@INCLURE:mesure_session.ps1@@
 #@@INCLURE:mesure_fps.ps1@@
+#@@INCLURE:mesure_essai.ps1@@
 #@@INCLURE:diag_stockage.ps1@@

@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
     Optimiseur PC pour Windows 11
-    Version 1.4 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
+    Version 1.5 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
     en nuage, ventilation, batterie, AMD)
 
     Interface graphique WPF en Windows PowerShell 5.1 (fourni avec Windows 11, aucune installation).
@@ -1139,7 +1139,7 @@ try {
 # =============================================================================
 # 2. Variables globales
 # =============================================================================
-$script:AppVersion = '1.4'
+$script:AppVersion = '1.5'
 $script:DossierDonnees = Join-Path $env:ProgramData 'OptimiseurPC'
 if (-not (Test-Path -LiteralPath $script:DossierDonnees)) {
     New-Item -ItemType Directory -Path $script:DossierDonnees -Force | Out-Null
@@ -1334,6 +1334,27 @@ $script:MesPasses            = New-Object System.Collections.ArrayList
 $script:MesDureesPresentMon  = @(60, 120, 180, 300)
 $script:MesDureePresentMonDefaut = 180
 
+# Essai « Avant / après » (un dossier par essai sous essais\ ; passages enregistrés dès leur fin)
+$script:MesDossierEssais     = Join-Path $script:DossierDonnees 'essais'
+$script:MesNomTachePassage   = 'Passage d''un essai avant / après'
+$script:MesEssaiDurees       = @(120, 180, 300)
+$script:MesEssaiDureeDefaut  = 180
+$script:MesEssaiChauffes     = @(30, 45, 60)  # secondes exclues des statistiques au début de chaque passage
+$script:MesEssaiChauffeDefaut = 45
+$script:MesEssaiIntervalle   = 2            # secondes entre deux relevés des capteurs
+$script:MesEssaiNomSession   = 'OptimiseurPC_Essai'   # session de trace de PresentMon pendant un passage
+$script:MesEssai             = $null        # essai affiché (table de hachage, voir Read-MesEssai)
+$script:MesEssaiPassageEnCours = $false
+$script:MesEssaiPassageInfo  = $null
+$script:MesEssaiMinuterie    = $null
+
+# PresentMon : téléchargement sur demande seulement, version épinglée et vérifiée (taille, SHA-256, signature d'Intel)
+$script:MesPmUrl             = 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe'
+$script:MesPmNomFichier      = 'PresentMon-2.6.0-x64.exe'
+$script:MesPmTaille          = 980320
+$script:MesPmSha256          = 'b2a706bc6ad475749e3b7e3409263aa1e6906d45bdcf993f6dbc0f660188f1af'
+$script:MesPmEditeur         = 'Intel Corporation'
+
 # Relevé technique
 $script:RelDernierFichier    = $null
 
@@ -1414,6 +1435,32 @@ $script:ResLiens = @{
 }
 # Paquet de l'application Xbox pour PC (à valider sur la console)
 $script:NuagePaquetXbox = 'Microsoft.GamingApp'
+# ===== module autotest : globales =====
+# ----- Module autotest : vérification en lecture seule de toutes les fonctions de lecture de l'application -----
+# Dossier des rapports (sous-dossier du dossier de données, créé au premier lancement de l'autotest)
+$script:AutoDossier = Join-Path $script:DossierDonnees 'autotest'
+# Chemin du script en cours : version, empreinte, correspondance des numéros de ligne du code commun
+$script:AutoCheminScript = $PSCommandPath
+# Manifeste publié (même adresse que celle lue par le lanceur)
+$script:AutoUrlVersion = 'https://raw.githubusercontent.com/jafarst/optimisation-rog-xbox-ally-x/main/OptimiseurPC/version.json'
+# Jeu connu utilisé pour valider la recherche ROG Ally Life (tests Internet seulement)
+$script:AutoJeuRal = 'Elden Ring'
+$script:AutoNomTache = 'Autotest de l''Optimiseur'
+# État de l'autotest : '' (inactif), 'Interface', 'AttenteFond', 'Fond', 'Fin'
+$script:AutoEtat = ''
+# Minuterie des étapes du fil de l'interface (une étape par passage : l'écran reste réactif entre deux étapes)
+$script:AutoMinuterie = $null
+$script:AutoDelaiInterfaceMs = 200
+$script:AutoEtapes = New-Object System.Collections.ArrayList
+$script:AutoIndexEtape = 0
+$script:AutoContexte = $null
+$script:AutoCollection = $null
+$script:AutoNbAffiches = 0
+$script:AutoDebut = $null
+$script:AutoFichier = ''
+$script:AutoRapportTexte = ''
+# Lignes du journal de l'application recopiées en fin de rapport
+$script:AutoLignesJournal = 80
 
 # =============================================================================
 # 3. Code commun : chargé dans l'interface ET dans chaque tâche en arrière-plan
@@ -5290,6 +5337,13 @@ function Get-MesAnalysePresentMon {
 # Tâche : lance PresentMon (déposé par l'utilisateur) pour une durée fixe, sans fenêtre, puis analyse le CSV
 function Invoke-MesPresentMon {
     param([hashtable]$Entree)
+    # Exécutable lancé en administrateur : signature d'Intel exigée (le dossier « outils » est inscriptible sans élévation)
+    $controle = Test-MesPresentMonSigne -Chemin ([string]$Entree.Exe)
+    if (-not $controle.Ok) {
+        Write-Log ('PresentMon non lancé : ' + $controle.Raison)
+        $Sync.Resultat = @{ Reconnu = $false; Texte = ('PresentMon n''a pas été lancé : {0}. Supprimez ce fichier du dossier « outils », puis utilisez « Télécharger PresentMon (Intel) ».' -f $controle.Raison) }
+        return
+    }
     [void](New-Item -ItemType Directory -Path (Split-Path -Path $Entree.Fichier -Parent) -Force)
     $duree = [int]$Entree.Duree
     $info = New-Object Diagnostics.ProcessStartInfo
@@ -5333,6 +5387,1014 @@ function Invoke-MesPresentMon {
         return
     }
     $Sync.Resultat = Get-MesAnalysePresentMon -Fichier $Entree.Fichier -Processus $Entree.Processus
+}
+# =====================================================================================================
+# Essai « Avant / après » : passages (tâche de fond), statistiques hors chauffe, verdict, enregistrement JSON.
+# L'Optimiseur ne modifie rien : l'utilisateur applique lui-même son changement entre les passages.
+# =====================================================================================================
+# Règle du verdict (voir NOTES.md) : un écart compte s'il atteint le seuil fixe de la mesure ; si au moins un état a
+# deux passages ou plus, il doit EN PLUS dépasser $MesEssaiFacteurBruit fois l'écart type intra-état (regroupé).
+$MesEssaiFacteurBruit = 2
+$MesEssaiImagesMin    = 1000     # en dessous, 1 % bas fragile et 0,1 % bas non calculé
+$MesEssaiMesureeMinS  = 90       # durée mesurée (hors chauffe) en dessous de laquelle un passage est jugé court
+$MesEssaiDispersionPct = 5       # dispersion des images par seconde entre passages d'un même état jugée élevée
+$MesEssaiTolerance    = 0.000001  # tolérance des comparaisons aux seuils (erreurs d'arrondi des nombres à virgule)
+# Sens : 1 = plus haut est mieux, -1 = plus bas est mieux, 0 = neutre. Phrase : mesure citée dans la phrase du verdict.
+$MesEssaiMesures = @(
+    @{ Cle = 'FpsMoy';        Libelle = 'Images par seconde moyennes';                       Court = 'images par seconde moyennes'; Unite = 'img/s';  SeuilPct = 3;  SeuilAbs = 0;   Sens = 1;  Decimales = 1; Ecart = 'Pct'; Phrase = $true },
+    @{ Cle = 'Bas1';          Libelle = '1 % bas (1000 / 99e centile du temps d''image)';    Court = '1 % bas';               Unite = 'img/s';  SeuilPct = 5;  SeuilAbs = 0;   Sens = 1;  Decimales = 1; Ecart = 'Pct'; Phrase = $true },
+    @{ Cle = 'Bas01';         Libelle = '0,1 % bas (1000 / 99,9e centile)';                  Court = '0,1 % bas';             Unite = 'img/s';  SeuilPct = 10; SeuilAbs = 0;   Sens = 1;  Decimales = 1; Ecart = 'Pct'; Phrase = $true },
+    @{ Cle = 'TempsImageMs';  Libelle = 'Temps d''image moyen';                              Court = 'temps d''image moyen';  Unite = 'ms';     SeuilPct = 3;  SeuilAbs = 0;   Sens = -1; Decimales = 2; Ecart = 'Pct'; Phrase = $false },
+    @{ Cle = 'PuissanceW';    Libelle = 'Consommation (décharge de la batterie)';            Court = 'consommation';          Unite = 'W';      SeuilPct = 3;  SeuilAbs = 0.5; Sens = -1; Decimales = 1; Ecart = 'Abs'; Phrase = $true },
+    @{ Cle = 'ImagesParWatt'; Libelle = 'Images par seconde par watt';                       Court = 'images par watt';       Unite = 'img/s/W'; SeuilPct = 3; SeuilAbs = 0;   Sens = 1;  Decimales = 2; Ecart = 'Pct'; Phrase = $false },
+    @{ Cle = 'TempMoy';       Libelle = 'Température moyenne (zone la plus chaude, à valider)'; Court = 'température moyenne'; Unite = '°C';    SeuilPct = 0;  SeuilAbs = 2;   Sens = -1; Decimales = 1; Ecart = 'Abs'; Phrase = $false },
+    @{ Cle = 'TempMax';       Libelle = 'Température maximale (zone la plus chaude, à valider)'; Court = 'température max';   Unite = '°C';     SeuilPct = 0;  SeuilAbs = 2;   Sens = -1; Decimales = 1; Ecart = 'Abs'; Phrase = $true },
+    @{ Cle = 'AsusTempMoy';   Libelle = 'Température moyenne du capteur ASUS (à valider)';   Court = 'température ASUS moyenne'; Unite = '°C';  SeuilPct = 0;  SeuilAbs = 2;   Sens = -1; Decimales = 1; Ecart = 'Abs'; Phrase = $false },
+    @{ Cle = 'AsusTempMax';   Libelle = 'Température maximale du capteur ASUS (à valider)';  Court = 'température ASUS max';  Unite = '°C';     SeuilPct = 0;  SeuilAbs = 2;   Sens = -1; Decimales = 1; Ecart = 'Abs'; Phrase = $false },
+    @{ Cle = 'CpuMoy';        Libelle = 'Charge moyenne du processeur';                      Court = 'charge du processeur';  Unite = '%';      SeuilPct = 0;  SeuilAbs = 5;   Sens = 0;  Decimales = 0; Ecart = 'Abs'; Phrase = $false },
+    @{ Cle = 'GpuMoy';        Libelle = 'Occupation 3D moyenne du circuit graphique';        Court = 'occupation graphique';  Unite = '%';      SeuilPct = 0;  SeuilAbs = 5;   Sens = 0;  Decimales = 0; Ecart = 'Abs'; Phrase = $false }
+)
+$MesEssaiRegle = 'Règle du verdict : moyenne des passages Avant contre moyenne des passages Après (passages écartés exclus, période de chauffe exclue de chaque passage). Avec un seul passage dans chaque état, un écart compte s''il atteint un seuil fixe : images par seconde moyennes 3 %, 1 % bas 5 %, 0,1 % bas 10 %, consommation 3 % et 0,5 W, températures 2 °C, occupations 5 points. Dès qu''un état a au moins deux passages, l''écart doit en plus dépasser 2 fois l''écart type entre passages du même état (dispersion regroupée des deux états).'
+
+# ---------- Petits outils ----------
+# Valeur prête pour ConvertTo-Json : NaN et infini -> $null, nombres arrondis, tables et tableaux parcourus
+function ConvertTo-MesJsonPropre {
+    param($Valeur)
+    if ($null -eq $Valeur) { return $null }
+    if ($Valeur -is [hashtable]) {
+        $t = @{}
+        foreach ($k in @($Valeur.Keys)) { $t[[string]$k] = ConvertTo-MesJsonPropre $Valeur[$k] }
+        return $t
+    }
+    if (($Valeur -is [double]) -or ($Valeur -is [single]) -or ($Valeur -is [decimal])) {
+        $d = [double]$Valeur
+        if ([double]::IsNaN($d) -or [double]::IsInfinity($d)) { return $null }
+        return [math]::Round($d, 4)
+    }
+    if ($Valeur -is [string]) { return $Valeur }
+    if (($Valeur -is [Array]) -or ($Valeur -is [System.Collections.IList])) {
+        $l = New-Object System.Collections.ArrayList
+        foreach ($e in $Valeur) { [void]$l.Add((ConvertTo-MesJsonPropre $e)) }
+        return ,($l.ToArray())
+    }
+    return $Valeur
+}
+
+# Objet lu par ConvertFrom-Json -> tables de hachage (nombres décimaux convertis en double)
+function ConvertTo-MesTableJson {
+    param($Objet)
+    if ($null -eq $Objet) { return $null }
+    if ($Objet -is [System.Management.Automation.PSCustomObject]) {
+        $t = @{}
+        foreach ($p in $Objet.PSObject.Properties) { $t[$p.Name] = ConvertTo-MesTableJson $p.Value }
+        return $t
+    }
+    if ($Objet -is [decimal]) { return [double]$Objet }
+    if ($Objet -is [string]) { return $Objet }
+    if ($Objet -is [Array]) {
+        $l = New-Object System.Collections.ArrayList
+        foreach ($e in $Objet) { [void]$l.Add((ConvertTo-MesTableJson $e)) }
+        return ,($l.ToArray())
+    }
+    return $Objet
+}
+
+# Écriture d'un JSON en UTF-8 par un fichier temporaire (un fichier à moitié écrit ne remplace jamais le bon)
+function Save-MesJson {
+    param([string]$Chemin, $Objet)
+    $json = ConvertTo-Json -InputObject (ConvertTo-MesJsonPropre $Objet) -Depth 10
+    $temp = $Chemin + '.tmp'
+    [IO.File]::WriteAllText($temp, $json, [Text.Encoding]::UTF8)
+    [IO.File]::Copy($temp, $Chemin, $true)
+    [IO.File]::Delete($temp)
+}
+
+function Read-MesJson {
+    param([string]$Chemin)
+    $texte = [IO.File]::ReadAllText($Chemin, [Text.Encoding]::UTF8)
+    if ([string]::IsNullOrWhiteSpace($texte)) { return $null }
+    return (ConvertTo-MesTableJson (ConvertFrom-Json -InputObject $texte))
+}
+
+# Nombre d'une table lue en JSON : NaN si absent ou vide
+function Get-MesNombreEssai {
+    param($Table, [string]$Cle)
+    if (-not ($Table -is [hashtable])) { return [double]::NaN }
+    if ((-not $Table.ContainsKey($Cle)) -or ($null -eq $Table[$Cle])) { return [double]::NaN }
+    try { return [double]$Table[$Cle] } catch { return [double]::NaN }
+}
+
+# Empreinte SHA-256 en hexadécimal minuscule (sans Get-FileHash, absent de certains contextes)
+function Get-MesSha256 {
+    param([string]$Chemin)
+    $algo = $null
+    $flux = $null
+    try {
+        try { $algo = [Security.Cryptography.SHA256]::Create() } catch { $algo = New-Object Security.Cryptography.SHA256CryptoServiceProvider }
+        $flux = [IO.File]::OpenRead($Chemin)
+        $octets = $algo.ComputeHash($flux)
+        $sb = New-Object System.Text.StringBuilder
+        foreach ($o in $octets) { [void]$sb.Append($o.ToString('x2')) }
+        return $sb.ToString()
+    } finally {
+        if ($flux) { $flux.Dispose() }
+        if ($algo) { $algo.Dispose() }
+    }
+}
+
+# ---------- Statistiques d'un passage ----------
+# Valeurs non vides d'une colonne de Read-MesCsv, aux lignes données
+function Get-MesValeursFenetre {
+    param($Donnees, [string]$Colonne, $Indices)
+    $l = New-Object 'System.Collections.Generic.List[double]'
+    if (-not $Donnees.Series.ContainsKey($Colonne)) { return ,$l }
+    $serie = $Donnees.Series[$Colonne]
+    foreach ($i in $Indices) {
+        $v = $serie[$i]
+        if (-not [double]::IsNaN($v)) { $l.Add($v) }
+    }
+    return ,$l
+}
+
+# Capteurs d'un passage (CSV au format de la mesure de session), période de chauffe exclue.
+# Puissance : débit de décharge de la batterie, seulement sur batterie ; sur secteur elle n'est pas mesurable.
+function Get-MesStatsCapteurs {
+    param([string]$Fichier, [double]$Chauffe = 0)
+    $s = @{ Echantillons = 0; EchantillonsTotal = 0; SecteurDebut = $null; SecteurFin = $null; SecteurVariable = $false
+            PuissanceW = [double]::NaN; PuissanceReleves = 0; PuissanceRaison = ''; PuissanceCapaciteW = [double]::NaN
+            TempMoy = [double]::NaN; TempMax = [double]::NaN; AsusTempMoy = [double]::NaN; AsusTempMax = [double]::NaN
+            CpuMoy = [double]::NaN; GpuMoy = [double]::NaN; MemDispoMoyMo = [double]::NaN }
+    if ((-not $Fichier) -or (-not [IO.File]::Exists($Fichier))) { $s.PuissanceRaison = 'absente'; return $s }
+    $d = Read-MesCsv -Fichier $Fichier
+    $s.EchantillonsTotal = $d.N
+    if (($d.N -eq 0) -or (-not $d.Series.ContainsKey('Secondes'))) { $s.PuissanceRaison = 'absente'; return $s }
+    $temps = $d.Series['Secondes']
+    $tous = New-Object 'System.Collections.Generic.List[int]'
+    $fenetre = New-Object 'System.Collections.Generic.List[int]'
+    for ($i = 0; $i -lt $temps.Count; $i++) {
+        $tous.Add($i)
+        if ((-not [double]::IsNaN($temps[$i])) -and ($temps[$i] -ge $Chauffe)) { $fenetre.Add($i) }
+    }
+    $s.Echantillons = $fenetre.Count
+    # Chargeur : observé sur tout le passage, chauffe comprise
+    $secteur = Get-MesValeursFenetre -Donnees $d -Colonne 'Secteur' -Indices $tous
+    if ($secteur.Count -gt 0) {
+        $s.SecteurDebut = ($secteur[0] -eq 1)
+        $s.SecteurFin = ($secteur[$secteur.Count - 1] -eq 1)
+        $st = Get-MesStatistiques -Valeurs $secteur
+        $s.SecteurVariable = ($st.Min -ne $st.Max)
+    }
+    foreach ($paire in @(@('ZoneMax_C', 'TempMoy', 'TempMax'), @('AsusTempCpu_C', 'AsusTempMoy', 'AsusTempMax'), @('CpuCharge_Pct', 'CpuMoy', ''), @('Gpu3D_Pct', 'GpuMoy', ''), @('MemDispo_Mo', 'MemDispoMoyMo', ''))) {
+        $st = Get-MesStatistiques -Valeurs (Get-MesValeursFenetre -Donnees $d -Colonne $paire[0] -Indices $fenetre)
+        if (-not $st) { continue }
+        $s[$paire[1]] = $st.Moyenne
+        if ($paire[2]) { $s[$paire[2]] = $st.Max }
+    }
+    if (-not $d.Series.ContainsKey('Batterie_W')) { $s.PuissanceRaison = 'absente'; return $s }
+    $secteurFenetre = Get-MesValeursFenetre -Donnees $d -Colonne 'Secteur' -Indices $fenetre
+    if ($secteurFenetre.Contains([double]1)) { $s.PuissanceRaison = 'secteur'; return $s }
+    $batterie = $d.Series['Batterie_W']
+    $decharge = New-Object 'System.Collections.Generic.List[double]'
+    foreach ($i in $fenetre) {
+        $w = $batterie[$i]
+        if ((-not [double]::IsNaN($w)) -and ($w -lt 0)) { $decharge.Add(-$w) }
+    }
+    if ($decharge.Count -eq 0) { $s.PuissanceRaison = 'non communiquée'; return $s }
+    $s.PuissanceW = (Get-MesStatistiques -Valeurs $decharge).Moyenne
+    $s.PuissanceReleves = $decharge.Count
+    # Contrôle : baisse de la capacité restante (mWh) sur la fenêtre, si elle dure au moins une minute
+    if ($d.Series.ContainsKey('BatterieCapacite_mWh')) {
+        $capacite = $d.Series['BatterieCapacite_mWh']
+        $premier = -1
+        $dernier = -1
+        foreach ($i in $fenetre) { if (-not [double]::IsNaN($capacite[$i])) { if ($premier -lt 0) { $premier = $i }; $dernier = $i } }
+        if (($premier -ge 0) -and ($dernier -gt $premier)) {
+            $dt = $temps[$dernier] - $temps[$premier]
+            $baisse = $capacite[$premier] - $capacite[$dernier]
+            if (($dt -ge 60) -and ($baisse -gt 0)) { $s.PuissanceCapaciteW = ($baisse / 1000) / ($dt / 3600) }
+        }
+    }
+    return $s
+}
+
+# Images par seconde d'un passage (CSV PresentMon), période de chauffe exclue. Ne lève pas d'exception.
+# Colonne MsBetweenPresents (PresentMon 1.x et 2.x par défaut), sinon FrameTime (2.x avec --v2_metrics).
+# Une seule chaîne d'échange retenue : celle du processus visé qui a présenté le plus d'images.
+function Get-MesStatsImages {
+    param([string]$Fichier, [string]$Processus, [double]$Chauffe = 0)
+    $r = @{ Reconnu = $false; Note = ''; Colonne = ''; Images = 0; ImagesChauffe = 0; DureeS = [double]::NaN; FpsMoy = [double]::NaN
+            TempsImageMs = [double]::NaN; Bas1 = [double]::NaN; Bas01 = [double]::NaN; FpsAffichees = [double]::NaN; ChainesEchange = 0 }
+    $lignes = $null
+    try { $lignes = Read-MesLignesFichier -Chemin $Fichier } catch { $r.Note = 'Lecture impossible : ' + $_.Exception.Message; return $r }
+    if ($lignes.Count -lt 2) { $r.Note = 'Aucune image capturée : le jeu tournait-il, au premier plan, et le nom du processus est-il exact ?'; return $r }
+    $noms = @($lignes[0].Split(',') | ForEach-Object { $_.Trim().Trim('"') })
+    $iMs = Find-MesColonne -Noms $noms -Motif '^MsBetweenPresents$'
+    if ($iMs -lt 0) { $iMs = Find-MesColonne -Noms $noms -Motif '^FrameTime$' }
+    if ($iMs -lt 0) { $r.Note = 'Colonnes MsBetweenPresents et FrameTime absentes. En-tête : ' + $lignes[0]; return $r }
+    $r.Colonne = $noms[$iMs]
+    $iApp = Find-MesColonne -Noms $noms -Motif '^Application$'
+    $iChaine = Find-MesColonne -Noms $noms -Motif '^SwapChainAddress$'
+    $iAff = Find-MesColonne -Noms $noms -Motif '^MsBetweenDisplayChange$'
+    # Temps depuis le début de la capture : TimeInMs (2.x par défaut), TimeInSeconds (1.x), CPUStartTime... (2.x)
+    $iT = -1
+    $facteurT = [double]1
+    foreach ($c in @(@('TimeInSeconds', 1), @('TimeInMs', 0.001), @('CPUStartTimeInSeconds', 1), @('CPUStartTimeInMs', 0.001), @('CPUStartTime', 0.001))) {
+        $k = Find-MesColonne -Noms $noms -Motif ('^' + $c[0] + '$')
+        if ($k -ge 0) { $iT = $k; $facteurT = [double]$c[1]; break }
+    }
+    $ci = [Globalization.CultureInfo]::InvariantCulture
+    $style = [Globalization.NumberStyles]::Float
+    $cible = (([string]$Processus).Trim().ToLowerInvariant()) -replace '\.exe$', ''
+    $cibles = @{}
+    $toutes = @{}
+    for ($i = 1; $i -lt $lignes.Count; $i++) {
+        $c = $lignes[$i].Split(',')
+        if ($c.Length -le $iMs) { continue }
+        $ms = [double]0
+        if ((-not [double]::TryParse($c[$iMs], $style, $ci, [ref]$ms)) -or ($ms -le 0)) { continue }
+        $t = [double]::NaN
+        $x = [double]0
+        if (($iT -ge 0) -and ($iT -lt $c.Length) -and [double]::TryParse($c[$iT], $style, $ci, [ref]$x)) { $t = $x * $facteurT }
+        $aff = [double]::NaN
+        if (($iAff -ge 0) -and ($iAff -lt $c.Length) -and [double]::TryParse($c[$iAff], $style, $ci, [ref]$x)) { $aff = $x }
+        $chaine = ''
+        if (($iChaine -ge 0) -and ($iChaine -lt $c.Length)) { $chaine = $c[$iChaine].Trim() }
+        $app = ''
+        if (($iApp -ge 0) -and ($iApp -lt $c.Length)) { $app = ($c[$iApp].Trim().Trim('"').ToLowerInvariant()) -replace '\.exe$', '' }
+        $groupes = @($toutes)
+        if ($app -eq $cible) { $groupes = @($toutes, $cibles) }
+        foreach ($g in $groupes) {
+            if (-not $g.ContainsKey($chaine)) {
+                $g[$chaine] = @{ T = (New-Object 'System.Collections.Generic.List[double]'); Ms = (New-Object 'System.Collections.Generic.List[double]'); Aff = (New-Object 'System.Collections.Generic.List[double]') }
+            }
+            $g[$chaine].T.Add($t)
+            $g[$chaine].Ms.Add($ms)
+            $g[$chaine].Aff.Add($aff)
+        }
+    }
+    $source = $cibles
+    if ($source.Count -eq 0) {
+        $source = $toutes
+        if ($source.Count -gt 0) { $r.Note = 'Aucune image attribuée à ' + $Processus + ' : toutes les images capturées sont prises en compte.' }
+    }
+    if ($source.Count -eq 0) { $r.Note = 'Aucune image exploitable dans le fichier.'; return $r }
+    $meilleure = $null
+    foreach ($k in @($source.Keys)) { if (($null -eq $meilleure) -or ($source[$k].Ms.Count -gt $source[$meilleure].Ms.Count)) { $meilleure = $k } }
+    $r.ChainesEchange = $source.Count
+    $sel = $source[$meilleure]
+    $gardes = New-Object 'System.Collections.Generic.List[double]'
+    $affichees = New-Object 'System.Collections.Generic.List[double]'
+    $cumul = [double]0
+    $exclues = 0
+    for ($j = 0; $j -lt $sel.Ms.Count; $j++) {
+        $tj = $sel.T[$j]
+        # Sans colonne de temps : cumul des temps d'image depuis la première image
+        if ([double]::IsNaN($tj)) { $tj = $cumul / 1000 }
+        $cumul += $sel.Ms[$j]
+        if ($tj -lt $Chauffe) { $exclues++; continue }
+        $gardes.Add($sel.Ms[$j])
+        if ((-not [double]::IsNaN($sel.Aff[$j])) -and ($sel.Aff[$j] -gt 0)) { $affichees.Add($sel.Aff[$j]) }
+    }
+    $r.ImagesChauffe = $exclues
+    if ($gardes.Count -eq 0) { $r.Note = ('Aucune image après la période de chauffe de {0} s.' -f $Chauffe); return $r }
+    $s = Get-MesStatistiques -Valeurs $gardes
+    $r.Images = $s.N
+    $r.TempsImageMs = $s.Moyenne
+    $r.DureeS = $s.Moyenne * $s.N / 1000
+    $r.FpsMoy = 1000 / $s.Moyenne
+    $p99 = Get-MesCentile -Trie $s.Trie -Pourcentage 99
+    if ($p99 -gt 0) { $r.Bas1 = 1000 / $p99 }
+    if ($s.N -ge $MesEssaiImagesMin) {
+        $p999 = Get-MesCentile -Trie $s.Trie -Pourcentage 99.9
+        if ($p999 -gt 0) { $r.Bas01 = 1000 / $p999 }
+    }
+    if ($affichees.Count -gt 0) { $r.FpsAffichees = 1000 / (Get-MesStatistiques -Valeurs $affichees).Moyenne }
+    $notes = New-Object 'System.Collections.Generic.List[string]'
+    if ($r.Note) { $notes.Add($r.Note) }
+    if ($source.Count -gt 1) { $notes.Add(('{0} chaînes d''échange vues : seule la plus active est comptée ({1} images).' -f $source.Count, $sel.Ms.Count)) }
+    if ($s.N -lt $MesEssaiImagesMin) { $notes.Add(('Seulement {0} images mesurées : 1 % bas fragile, 0,1 % bas non calculé.' -f $s.N)) }
+    $r.Note = ($notes -join ' ')
+    $r.Reconnu = $true
+    return $r
+}
+
+# ---------- PresentMon : arrêt propre d'une capture ----------
+# Fermer la session de trace nommée fait sortir PresentMon proprement (son fichier CSV est terminé)
+function Invoke-MesPresentMonArretSession {
+    param([string]$Exe, [string]$NomSession)
+    try {
+        # ::new() plutôt que New-Object : appelée aussi depuis un bloc finally pendant l'annulation d'une tâche
+        $arret = [Diagnostics.ProcessStartInfo]::new()
+        $arret.FileName = $Exe
+        $arret.Arguments = '--terminate_existing_session --session_name ' + $NomSession
+        $arret.UseShellExecute = $false
+        $arret.CreateNoWindow = $true
+        $q = [Diagnostics.Process]::Start($arret)
+        if ($q) { try { [void]$q.WaitForExit(10000) } finally { $q.Dispose() } }
+    } catch { Write-Log ('PresentMon : fermeture de la session impossible (' + $_.Exception.Message + ').') }
+}
+
+# Attend la fin de PresentMon (arrêt anticipé : fermeture de la session d'abord), force l'arrêt en dernier recours
+function Stop-MesPresentMonProcessus {
+    param($Processus, [string]$Exe, [string]$NomSession, [int]$AttenteS = 30, [bool]$Anticipe = $false)
+    $r = @{ Code = $null; Force = $false }
+    if ($null -eq $Processus) { return $r }
+    try {
+        if ($Anticipe -and (-not $Processus.HasExited)) { Invoke-MesPresentMonArretSession -Exe $Exe -NomSession $NomSession }
+        $limite = [DateTime]::Now.AddSeconds($AttenteS)
+        while (-not $Processus.WaitForExit(500)) { if ([DateTime]::Now -gt $limite) { break } }
+        if (-not $Processus.HasExited) {
+            Write-Log 'PresentMon ne s''est pas arrêté à temps : arrêt forcé.'
+            $Processus.Kill()
+            $r.Force = $true
+            [void]$Processus.WaitForExit(5000)
+        }
+    } catch { }
+    try { $r.Code = $Processus.ExitCode } catch { }
+    try { $Processus.Dispose() } catch { }
+    if ($r.Force) { Invoke-MesPresentMonArretSession -Exe $Exe -NomSession $NomSession }
+    return $r
+}
+
+# ---------- Un passage (tâche de fond) ----------
+# Entrée : Dossier, Numero, Etat ('Avant' ou 'Apres'), Processus, Duree, Chauffe, Intervalle, Exe (PresentMon, '' si absent),
+# NomSession, AsusActif, AsusPeriode. Drapeau d'arrêt : $Sync.MesEssaiArret ; affichage : $Sync.MesEssaiDirect.
+# Résultat : @{ Fichier = passage_NN.json ; Passage } ou @{ Fichier = '' ; Erreur }. Annulé : rien n'est enregistré.
+function Invoke-MesPassageEssai {
+    param([hashtable]$Entree)
+    $ci = [Globalization.CultureInfo]::InvariantCulture
+    $dossier = [string]$Entree.Dossier
+    [void](New-Item -ItemType Directory -Path $dossier -Force)
+    $numero = [int]$Entree.Numero
+    $prefixe = Join-Path $dossier ('passage_{0:00}' -f $numero)
+    $fichierCapteurs = $prefixe + '_capteurs.csv'
+    $fichierPm = $prefixe + '_presentmon.csv'
+    $fichierJson = $prefixe + '.json'
+    # Un passage relancé sous le même numéro ne doit jamais relire les fichiers d'une tentative précédente
+    foreach ($ancien in @($fichierPm, $fichierCapteurs)) {
+        if ([IO.File]::Exists($ancien)) { try { [IO.File]::Delete($ancien) } catch { Write-Log ('Essai : ancien fichier non supprimé : ' + $ancien) } }
+    }
+    $duree = [math]::Max(30, [int]$Entree.Duree)
+    $chauffe = [math]::Max(0, [math]::Min([int]$Entree.Chauffe, $duree - 20))
+    $intervalle = [math]::Max([double]1, [double]$Entree.Intervalle)
+    $processus = [string]$Entree.Processus
+    $nomCourt = $processus -replace '(?i)\.exe$', ''
+    $exe = [string]$Entree.Exe
+    $etiquette = 'Avant'
+    if ([string]$Entree.Etat -eq 'Apres') { $etiquette = 'Après' }
+    $asus = [bool]$Entree.AsusActif -and [bool]('OptimiseurPC.AsusAcpi' -as [type])
+    $periodeAsus = [math]::Max(1, [int]$Entree.AsusPeriode)
+    $passage = @{ Format = 1; Numero = $numero; Etat = [string]$Entree.Etat; Debut = (Get-Date).ToString('s', $ci); Fin = ''
+                  DureeDemandeeS = $duree; ChauffeS = $chauffe; DureeReelleS = 0; Processus = $processus
+                  ProcessusTrouveDebut = $false; PidDebut = 0; ProcessusFerme = $false; Interrompu = $false; Raison = ''; Exclu = $false
+                  FichierCapteurs = [IO.Path]::GetFileName($fichierCapteurs); Stats = @{}; Remarques = @()
+                  PresentMon = @{ Utilise = $false; Executable = ''; Fichier = ''; Code = $null; Force = $false; Note = '' } }
+    $remarques = New-Object 'System.Collections.Generic.List[string]'
+    $jeu = @(Get-Process -Name $nomCourt -ErrorAction SilentlyContinue | Sort-Object -Property WorkingSet64 -Descending)
+    if ($jeu.Count -gt 0) { $passage.ProcessusTrouveDebut = $true; $passage.PidDebut = [int]$jeu[0].Id }
+    else { $remarques.Add(('Le processus {0} n''était pas en cours au début du passage.' -f $processus)) }
+    $cim = $null
+    $ecrivain = $null
+    $pm = $null
+    $fini = $false
+    $n = 0
+    $chrono = $null
+    try {
+        $cim = New-MesSessionCim
+        $dispo = Initialize-MesDispo -Cim $cim
+        if ($asus) {
+            $presence = -1
+            try { $presence = [OptimiseurPC.AsusAcpi]::TesterPresence() } catch { }
+            if ($presence -ne 0) { $asus = $false }
+        }
+        # Préchauffage : la première lecture des compteurs « formatés » renvoie souvent 0
+        [void](Get-MesEchantillon -Cim $cim -Dispo $dispo -Asus $false)
+        $colonnes = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($c in @('Horodatage', 'Secondes', 'DureeReleve_ms')) { $colonnes.Add($c) }
+        if ($dispo.Gpu) { $colonnes.Add('Gpu3D_Pct') }
+        if ($dispo.GpuMem) { $colonnes.Add('GpuMemDediee_Mo'); $colonnes.Add('GpuMemPartagee_Mo') }
+        if ($dispo.Zones) {
+            foreach ($c in @('ZoneMax_C', 'ZoneLimiteMin_Pct', 'ZoneRaisons')) { $colonnes.Add($c) }
+            foreach ($c in @($dispo.ColonnesZones.Values | Sort-Object)) { $colonnes.Add([string]$c) }
+        }
+        if ($dispo.Cpu) { foreach ($c in @('CpuCharge_Pct', 'CpuPerf_Pct', 'CpuFreqEstimee_MHz')) { $colonnes.Add($c) } }
+        if ($dispo.Mem) { $colonnes.Add('MemDispo_Mo') }
+        if ($dispo.Batterie) { foreach ($c in @('Secteur', 'Batterie_W', 'BatterieCapacite_mWh')) { $colonnes.Add($c) } }
+        if ($asus) { foreach ($c in @('AsusTempCpu_C', 'AsusVentil1', 'AsusVentil2')) { $colonnes.Add($c) } }
+        $ecrivain = New-Object IO.StreamWriter($fichierCapteurs, $false, (New-Object Text.UTF8Encoding($false)))
+        $ecrivain.WriteLine(($colonnes -join ','))
+        $ecrivain.Flush()
+        # PresentMon (facultatif) : processus enfant lancé juste avant la boucle, pour la même durée (options vérifiées pour la 2.6.0)
+        $controlePm = $null
+        if ($exe -and [IO.File]::Exists($exe)) {
+            $controlePm = Test-MesPresentMonSigne -Chemin $exe
+            if (-not $controlePm.Ok) {
+                $passage.PresentMon.Refus = $controlePm.Raison
+                Write-Log ('Essai : PresentMon non lancé : ' + $controlePm.Raison)
+            }
+        }
+        if ($exe -and $controlePm -and $controlePm.Ok) {
+            $info = New-Object Diagnostics.ProcessStartInfo
+            $info.FileName = $exe
+            $info.Arguments = ('--process_name "{0}" --output_file "{1}" --timed {2} --terminate_after_timed --no_console_stats --stop_existing_session --session_name {3} --terminate_on_proc_exit' -f $processus, $fichierPm, $duree, $Entree.NomSession)
+            $info.UseShellExecute = $false
+            $info.CreateNoWindow = $true
+            try {
+                $pm = [Diagnostics.Process]::Start($info)
+                $passage.PresentMon.Utilise = $true
+                $passage.PresentMon.Executable = [IO.Path]::GetFileName($exe)
+                $passage.PresentMon.Fichier = [IO.Path]::GetFileName($fichierPm)
+            } catch { $passage.PresentMon.Note = 'PresentMon n''a pas pu être lancé : ' + $_.Exception.Message }
+        }
+        $periodeGpu = [math]::Max(1, [int][math]::Ceiling(10 / $intervalle))
+        $dernierGpu = @{}
+        Write-Log ('Essai avant / après : passage n° {0} ({1}), {2} s dont {3} s de chauffe, processus {4}, PresentMon : {5}.' -f $numero, $etiquette, $duree, $chauffe, $processus, $passage.PresentMon.Utilise)
+        $chrono = [Diagnostics.Stopwatch]::StartNew()
+        # Début réel du comptage, lu par le compte à rebours de l'interface
+        $Sync.MesEssaiDebut = [DateTime]::Now
+        while (-not $Sync.MesEssaiArret) {
+            if ($chrono.Elapsed.TotalSeconds -ge $duree) { break }
+            $e = Get-MesEchantillon -Cim $cim -Dispo $dispo -Asus ($asus -and (($n % $periodeAsus) -eq 0)) -Gpu (($n % $periodeGpu) -eq 0)
+            $e['Horodatage'] = (Get-Date).ToString('s', $ci)
+            $e['Secondes'] = [math]::Round($chrono.Elapsed.TotalSeconds, 1)
+            $champs = foreach ($c in $colonnes) { Format-MesInvariant $e[$c] }
+            $ecrivain.WriteLine(($champs -join ','))
+            $ecrivain.Flush()
+            $n++
+            # Le jeu s'est-il fermé ? (vérifié toutes les 5 lectures)
+            if (($passage.PidDebut -gt 0) -and (($n % 5) -eq 0) -and (-not (Get-Process -Id $passage.PidDebut -ErrorAction SilentlyContinue))) {
+                $passage.ProcessusFerme = $true
+                $passage.Interrompu = $true
+                $passage.Raison = 'le jeu s''est fermé pendant le passage'
+                Write-Log ('Essai avant / après : {0} s''est fermé, passage arrêté.' -f $processus)
+                break
+            }
+            foreach ($c in @('Gpu3D_Pct', 'GpuMemDediee_Mo', 'GpuMemPartagee_Mo')) { if ($e.ContainsKey($c)) { $dernierGpu[$c] = $e[$c] } }
+            $direct = @{}
+            foreach ($k in $e.Keys) { $direct[$k] = $e[$k] }
+            foreach ($k in $dernierGpu.Keys) { if (-not $direct.ContainsKey($k)) { $direct[$k] = $dernierGpu[$k] } }
+            $Sync.MesEssaiDirect = Format-MesDirect -E $direct -N $n
+            $prochain = [math]::Min([double]$duree, [double]($n * $intervalle))
+            while ((-not $Sync.MesEssaiArret) -and ($chrono.Elapsed.TotalSeconds -lt $prochain)) { Start-Sleep -Milliseconds 250 }
+        }
+        $passage.DureeReelleS = [math]::Round($chrono.Elapsed.TotalSeconds, 1)
+        if ($Sync.MesEssaiArret -and ($passage.DureeReelleS -lt ($duree - 1))) { $passage.Interrompu = $true; $passage.Raison = 'arrêté avant la fin à votre demande' }
+        $fini = $true
+        # Fin de la mesure signalée par un son système discret (l'utilisateur est dans le jeu)
+        try { [System.Media.SystemSounds]::Asterisk.Play() } catch { }
+        $Sync.MesEssaiDirect = 'Mesure terminée : calcul des statistiques...'
+    } finally {
+        if ($ecrivain) { try { $ecrivain.Dispose() } catch { } }
+        if ($cim) { try { $cim.Dispose() } catch { } }
+        if ($pm) {
+            $arretPm = Stop-MesPresentMonProcessus -Processus $pm -Exe $exe -NomSession ([string]$Entree.NomSession) -AttenteS 30 -Anticipe ((-not $fini) -or $passage.Interrompu)
+            $passage.PresentMon.Code = $arretPm.Code
+            $passage.PresentMon.Force = $arretPm.Force
+        }
+    }
+    $passage.Fin = (Get-Date).ToString('s', $ci)
+    if ($n -eq 0) { $Sync.Resultat = @{ Fichier = ''; Erreur = 'Aucun relevé : le passage n''est pas enregistré.' }; return }
+    if ($passage.DureeReelleS -le $chauffe) {
+        $Sync.Resultat = @{ Fichier = ''; Erreur = ('Passage arrêté pendant la chauffe ({0} s sur {1} s) : rien à comparer, il n''est pas enregistré.' -f $passage.DureeReelleS, $chauffe) }
+        return
+    }
+    $stats = Get-MesStatsCapteurs -Fichier $fichierCapteurs -Chauffe $chauffe
+    if ($passage.PresentMon.Utilise) {
+        if ([IO.File]::Exists($fichierPm)) {
+            $img = Get-MesStatsImages -Fichier $fichierPm -Processus $processus -Chauffe $chauffe
+            if ($img.Reconnu) {
+                foreach ($k in @('FpsMoy', 'Bas1', 'Bas01', 'TempsImageMs', 'FpsAffichees', 'Images', 'ImagesChauffe', 'ChainesEchange')) { $stats[$k] = $img[$k] }
+                $stats['DureeImagesS'] = $img.DureeS
+                $stats['ColonneImages'] = $img.Colonne
+            }
+            if ($img.Note) { $passage.PresentMon.Note = $img.Note }
+        } else {
+            # PresentMon ne crée son CSV qu'à la première image du processus visé
+            $passage.PresentMon.Note = ('PresentMon n''a produit aucun fichier (code de sortie : {0}) : aucune image de {1} vue. Le jeu était-il lancé, au premier plan, et le nom du processus est-il exact ?' -f $passage.PresentMon.Code, $processus)
+        }
+        if ($passage.PresentMon.Note) { $remarques.Add($passage.PresentMon.Note) }
+    }
+    $fps = Get-MesNombreEssai -Table $stats -Cle 'FpsMoy'
+    $watts = Get-MesNombreEssai -Table $stats -Cle 'PuissanceW'
+    if ((-not [double]::IsNaN($fps)) -and ($watts -gt 0)) { $stats['ImagesParWatt'] = $fps / $watts }
+    if ($stats.SecteurVariable) { $remarques.Add('Chargeur branché ou débranché pendant le passage.') }
+    if ($passage.Interrompu) { $remarques.Add('Passage interrompu : ' + $passage.Raison + '.') }
+    $passage.Stats = $stats
+    $passage.Remarques = $remarques.ToArray()
+    Save-MesJson -Chemin $fichierJson -Objet $passage
+    Write-Log ('Essai avant / après : passage n° {0} enregistré ({1}).' -f $numero, $fichierJson)
+    $Sync.Resultat = @{ Fichier = $fichierJson; Passage = $passage }
+}
+
+# ---------- Essai : lecture et enregistrement ----------
+function New-MesEssaiVide {
+    return @{ Format = 1; Id = ''; Dossier = ''; Nom = ''; Cree = ''; Modifie = ''; Processus = ''; Avant = ''; Apres = ''
+              DureeS = 180; ChauffeS = 45; VersionApplication = ''; Passages = @() }
+}
+
+# Essai d'un dossier : essai.json (description) et passage_NN.json (un fichier par passage, ils font foi)
+function Read-MesEssai {
+    param([string]$Dossier)
+    $e = New-MesEssaiVide
+    $e.Dossier = $Dossier
+    $e.Id = Split-Path -Path $Dossier -Leaf
+    $f = Join-Path $Dossier 'essai.json'
+    if (Test-Path -LiteralPath $f) {
+        try {
+            $j = Read-MesJson -Chemin $f
+            if ($j -is [hashtable]) {
+                foreach ($k in @('Nom', 'Cree', 'Modifie', 'Processus', 'Avant', 'Apres', 'DureeS', 'ChauffeS', 'VersionApplication')) {
+                    if ($j.ContainsKey($k) -and ($null -ne $j[$k])) { $e[$k] = $j[$k] }
+                }
+            }
+        } catch { Write-Log ('Essai : description illisible (' + $f + ') : ' + $_.Exception.Message) }
+    }
+    $passages = New-Object System.Collections.ArrayList
+    foreach ($p in @(Get-ChildItem -LiteralPath $Dossier -Filter 'passage_*.json' -File -ErrorAction SilentlyContinue)) {
+        try {
+            $t = Read-MesJson -Chemin $p.FullName
+            if (-not ($t -is [hashtable])) { continue }
+            if (-not ($t.Stats -is [hashtable])) { $t.Stats = @{} }
+            $t.FichierJson = $p.Name
+            [void]$passages.Add($t)
+        } catch { Write-Log ('Essai : passage illisible (' + $p.FullName + ') : ' + $_.Exception.Message) }
+    }
+    $e.Passages = @($passages | Sort-Object -Property { [int]$_.Numero })
+    return $e
+}
+
+# Copie d'un passage sans les champs propres à l'application (pour l'écrire sur disque)
+function Get-MesPassagePourFichier {
+    param([hashtable]$Passage)
+    $t = @{}
+    foreach ($k in @($Passage.Keys)) { if ([string]$k -ne 'FichierJson') { $t[[string]$k] = $Passage[$k] } }
+    return $t
+}
+
+# essai.json : description, copie des passages et verdict recalculé (rien n'est perdu si un passage manque ici)
+function Save-MesEssai {
+    param([hashtable]$Essai)
+    if (-not $Essai.Dossier) { return }
+    [void](New-Item -ItemType Directory -Path $Essai.Dossier -Force)
+    $Essai.Modifie = (Get-Date).ToString('s', [Globalization.CultureInfo]::InvariantCulture)
+    $verdict = Get-MesVerdictEssai -Passages $Essai.Passages
+    $lignes = @(foreach ($l in @($verdict.Lignes)) {
+        if (-not $l.Disponible) { continue }
+        @{ Cle = $l.Cle; NAvant = $l.NA; NApres = $l.NB; MoyenneAvant = $l.MoyA; MoyenneApres = $l.MoyB; EcartTypeAvant = $l.EtA; EcartTypeApres = $l.EtB
+           Ecart = $l.Ecart; EcartPct = $l.EcartPct; EcartTypeRegroupe = $l.EtRegroupe; Significatif = $l.Significatif; Raison = $l.Raison }
+    })
+    $copie = @{ Format = 1; Id = $Essai.Id; Nom = $Essai.Nom; Cree = $Essai.Cree; Modifie = $Essai.Modifie; Processus = $Essai.Processus
+                Avant = $Essai.Avant; Apres = $Essai.Apres; DureeS = $Essai.DureeS; ChauffeS = $Essai.ChauffeS; VersionApplication = $Essai.VersionApplication
+                Note = 'Copie régénérée par l''Optimiseur : les fichiers passage_NN.json font foi.'
+                Passages = @(foreach ($p in @($Essai.Passages)) { Get-MesPassagePourFichier -Passage $p })
+                Verdict = @{ Phrase = $verdict.Phrase; Complements = @($verdict.Complements); Fragilites = @($verdict.Fragilites); Niveau = $verdict.Niveau
+                             AvecImages = $verdict.AvecImages; NAvant = $verdict.NAvant; NApres = $verdict.NApres; Lignes = $lignes; Regle = $MesEssaiRegle } }
+    Save-MesJson -Chemin (Join-Path $Essai.Dossier 'essai.json') -Objet $copie
+}
+
+# ---------- Verdict ----------
+# Moyenne et écart type (n - 1) d'une liste ; NaN et vides ignorés
+function Get-MesMoyenneEcartType {
+    param($Valeurs)
+    $l = New-Object 'System.Collections.Generic.List[double]'
+    foreach ($v in @($Valeurs)) {
+        if ($null -eq $v) { continue }
+        $d = [double]$v
+        if (-not ([double]::IsNaN($d) -or [double]::IsInfinity($d))) { $l.Add($d) }
+    }
+    $r = @{ N = $l.Count; Moyenne = [double]::NaN; EcartType = [double]::NaN }
+    if ($l.Count -eq 0) { return $r }
+    $somme = [double]0
+    foreach ($d in $l) { $somme += $d }
+    $r.Moyenne = $somme / $l.Count
+    if ($l.Count -ge 2) {
+        $carres = [double]0
+        foreach ($d in $l) { $carres += ($d - $r.Moyenne) * ($d - $r.Moyenne) }
+        $r.EcartType = [math]::Sqrt($carres / ($l.Count - 1))
+    }
+    return $r
+}
+
+# Nombre signé pour le verdict : « +2,1 », « -3 » (décimale omise si elle est nulle)
+function Format-MesSigneEssai {
+    param([double]$Valeur, [int]$Decimales = 1)
+    if ([double]::IsNaN($Valeur) -or [double]::IsInfinity($Valeur)) { return 'n.d.' }
+    $r = [math]::Round($Valeur, $Decimales)
+    $format = 'N' + $Decimales
+    if ($r -eq [math]::Round($r)) { $format = 'N0' }
+    $t = ([math]::Abs($r)).ToString($format)
+    if ($r -gt 0) { return '+' + $t }
+    if ($r -lt 0) { return '-' + $t }
+    return $t
+}
+
+# Pourcentage signé : entier à partir de 5 %, une décimale en dessous
+function Format-MesPctEssai {
+    param([double]$Valeur)
+    $dec = 1
+    if ([math]::Abs($Valeur) -ge 5) { $dec = 0 }
+    $t = Format-MesSigneEssai -Valeur $Valeur -Decimales $dec
+    if ($t -eq 'n.d.') { return $t }
+    return $t + ' %'
+}
+
+# Écart d'une ligne du verdict : « +8 % », « +2,1 W (+9 %) », « +3 °C »
+function Format-MesEcartEssai {
+    param([hashtable]$Ligne)
+    if ($Ligne.ModeEcart -eq 'Pct') { return (Format-MesPctEssai $Ligne.EcartPct) }
+    $unite = $Ligne.Unite
+    if ($unite -eq '%') { $unite = 'points' }
+    $t = (Format-MesSigneEssai -Valeur $Ligne.Ecart -Decimales $Ligne.Decimales) + ' ' + $unite
+    if (($Ligne.Cle -eq 'PuissanceW') -and (-not [double]::IsNaN($Ligne.EcartPct))) { $t += ' (' + (Format-MesPctEssai $Ligne.EcartPct) + ')' }
+    return $t
+}
+
+function Format-MesSeuilEssai {
+    param([hashtable]$Mesure)
+    $parties = New-Object 'System.Collections.Generic.List[string]'
+    $unite = $Mesure.Unite
+    if ($unite -eq '%') { $unite = 'points' }
+    if ($Mesure.SeuilAbs -gt 0) { $parties.Add(([double]$Mesure.SeuilAbs).ToString('0.#') + ' ' + $unite) }
+    if ($Mesure.SeuilPct -gt 0) { $parties.Add(([double]$Mesure.SeuilPct).ToString('0.#') + ' %') }
+    return ($parties -join ' et ')
+}
+
+# Valeurs d'une statistique pour une liste de passages
+function Get-MesValeursPassages {
+    param($Passages, [string]$Cle)
+    $l = New-Object 'System.Collections.Generic.List[double]'
+    foreach ($p in @($Passages)) {
+        $v = Get-MesNombreEssai -Table $p.Stats -Cle $Cle
+        if (-not [double]::IsNaN($v)) { $l.Add($v) }
+    }
+    return ,$l
+}
+
+# Comparaison des passages Avant et Après : une ligne par mesure, phrase de verdict, compléments, fragilités
+function Get-MesVerdictEssai {
+    param($Passages)
+    $v = @{ Lignes = @(); Phrase = ''; Complements = @(); Fragilites = @(); Niveau = 'neutre'; AvecImages = $false; NAvant = 0; NApres = 0; NEcartes = 0; Pret = $false }
+    $tous = @(@($Passages) | Where-Object { $_ -is [hashtable] })
+    $valides = @($tous | Where-Object { -not [bool]$_.Exclu })
+    $v.NEcartes = $tous.Count - $valides.Count
+    $avant = @($valides | Where-Object { [string]$_.Etat -eq 'Avant' })
+    $apres = @($valides | Where-Object { [string]$_.Etat -eq 'Apres' })
+    $v.NAvant = $avant.Count
+    $v.NApres = $apres.Count
+    if (($avant.Count -eq 0) -or ($apres.Count -eq 0)) {
+        $v.Phrase = 'Comparaison impossible pour l''instant : il faut au moins un passage Avant et un passage Après (non écartés).'
+        return $v
+    }
+    $v.Pret = $true
+    $lignes = New-Object System.Collections.ArrayList
+    foreach ($m in $MesEssaiMesures) {
+        $a = Get-MesMoyenneEcartType -Valeurs (Get-MesValeursPassages -Passages $avant -Cle $m.Cle)
+        $b = Get-MesMoyenneEcartType -Valeurs (Get-MesValeursPassages -Passages $apres -Cle $m.Cle)
+        $l = @{ Cle = $m.Cle; Libelle = $m.Libelle; Court = $m.Court; Unite = $m.Unite; Decimales = $m.Decimales; Sens = $m.Sens; Phrase = $m.Phrase; ModeEcart = $m.Ecart
+                NA = $a.N; NB = $b.N; MoyA = $a.Moyenne; MoyB = $b.Moyenne; EtA = $a.EcartType; EtB = $b.EcartType
+                Ecart = [double]::NaN; EcartPct = [double]::NaN; EtRegroupe = [double]::NaN; Disponible = $false; Significatif = $false; Raison = '' }
+        if (($a.N -gt 0) -and ($b.N -gt 0)) {
+            $l.Disponible = $true
+            $l.Ecart = $b.Moyenne - $a.Moyenne
+            if ([math]::Abs($a.Moyenne) -gt 0.000000001) { $l.EcartPct = $l.Ecart / [math]::Abs($a.Moyenne) * 100 }
+            # Dispersion regroupée des états qui ont au moins deux passages
+            $somme = [double]0
+            $ddl = 0
+            foreach ($g in @($a, $b)) { if ($g.N -ge 2) { $somme += ($g.N - 1) * $g.EcartType * $g.EcartType; $ddl += $g.N - 1 } }
+            if ($ddl -gt 0) { $l.EtRegroupe = [math]::Sqrt($somme / $ddl) }
+            $okPct = $true
+            if ($m.SeuilPct -gt 0) { $okPct = (-not [double]::IsNaN($l.EcartPct)) -and ([math]::Abs($l.EcartPct) -ge ($m.SeuilPct - $MesEssaiTolerance)) }
+            $okAbs = $true
+            if ($m.SeuilAbs -gt 0) { $okAbs = ([math]::Abs($l.Ecart) -ge ($m.SeuilAbs - $MesEssaiTolerance)) }
+            $okBruit = $true
+            if (-not [double]::IsNaN($l.EtRegroupe)) { $okBruit = ([math]::Abs($l.Ecart) -gt ($MesEssaiFacteurBruit * $l.EtRegroupe)) }
+            $l.Significatif = $okPct -and $okAbs -and $okBruit
+            if (-not ($okPct -and $okAbs)) { $l.Raison = 'sous le seuil de ' + (Format-MesSeuilEssai $m) }
+            elseif (-not $okBruit) {
+                $unite = $m.Unite
+                if ($unite -eq '%') { $unite = 'points' }
+                $l.Raison = ('pas plus de {0} fois l''écart type entre passages, {0} × {1} {2}' -f $MesEssaiFacteurBruit, ([double]$l.EtRegroupe).ToString('N' + $m.Decimales), $unite)
+            }
+            else { $l.Raison = 'différence mesurable' }
+        }
+        [void]$lignes.Add($l)
+    }
+    $v.Lignes = $lignes.ToArray()
+    $parCle = @{}
+    foreach ($l in $v.Lignes) { $parCle[$l.Cle] = $l }
+    $complements = New-Object 'System.Collections.Generic.List[string]'
+    $significatifs = New-Object 'System.Collections.Generic.List[string]'
+    $bruit = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($l in $v.Lignes) {
+        if ((-not $l.Phrase) -or (-not $l.Disponible) -or ($l.Cle -eq 'FpsMoy')) { continue }
+        $texte = $l.Court + ' ' + (Format-MesEcartEssai $l)
+        if ($l.Significatif) { $significatifs.Add($texte) } else { $bruit.Add($texte + ' (' + $l.Raison + ')') }
+    }
+    $fps = $parCle['FpsMoy']
+    $auMoinsUn = ($significatifs.Count -gt 0)
+    if ($fps.Disponible) {
+        $v.AvecImages = $true
+        if ($fps.Significatif) {
+            $auMoinsUn = $true
+            $mot = 'plus'
+            if ($fps.Ecart -lt 0) { $mot = 'moins' }
+            $tete = ('Après est {0} fluide de {1} (images par seconde moyennes)' -f $mot, ((Format-MesPctEssai ([math]::Abs($fps.EcartPct))) -replace '^\+', ''))
+            if ($significatifs.Count -gt 0) { $tete += ', ' + ($significatifs -join ', ') }
+            $v.Phrase = $tete + '.'
+        } else {
+            $bruit.Insert(0, ('images par seconde moyennes ' + (Format-MesEcartEssai $fps) + ' (' + $fps.Raison + ')'))
+            if ($significatifs.Count -gt 0) { $v.Phrase = 'Pas de différence mesurable sur les images par seconde moyennes ; en revanche : ' + ($significatifs -join ', ') + '.' }
+            else { $v.Phrase = 'Pas de différence mesurable.' }
+        }
+    } else {
+        $tete = 'Sans images par seconde, le verdict ne porte que sur consommation et températures. '
+        if ($significatifs.Count -gt 0) { $v.Phrase = $tete + 'Après : ' + ($significatifs -join ', ') + '.' }
+        else { $v.Phrase = $tete + 'Pas de différence mesurable.' }
+    }
+    if ($bruit.Count -gt 0) { $complements.Add('Écarts trop faibles pour conclure : ' + ($bruit -join ' ; ') + '.') }
+    # Consommation et rapport images / watt
+    $raisons = @($valides | ForEach-Object { [string]$_.Stats.PuissanceRaison } | Where-Object { $_ })
+    if (-not $parCle['PuissanceW'].Disponible) {
+        if ($raisons -contains 'secteur') { $complements.Add('Consommation : non mesurable sur secteur (la batterie ne se décharge pas). Pour la mesurer, faites tous les passages sur batterie.') }
+        elseif ($raisons -contains 'non communiquée') { $complements.Add('Consommation : la batterie ne communique pas son débit de décharge.') }
+        else { $complements.Add('Consommation : non disponible (batterie non lue).') }
+    }
+    $ipw = $parCle['ImagesParWatt']
+    if ($ipw.Disponible) {
+        $conclusion = 'dans le bruit'
+        if ($ipw.Significatif) { $conclusion = 'différence mesurable' }
+        $complements.Add(('Images par watt : Avant {0}, Après {1} ({2}, {3}).' -f (Format-MesAffichage $ipw.MoyA 'N2'), (Format-MesAffichage $ipw.MoyB 'N2'), (Format-MesEcartEssai $ipw), $conclusion))
+    } elseif ($v.AvecImages) {
+        $complements.Add('Images par watt : non calculable sans consommation mesurée sur batterie pour les deux états.')
+    }
+    $v.Complements = $complements.ToArray()
+    $v.Fragilites = @(Get-MesFragilitesEssai -Valides $valides -Lignes $parCle)
+    # Couleur : vert si le changement est favorable, rouge s'il est défavorable, orange si mitigé ou fragile
+    $favorables = 0
+    $defavorables = 0
+    foreach ($l in $v.Lignes) {
+        if ((-not $l.Disponible) -or (-not $l.Significatif) -or ([int]$l.Sens -eq 0) -or ($null -eq $l.Ecart)) { continue }
+        if (([double]$l.Ecart * [int]$l.Sens) -gt 0) { $favorables++ } else { $defavorables++ }
+    }
+    $sensGlobal = 0
+    if ($fps.Disponible -and $fps.Significatif -and ($null -ne $fps.Ecart)) {
+        if ([double]$fps.Ecart -gt 0) { $sensGlobal = 1 } else { $sensGlobal = -1 }
+    } elseif (($favorables -gt 0) -and ($defavorables -eq 0)) { $sensGlobal = 1 }
+    elseif (($defavorables -gt 0) -and ($favorables -eq 0)) { $sensGlobal = -1 }
+    $v.Sens = $sensGlobal
+    if ($v.Fragilites.Count -gt 0) { $v.Niveau = 'attention' }
+    elseif ($auMoinsUn) {
+        if ($sensGlobal -gt 0) { $v.Niveau = 'ok' }
+        elseif ($sensGlobal -lt 0) { $v.Niveau = 'alerte' }
+        else { $v.Niveau = 'attention' }
+    }
+    return $v
+}
+
+# Raisons de prudence : un seul passage, durée courte, chargeur, processus, interruptions, images rares ou manquantes, dispersion
+function Get-MesFragilitesEssai {
+    param($Valides, [hashtable]$Lignes)
+    $f = New-Object 'System.Collections.Generic.List[string]'
+    $avant = @($Valides | Where-Object { [string]$_.Etat -eq 'Avant' })
+    $apres = @($Valides | Where-Object { [string]$_.Etat -eq 'Apres' })
+    if (($avant.Count -eq 1) -and ($apres.Count -eq 1)) { $f.Add('Un seul passage par état : le bruit de mesure n''est pas estimé (seuils fixes seulement). Ajoutez des passages en alternant Avant et Après (A, B, A, B).') }
+    elseif ($avant.Count -eq 1) { $f.Add('Un seul passage Avant : ajoutez-en un (remettez d''abord le réglage Avant) pour mieux estimer le bruit.') }
+    elseif ($apres.Count -eq 1) { $f.Add('Un seul passage Après : ajoutez-en un pour mieux estimer le bruit.') }
+    $courts = New-Object 'System.Collections.Generic.List[string]'
+    $interrompus = New-Object 'System.Collections.Generic.List[string]'
+    $absents = New-Object 'System.Collections.Generic.List[string]'
+    $fermes = New-Object 'System.Collections.Generic.List[string]'
+    $chargeurPendant = New-Object 'System.Collections.Generic.List[string]'
+    $peuImages = New-Object 'System.Collections.Generic.List[string]'
+    $sansImages = New-Object 'System.Collections.Generic.List[string]'
+    $etatsSecteur = @{}
+    $processus = @{}
+    $durees = New-Object 'System.Collections.Generic.List[double]'
+    foreach ($p in $Valides) {
+        $num = [string]$p.Numero
+        $mesuree = [double]$p.DureeReelleS - [double]$p.ChauffeS
+        $durees.Add([double]$p.DureeReelleS)
+        if ($mesuree -lt $MesEssaiMesureeMinS) { $courts.Add($num) }
+        if ([bool]$p.Interrompu) { $interrompus.Add($num) }
+        if (-not [bool]$p.ProcessusTrouveDebut) { $absents.Add($num) }
+        if ([bool]$p.ProcessusFerme) { $fermes.Add($num) }
+        if ($p.Processus) { $processus[([string]$p.Processus).ToLowerInvariant()] = $true }
+        $s = $p.Stats
+        if ([bool]$s.SecteurVariable) { $chargeurPendant.Add($num) }
+        elseif ($null -ne $s.SecteurDebut) { $etatsSecteur[[string][bool]$s.SecteurDebut] = $true }
+        $images = Get-MesNombreEssai -Table $s -Cle 'Images'
+        if (-not [double]::IsNaN((Get-MesNombreEssai -Table $s -Cle 'FpsMoy'))) { if ($images -lt $MesEssaiImagesMin) { $peuImages.Add($num) } }
+        else { $sansImages.Add($num) }
+    }
+    if ($courts.Count -gt 0) { $f.Add(('Durée mesurée courte (moins de {0} s hors chauffe) pour le(s) passage(s) n° {1} : résultat plus sensible aux variations de la scène.' -f $MesEssaiMesureeMinS, ($courts -join ', '))) }
+    $sd = Get-MesStatistiques -Valeurs $durees
+    if ($sd -and ($sd.Max -gt 0) -and ((($sd.Max - $sd.Min) / $sd.Max) -gt 0.2)) { $f.Add('Durées de passage différentes : comparez des passages de même durée.') }
+    if ($chargeurPendant.Count -gt 0) { $f.Add(('Chargeur branché ou débranché pendant le(s) passage(s) n° {0}.' -f ($chargeurPendant -join ', '))) }
+    if ($etatsSecteur.Count -gt 1) { $f.Add('Chargeur branché pour certains passages et pas pour d''autres : la puissance disponible change, la comparaison est faussée.') }
+    if ($processus.Count -gt 1) { $f.Add(('Processus différents selon les passages ({0}) : vérifiez qu''il s''agit bien du même jeu.' -f (@($processus.Keys | Sort-Object) -join ', '))) }
+    if ($absents.Count -gt 0) { $f.Add(('Le jeu n''était pas en cours au début du (des) passage(s) n° {0}.' -f ($absents -join ', '))) }
+    if ($fermes.Count -gt 0) { $f.Add(('Le jeu s''est fermé pendant le(s) passage(s) n° {0}.' -f ($fermes -join ', '))) }
+    if ($interrompus.Count -gt 0) { $f.Add(('Passage(s) interrompu(s) avant la fin : n° {0}.' -f ($interrompus -join ', '))) }
+    if (($sansImages.Count -gt 0) -and ($sansImages.Count -lt @($Valides).Count)) { $f.Add(('Images par seconde absentes pour le(s) passage(s) n° {0} : seuls les passages mesurés par PresentMon comptent pour les images par seconde.' -f ($sansImages -join ', '))) }
+    if ($peuImages.Count -gt 0) { $f.Add(('Moins de {0} images mesurées au(x) passage(s) n° {1} : 1 % bas fragile, 0,1 % bas non calculé.' -f $MesEssaiImagesMin, ($peuImages -join ', '))) }
+    $fps = $Lignes['FpsMoy']
+    if ($fps -and $fps.Disponible) {
+        foreach ($paire in @(@('Avant', $fps.MoyA, $fps.EtA), @('Après', $fps.MoyB, $fps.EtB))) {
+            $et = [double]$paire[2]
+            $moy = [double]$paire[1]
+            if ((-not [double]::IsNaN($et)) -and ($moy -gt 0) -and (($et / $moy * 100) -gt $MesEssaiDispersionPct)) {
+                $f.Add(('Dispersion élevée entre les passages {0} ({1} % des images par seconde) : la scène n''est peut-être pas reproductible.' -f $paire[0], ($et / $moy * 100).ToString('N1')))
+            }
+        }
+    }
+    return $f.ToArray()
+}
+
+# ---------- Texte du résultat (affiché et copié) ----------
+function Format-MesDateEssai {
+    param([string]$Texte, [string]$Format = 'dd/MM/yyyy HH:mm')
+    if (-not $Texte) { return '' }
+    try { return ([DateTime]::Parse($Texte, [Globalization.CultureInfo]::InvariantCulture)).ToString($Format) } catch { return $Texte }
+}
+
+# Consommation d'un passage en clair (sur secteur : non mesurable, jamais inventée)
+function Format-MesPuissancePassage {
+    param([hashtable]$Stats)
+    $w = Get-MesNombreEssai -Table $Stats -Cle 'PuissanceW'
+    if (-not [double]::IsNaN($w)) { return ($w.ToString('N1') + ' W') }
+    switch ([string]$Stats.PuissanceRaison) {
+        'secteur' { return 'non mesurable sur secteur' }
+        'non communiquée' { return 'débit non communiqué' }
+    }
+    return 'n.d.'
+}
+
+function Format-MesEssaiRapport {
+    param([hashtable]$Essai, $Verdict = $null)
+    if ($null -eq $Verdict) { $Verdict = Get-MesVerdictEssai -Passages $Essai.Passages }
+    $sb = New-Object System.Text.StringBuilder
+    $nom = [string]$Essai.Nom
+    if (-not $nom) { $nom = '(sans nom)' }
+    [void]$sb.AppendLine('Essai avant / après : ' + $nom)
+    [void]$sb.AppendLine('Jeu (processus) : ' + [string]$Essai.Processus)
+    [void]$sb.AppendLine('Avant : ' + [string]$Essai.Avant)
+    [void]$sb.AppendLine('Après : ' + [string]$Essai.Apres)
+    $passages = @(@($Essai.Passages) | Where-Object { $_ -is [hashtable] })
+    $avecPm = @($passages | Where-Object { -not [double]::IsNaN((Get-MesNombreEssai -Table $_.Stats -Cle 'FpsMoy')) }).Count
+    [void]$sb.AppendLine(('Passages retenus : {0} Avant, {1} Après (écartés : {2}) ; durée prévue {3} s dont {4} s de chauffe exclue ; images par seconde mesurées par PresentMon pour {5} passage(s) sur {6}.' -f $Verdict.NAvant, $Verdict.NApres, $Verdict.NEcartes, $Essai.DureeS, $Essai.ChauffeS, $avecPm, $passages.Count))
+    $cree = Format-MesDateEssai ([string]$Essai.Cree)
+    [void]$sb.AppendLine(('Créé le {0} ; Optimiseur PC {1} ; dossier {2}' -f $cree, $Essai.VersionApplication, $Essai.Dossier))
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('VERDICT : ' + $Verdict.Phrase)
+    foreach ($c in @($Verdict.Complements)) { [void]$sb.AppendLine($c) }
+    if (@($Verdict.Fragilites).Count -gt 0) {
+        [void]$sb.AppendLine('Conclusion fragile :')
+        foreach ($c in @($Verdict.Fragilites)) { [void]$sb.AppendLine('  - ' + $c) }
+    }
+    if ($Verdict.Pret) {
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine(('{0,-40} {1,-21} {2,-21} {3,-15} {4}' -f 'Mesure', 'Avant (moy ± é.t., n)', 'Après (moy ± é.t., n)', 'Écart', 'Conclusion'))
+        foreach ($l in @($Verdict.Lignes)) {
+            if (-not $l.Disponible) { continue }
+            $fmt = 'N' + $l.Decimales
+            $cA = (Format-MesAffichage $l.MoyA $fmt)
+            if (-not [double]::IsNaN($l.EtA)) { $cA += ' ± ' + (Format-MesAffichage $l.EtA $fmt) }
+            $cA += (' ({0})' -f $l.NA)
+            $cB = (Format-MesAffichage $l.MoyB $fmt)
+            if (-not [double]::IsNaN($l.EtB)) { $cB += ' ± ' + (Format-MesAffichage $l.EtB $fmt) }
+            $cB += (' ({0})' -f $l.NB)
+            $conclusion = 'dans le bruit : ' + $l.Raison
+            if ($l.Significatif) { $conclusion = 'différence mesurable' }
+            $nomCourt = $l.Court.Substring(0, 1).ToUpperInvariant() + $l.Court.Substring(1) + ' (' + $l.Unite + ')'
+            [void]$sb.AppendLine(('{0,-40} {1,-21} {2,-21} {3,-15} {4}' -f $nomCourt, $cA, $cB, (Format-MesEcartEssai $l), $conclusion))
+        }
+    }
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('Détail des passages :')
+    if ($passages.Count -eq 0) { [void]$sb.AppendLine('  (aucun passage enregistré)') }
+    foreach ($p in $passages) {
+        $s = $p.Stats
+        $etat = 'Avant'
+        if ([string]$p.Etat -eq 'Apres') { $etat = 'Après' }
+        $secteur = 'alimentation inconnue'
+        if ([bool]$s.SecteurVariable) { $secteur = 'chargeur branché ou débranché pendant le passage' }
+        elseif ($null -ne $s.SecteurDebut) { if ([bool]$s.SecteurDebut) { $secteur = 'sur secteur' } else { $secteur = 'sur batterie' } }
+        $valeurs = New-Object System.Collections.ArrayList
+        foreach ($x in @($p.Numero, $etat, (Format-MesDateEssai ([string]$p.Debut) 'dd/MM HH:mm'), $p.DureeReelleS, $p.ChauffeS)) { [void]$valeurs.Add($x) }
+        foreach ($k in @('FpsMoy', 'Bas1', 'Bas01')) { [void]$valeurs.Add((Format-MesAffichage (Get-MesNombreEssai $s $k))) }
+        [void]$valeurs.Add((Format-MesAffichage (Get-MesNombreEssai $s 'TempsImageMs') 'N2'))
+        [void]$valeurs.Add((Format-MesPuissancePassage $s))
+        foreach ($k in @('TempMoy', 'TempMax', 'CpuMoy', 'GpuMoy')) { [void]$valeurs.Add((Format-MesAffichage (Get-MesNombreEssai $s $k) 'N0')) }
+        [void]$valeurs.Add($secteur)
+        $modele = '  n° {0} {1,-5} {2} ({3} s, chauffe {4} s) : {5} img/s ; 1 % bas {6} ; 0,1 % bas {7} ; temps d''image {8} ms ; {9} ; zone {10} / {11} °C ; processeur {12} % ; graphique {13} % ; {14}'
+        $ligne = $modele -f $valeurs.ToArray()
+        if ([bool]$p.Exclu) { $ligne += ' ; ÉCARTÉ' }
+        [void]$sb.AppendLine($ligne)
+        foreach ($rq in @($p.Remarques)) { if ($rq) { [void]$sb.AppendLine('       ' + [string]$rq) } }
+    }
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine($MesEssaiRegle)
+    [void]$sb.AppendLine('1 % bas = 1000 / 99e centile des temps entre deux images (colonne MsBetweenPresents de PresentMon) ; 0,1 % bas = 1000 / 99,9e centile. Consommation = débit de décharge de la batterie (toute la console, écran compris), seulement sur batterie. Les zones thermiques et le capteur ASUS sont à valider (comparez au moniteur du Command Center).')
+    return $sb.ToString()
+}
+
+# ---------- Téléchargement de PresentMon (sur demande, tâche de fond) ----------
+# Entrée : Url, Dossier, NomFichier, Taille, Sha256, Editeur. Écrit dans un fichier temporaire du même dossier, vérifie
+# taille, SHA-256 et signature Authenticode, puis renomme. En cas d'échec, le fichier temporaire est supprimé.
+function Invoke-MesTelechargementPresentMon {
+    param([hashtable]$Entree)
+    $r = @{ Ok = $false; Message = ''; Fichier = '' }
+    $dossier = [string]$Entree.Dossier
+    $final = Join-Path $dossier ([string]$Entree.NomFichier)
+    # Nom temporaire qui ne correspond pas au filtre PresentMon*.exe : jamais pris pour l'outil avant vérification
+    $temp = Join-Path $dossier 'telechargement-presentmon.tmp.exe'
+    $tailleAttendue = [long]$Entree.Taille
+    $reponse = $null
+    $flux = $null
+    $sortie = $null
+    try {
+        [void](New-Item -ItemType Directory -Path $dossier -Force)
+        if ([IO.File]::Exists($final)) {
+            $r.Ok = $true
+            $r.Fichier = $final
+            $r.Message = 'PresentMon est déjà présent : ' + $final + '. Il est conservé ; rien n''a été téléchargé.'
+            $Sync.Resultat = $r
+            return
+        }
+        if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+        # TLS 1.2 ajouté si .NET s'en tient à d'anciens protocoles (aucun effet si Windows choisit déjà)
+        try {
+            $p = [Net.ServicePointManager]::SecurityProtocol
+            if (([int]$p -ne 0) -and (([int]$p -band 3072) -eq 0)) { [Net.ServicePointManager]::SecurityProtocol = $p -bor [Net.SecurityProtocolType]::Tls12 }
+        } catch { }
+        $url = [string]$Entree.Url
+        if ($url -notmatch '^https://') { throw 'adresse non chiffrée refusée' }
+        Write-Log ('PresentMon : téléchargement depuis ' + $url)
+        $requete = [Net.WebRequest]::Create($url)
+        $requete.Method = 'GET'
+        $requete.UserAgent = 'OptimiseurPC (Windows PowerShell)'
+        $requete.Timeout = 30000
+        $requete.ReadWriteTimeout = 30000
+        $requete.AllowAutoRedirect = $true
+        $requete.MaximumAutomaticRedirections = 5
+        $reponse = $requete.GetResponse()
+        if ($reponse.ResponseUri.Scheme -ne 'https') { throw 'redirection vers une adresse non chiffrée refusée' }
+        $flux = $reponse.GetResponseStream()
+        $sortie = New-Object IO.FileStream($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        $tampon = New-Object byte[] 65536
+        $total = [long]0
+        $lu = $flux.Read($tampon, 0, $tampon.Length)
+        while ($lu -gt 0) {
+            $total += $lu
+            if ($total -gt $tailleAttendue) { throw ('fichier plus grand que prévu (plus de {0} octets) : téléchargement interrompu' -f $tailleAttendue) }
+            $sortie.Write($tampon, 0, $lu)
+            $lu = $flux.Read($tampon, 0, $tampon.Length)
+        }
+        $sortie.Dispose()
+        $sortie = $null
+        if ($total -ne $tailleAttendue) { throw ('taille inattendue : {0} octets reçus au lieu de {1}' -f $total, $tailleAttendue) }
+        $empreinte = Get-MesSha256 -Chemin $temp
+        if ($empreinte -ne ([string]$Entree.Sha256).ToLowerInvariant()) { throw ('empreinte SHA-256 inattendue ({0}) : ce n''est pas la version vérifiée' -f $empreinte) }
+        $signature = Get-AuthenticodeSignature -LiteralPath $temp -ErrorAction Stop
+        $sujet = ''
+        if ($signature.SignerCertificate) { $sujet = [string]$signature.SignerCertificate.Subject }
+        if ([string]$signature.Status -ne 'Valid') { throw ('signature numérique non valide (état : {0} ; {1})' -f $signature.Status, $signature.StatusMessage) }
+        $motifEditeur = '(?:^|,\s*)(?:CN|O)="?' + [regex]::Escape([string]$Entree.Editeur) + '"?\s*(?:,|$)'
+        if ($sujet -notmatch $motifEditeur) { throw ('signature d''un autre éditeur que ' + $Entree.Editeur + ' : ' + $sujet) }
+        [IO.File]::Move($temp, $final)
+        $r.Ok = $true
+        $r.Fichier = $final
+        $r.Message = ('PresentMon a été téléchargé et vérifié (taille {0} octets, empreinte SHA-256 conforme, signature valide d''{1}) : {2}. Pour le retirer, supprimez ce fichier.' -f $total, $Entree.Editeur, $final)
+        Write-Log ('PresentMon : ' + $r.Message)
+    } catch {
+        $r.Message = 'Téléchargement de PresentMon impossible : ' + $_.Exception.Message
+        Write-Log $r.Message
+    } finally {
+        if ($sortie) { try { $sortie.Dispose() } catch { } }
+        if ($flux) { try { $flux.Dispose() } catch { } }
+        if ($reponse) { try { $reponse.Close() } catch { } }
+        if ((-not $r.Ok) -and [IO.File]::Exists($temp)) { try { [IO.File]::Delete($temp) } catch { } }
+    }
+    $Sync.Resultat = $r
+}
+
+# ---------- PresentMon : contrôle avant chaque lancement ----------
+# Le dossier « outils » est inscriptible sans droits administrateur : un exécutable n'est lancé (en administrateur)
+# que s'il porte une signature numérique valide de l'éditeur attendu.
+function Test-MesPresentMonSigne {
+    param([string]$Chemin, [string]$Editeur = 'Intel Corporation')
+    $r = @{ Ok = $false; Raison = '' }
+    try {
+        if (-not [IO.File]::Exists($Chemin)) { $r.Raison = 'fichier introuvable : ' + $Chemin; return $r }
+        $signature = Get-AuthenticodeSignature -LiteralPath $Chemin -ErrorAction Stop
+        if ([string]$signature.Status -ne 'Valid') { $r.Raison = ('signature numérique non valide ({0}) : {1}' -f $signature.Status, [IO.Path]::GetFileName($Chemin)); return $r }
+        $sujet = ''
+        if ($signature.SignerCertificate) { $sujet = [string]$signature.SignerCertificate.Subject }
+        $motif = '(?:^|,\s*)(?:CN|O)="?' + [regex]::Escape($Editeur) + '"?\s*(?:,|$)'
+        if ($sujet -notmatch $motif) { $r.Raison = ('signé par un autre éditeur que {0} : {1}' -f $Editeur, $sujet); return $r }
+        $r.Ok = $true
+    } catch { $r.Raison = 'vérification de la signature impossible : ' + $_.Exception.Message }
+    return $r
 }
 # ---------- Diagnostic : rapports Windows, santé du SSD, TRIM, durée des démarrages ----------
 # Tâche : rapport powercfg (batterie, énergie ou veille) enregistré dans C:\ProgramData\OptimiseurPC\rapports
@@ -6061,6 +7123,1257 @@ function Get-ResTraficFond {
         if (Get-Process -Name $nomProcessus -ErrorAction SilentlyContinue) { $r.Lanceurs += $connus[$nomProcessus] }
     }
     return $r
+}
+# ===== module autotest : codecommun =====
+# =====================================================================================================
+# Module autotest : code commun (interface et tâches de fond ; aucun accès à l'interface ici).
+# LECTURE SEULE : aucune fonction de ce fichier n'écrit ailleurs que dans le fichier de rapport de l'autotest
+# (C:\ProgramData\OptimiseurPC\autotest). Les fonctions testées ont été relues une à une (voir NOTES.md).
+# Exécution : chaque test tourne dans un espace d'exécution PowerShell séparé, chargé avec le code commun comme
+# une tâche de fond de l'application, et attendu au plus « Delai » secondes. Un test bloqué (requête WMI, pilote,
+# réseau) est abandonné ; les suivants continuent dans un nouvel espace.
+# Convention des blocs de test : param($AutoR, $AutoC) ; $AutoR = résultat (Statut, Lignes, Exception),
+# $AutoC = contexte (données simples lues dans l'interface). Aucune variable d'un bloc ne doit s'appeler $autor ni
+# $autoc (PowerShell ne distingue pas la casse : elle écraserait le résultat ou le contexte).
+# =====================================================================================================
+
+# ---------- Résultat d'un test ----------
+function New-AutoResultat {
+    $res = [hashtable]::Synchronized(@{})
+    $res.Statut = ''
+    $res.Lignes = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    $res.Exception = ''
+    return $res
+}
+
+# Rang d'un statut : seul un statut plus grave remplace le statut courant
+function Get-AutoRangStatut {
+    param([string]$Statut)
+    switch ($Statut) {
+        'OK' { return 1 }
+        'Non applicable' { return 2 }
+        'Avertissement' { return 3 }
+        'Échec' { return 4 }
+    }
+    return 0
+}
+
+function Set-AutoStatut {
+    param($Resultat, [string]$Statut)
+    if ($null -eq $Resultat) { return }
+    if ((Get-AutoRangStatut $Statut) -gt (Get-AutoRangStatut ([string]$Resultat.Statut))) { $Resultat.Statut = $Statut }
+}
+
+function Add-AutoLigne {
+    param($Resultat, [string]$Texte)
+    if ($null -eq $Resultat) { return }
+    [void]$Resultat.Lignes.Add($Texte)
+}
+
+# ---------- Mise en forme ----------
+function Format-AutoDuree {
+    param([double]$Ms)
+    if ($Ms -lt 1000) { return ('{0:N0} ms' -f $Ms) }
+    if ($Ms -lt 60000) { return ('{0:N1} s' -f ($Ms / 1000)) }
+    return ('{0} min {1:00} s' -f [math]::Floor($Ms / 60000), [math]::Floor(($Ms % 60000) / 1000))
+}
+
+function Format-AutoValeur {
+    param($Valeur)
+    if ($null -eq $Valeur) { return 'non lu' }
+    if ($Valeur -is [bool]) { if ($Valeur) { return 'oui' } else { return 'non' } }
+    if ($Valeur -is [datetime]) { return $Valeur.ToString('dd/MM/yyyy HH:mm') }
+    if (($Valeur -is [double]) -or ($Valeur -is [single])) {
+        if ([double]::IsNaN([double]$Valeur)) { return 'n.d.' }
+        return ([double]$Valeur).ToString('0.##')
+    }
+    if ($Valeur -is [System.Collections.IDictionary]) { return ('{ ' + (Format-AutoTable $Valeur) + ' }') }
+    if (($Valeur -is [Array]) -or ($Valeur -is [System.Collections.IList])) {
+        $elements = @($Valeur)
+        $texte = (@($elements | Select-Object -First 12 | ForEach-Object { Format-AutoValeur $_ }) -join ', ')
+        if ($elements.Count -gt 12) { $texte += (' ... ({0} éléments)' -f $elements.Count) }
+        return ('[' + $texte + ']')
+    }
+    return [string]$Valeur
+}
+
+# « clé = valeur ; ... » d'une table de hachage (toutes les clés triées, ou la liste donnée)
+function Format-AutoTable {
+    param($Table, [string[]]$Cles)
+    if ($null -eq $Table) { return '(aucune donnée)' }
+    $noms = $Cles
+    if (-not $noms) { $noms = @($Table.Keys | ForEach-Object { [string]$_ } | Sort-Object) }
+    return ((@($noms | ForEach-Object { '{0} = {1}' -f $_, (Format-AutoValeur $Table[$_]) })) -join ' ; ')
+}
+
+function Format-AutoMo {
+    param($Mo)
+    if ($null -eq $Mo) { return 'non lu' }
+    return (Format-Taille ([double]$Mo * 1MB))
+}
+
+# Masque le nom des comptes Windows : chemins \Users\<nom> et noms isolés (3 caractères au moins)
+function Protect-AutoTexte {
+    param([string]$Texte, [string[]]$Masques)
+    if (-not $Texte) { return $Texte }
+    $t = $Texte -replace '(?i)\\Users\\[^\\\r\n"'';,()|<>]+', '\Users\<profil>'
+    foreach ($m in @($Masques)) {
+        if ($m -and ($m.Length -ge 3)) { $t = [regex]::Replace($t, ('(?i)(?<![\w])' + [regex]::Escape($m) + '(?![\w])'), '<compte>') }
+    }
+    return $t
+}
+
+# Ligne ajoutée au fichier de rapport en cours (utile si l'application se ferme pendant l'autotest)
+function Add-AutoTrace {
+    param($Contexte, [string]$Texte)
+    if ((-not $Contexte) -or (-not $Contexte.FichierRapport)) { return }
+    try {
+        $t = Protect-AutoTexte -Texte $Texte -Masques @($Contexte.Masques)
+        [IO.File]::AppendAllText([string]$Contexte.FichierRapport, ($t + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($true)))
+    } catch { }
+}
+
+# Position d'une erreur : fichier du script, ou ligne du code commun convertie en ligne d'OptimiseurPC.ps1
+function Get-AutoTexteLigne {
+    param([string]$Script, [int]$Ligne, $Repere)
+    if ($Ligne -le 0) { return 'Ligne : inconnue' }
+    if ($Script) { return ('Ligne : {0} du fichier {1}' -f $Ligne, (Split-Path -Path $Script -Leaf)) }
+    if ($Repere -and ([int]$Repere.DebutCommun -gt 0) -and ($Ligne -le [int]$Repere.NbLignesCommun)) {
+        return ('Ligne : {0} du code commun, soit la ligne {1} d''OptimiseurPC.ps1' -f $Ligne, ([int]$Repere.DebutCommun + $Ligne))
+    }
+    return ('Ligne : {0} (code créé dynamiquement)' -f $Ligne)
+}
+
+# Description complète d'une erreur : type, message, causes, commande, ligne, position, pile d'appels
+function Format-AutoErreur {
+    param($Erreur, $Repere, [switch]$Court)
+    $l = New-Object System.Collections.Generic.List[string]
+    try {
+        $enreg = $Erreur
+        $ex = $null
+        if ($enreg -is [System.Exception]) { $ex = $enreg; $enreg = $null } else { $ex = $enreg.Exception }
+        if ($ex) {
+            $l.Add(('Exception : {0} : {1}' -f $ex.GetType().FullName, $ex.Message))
+            $interne = $ex.InnerException
+            $n = 0
+            while ($interne -and ($n -lt 4)) {
+                $l.Add(('  cause : {0} : {1}' -f $interne.GetType().FullName, $interne.Message))
+                $interne = $interne.InnerException
+                $n++
+            }
+        } elseif ($enreg) { $l.Add('Erreur : ' + [string]$enreg) }
+        if ($enreg) {
+            if ((-not $Court) -and $enreg.FullyQualifiedErrorId) { $l.Add('Identifiant : ' + [string]$enreg.FullyQualifiedErrorId) }
+            $ii = $enreg.InvocationInfo
+            if ($ii) {
+                $commande = ''
+                if ($ii.MyCommand) { $commande = [string]$ii.MyCommand.Name }
+                if ($commande) { $l.Add('Commande : ' + $commande) }
+                $l.Add((Get-AutoTexteLigne -Script ([string]$ii.ScriptName) -Ligne ([int]$ii.ScriptLineNumber) -Repere $Repere))
+                if ($ii.PositionMessage) {
+                    $pos = @(([string]$ii.PositionMessage) -split "`r?`n" | Where-Object { $_.Trim() })
+                    if ($Court) { $pos = @($pos | Select-Object -First 2) }
+                    foreach ($p in $pos) { $l.Add('  ' + $p.TrimEnd()) }
+                }
+            }
+            if ((-not $Court) -and $enreg.ScriptStackTrace) {
+                $l.Add('Pile d''appels :')
+                foreach ($p in @(([string]$enreg.ScriptStackTrace) -split "`r?`n" | Select-Object -First 8)) { $l.Add('  ' + $p) }
+            }
+        }
+    } catch { $l.Add('Erreur non détaillée : ' + [string]$Erreur) }
+    return ($l -join "`n")
+}
+
+# Détail d'un échec de requête web : état, code HTTP, en-têtes utiles, début du contenu renvoyé (page HTML d'un pare-feu...)
+function Get-AutoDetailWeb {
+    param($Erreur)
+    $l = New-Object System.Collections.Generic.List[string]
+    $ex = $Erreur.Exception
+    $l.Add(('Erreur : {0} : {1}' -f $ex.GetType().FullName, $ex.Message))
+    while ($ex -and (-not ($ex -is [System.Net.WebException])) -and $ex.InnerException) { $ex = $ex.InnerException }
+    if ($ex -is [System.Net.WebException]) {
+        $l.Add('État de la requête (WebExceptionStatus) : ' + [string]$ex.Status)
+        $reponse = $ex.Response
+        if ($reponse) {
+            try { $l.Add(('Réponse HTTP : {0} ({1})' -f [int]$reponse.StatusCode, [string]$reponse.StatusDescription)) } catch { }
+            try {
+                foreach ($nomEntete in @('Server', 'Content-Type', 'CF-RAY', 'Retry-After')) {
+                    $valeur = $reponse.Headers[$nomEntete]
+                    if ($valeur) { $l.Add(('  en-tête {0} : {1}' -f $nomEntete, $valeur)) }
+                }
+            } catch { }
+            try {
+                $lecteur = New-Object IO.StreamReader($reponse.GetResponseStream())
+                $corps = $lecteur.ReadToEnd()
+                $lecteur.Dispose()
+                $corps = ($corps -replace '\s+', ' ').Trim()
+                if ($corps.Length -gt 300) { $corps = $corps.Substring(0, 300) + ' ...' }
+                if ($corps) { $l.Add('  début du contenu renvoyé : ' + $corps) }
+            } catch { }
+        }
+    }
+    return @($l)
+}
+
+# TLS 1.2 ajouté si .NET s'en tient à d'anciens protocoles (même règle que Find-RalPages et le lanceur)
+function Set-AutoTls {
+    try {
+        $p = [Net.ServicePointManager]::SecurityProtocol
+        if (([int]$p -ne 0) -and (([int]$p -band 3072) -eq 0)) { [Net.ServicePointManager]::SecurityProtocol = $p -bor [Net.SecurityProtocolType]::Tls12 }
+    } catch { }
+}
+
+# Contenu texte d'une réponse Invoke-WebRequest (chaîne ou octets)
+function Get-AutoTexteReponse {
+    param($Reponse)
+    $contenu = $Reponse.Content
+    if ($contenu -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($contenu) }
+    return [string]$contenu
+}
+
+# Résultat final d'un test (données simples, transmissibles par $Sync) ; noms de comptes masqués
+function Complete-AutoResultat {
+    param($Resultat, [string]$Module, [string]$Nom, [double]$DureeMs, [string]$Phase, [string[]]$Masques)
+    $statut = [string]$Resultat.Statut
+    if (-not $statut) { $statut = 'OK' }
+    $parties = New-Object System.Collections.Generic.List[string]
+    if ($Resultat.Exception) { $parties.Add([string]$Resultat.Exception) }
+    foreach ($ligne in @($Resultat.Lignes.ToArray())) { $parties.Add([string]$ligne) }
+    $detail = Protect-AutoTexte -Texte ($parties -join "`n") -Masques $Masques
+    $resume = ''
+    foreach ($ligne in ([string]$detail -split "`n")) { if ($ligne.Trim()) { $resume = $ligne.Trim(); break } }
+    if ($resume.Length -gt 240) { $resume = $resume.Substring(0, 237) + '...' }
+    return @{ Module = $Module; Nom = $Nom; Statut = $statut; DureeMs = $DureeMs; Resume = $resume; Detail = [string]$detail; Phase = $Phase }
+}
+
+# Texte d'un résultat dans le rapport : statut, nom, durée, puis le détail en retrait
+function Format-AutoResultatTexte {
+    param($Enregistrement, [switch]$AvecModule)
+    $sb = New-Object System.Text.StringBuilder
+    $nom = [string]$Enregistrement.Nom
+    if ($AvecModule) { $nom = [string]$Enregistrement.Module + ' / ' + $nom }
+    [void]$sb.Append(('[{0}] {1} ({2})' -f $Enregistrement.Statut, $nom, (Format-AutoDuree ([double]$Enregistrement.DureeMs))))
+    foreach ($ligne in ([string]$Enregistrement.Detail -split "`n")) {
+        if ($ligne.Trim()) { [void]$sb.Append([Environment]::NewLine + '    ' + $ligne.TrimEnd()) }
+    }
+    return $sb.ToString()
+}
+
+# ---------- Outils des tests ----------
+# Fonction absente (module modifié depuis l'écriture de l'autotest) : erreur claire
+function Test-AutoFonction {
+    param([string[]]$Noms)
+    foreach ($n in $Noms) {
+        if (-not (Get-Command -Name $n -CommandType Function -ErrorAction SilentlyContinue)) { throw ('Fonction absente de cette version de l''application : ' + $n) }
+    }
+}
+
+# Fonctions déclarées en début de ligne dans un texte de code
+function Get-AutoFonctionsCommun {
+    param([string]$Code)
+    $noms = New-Object System.Collections.Generic.List[string]
+    foreach ($m in [regex]::Matches($Code, '(?m)^function\s+([A-Za-z][\w-]*)')) { $noms.Add($m.Groups[1].Value) }
+    return @($noms)
+}
+
+# Types C# déclarés dans les here-strings $CodeCSharp* du script, par module (repérés par les commentaires de l'assembleur)
+function Get-AutoTypesAttendus {
+    param([string]$CheminScript)
+    $res = @{}
+    if ((-not $CheminScript) -or (-not (Test-Path -LiteralPath $CheminScript))) { return $res }
+    $module = 'base'
+    $moduleBloc = 'base'
+    $dedans = $false
+    foreach ($ligne in [IO.File]::ReadLines($CheminScript)) {
+        if (-not $dedans) {
+            $m = [regex]::Match($ligne, '^# ===== module (\w+) : d.finitions C#')
+            if ($m.Success) { $module = $m.Groups[1].Value; continue }
+            $m = [regex]::Match($ligne, '^\$(CodeCSharp\w*) = @''\s*$')
+            if ($m.Success) {
+                $dedans = $true
+                if ($m.Groups[1].Value -eq 'CodeCSharp') { $moduleBloc = 'base' } else { $moduleBloc = $module }
+            }
+            continue
+        }
+        if ($ligne.StartsWith("'@")) { $dedans = $false; continue }
+        $m = [regex]::Match($ligne, '^\s*public\s+(?:(?:static|sealed|abstract|partial)\s+)*(?:class|struct|enum|interface)\s+(\w+)')
+        if ($m.Success) {
+            if (-not $res.ContainsKey($moduleBloc)) { $res[$moduleBloc] = New-Object System.Collections.ArrayList }
+            if (-not $res[$moduleBloc].Contains($m.Groups[1].Value)) { [void]$res[$moduleBloc].Add($m.Groups[1].Value) }
+        }
+    }
+    return $res
+}
+
+# Types de l'espace de noms OptimiseurPC chargés dans le processus (assemblages compilés en mémoire par Add-Type)
+function Get-AutoTypesCharges {
+    $noms = New-Object System.Collections.Generic.List[string]
+    foreach ($assemblage in [AppDomain]::CurrentDomain.GetAssemblies()) {
+        try {
+            if ($assemblage.IsDynamic -or $assemblage.GlobalAssemblyCache) { continue }
+            foreach ($t in $assemblage.GetExportedTypes()) { if ($t.Namespace -eq 'OptimiseurPC') { $noms.Add($t.Name) } }
+        } catch { }
+    }
+    return @($noms | Sort-Object -Unique)
+}
+
+function Test-AutoTypesModule {
+    param($Resultat, $Contexte, [string]$Module)
+    $attendus = $Contexte.Memo['TypesAttendus']
+    if (-not $attendus) {
+        $attendus = Get-AutoTypesAttendus -CheminScript ([string]$Contexte.CheminScript)
+        $Contexte.Memo['TypesAttendus'] = $attendus
+    }
+    if ($attendus.Count -eq 0) {
+        Set-AutoStatut $Resultat 'Avertissement'
+        Add-AutoLigne $Resultat 'Script illisible ou sans code C# : liste des types attendus inconnue.'
+        return
+    }
+    $noms = @()
+    if ($attendus.ContainsKey($Module)) { $noms = @($attendus[$Module]) }
+    if ($noms.Count -eq 0) {
+        Set-AutoStatut $Resultat 'Non applicable'
+        Add-AutoLigne $Resultat 'Aucun type C# déclaré par ce module.'
+        return
+    }
+    $presents = New-Object System.Collections.Generic.List[string]
+    $absents = New-Object System.Collections.Generic.List[string]
+    # Simple recherche du type par son nom : rien n'est instancié, aucun constructeur n'est exécuté
+    foreach ($n in $noms) { if (('OptimiseurPC.' + $n) -as [type]) { $presents.Add($n) } else { $absents.Add($n) } }
+    Add-AutoLigne $Resultat ('Types déclarés : {0} ; présents : {1}' -f $noms.Count, (($presents | ForEach-Object { $_ }) -join ', '))
+    if ($absents.Count -gt 0) {
+        Set-AutoStatut $Resultat 'Échec'
+        Add-AutoLigne $Resultat ('Types ABSENTS (compilation du module en échec : voir « Compilation des composants C# ») : ' + ($absents -join ', '))
+    }
+}
+
+# Une source de détection des jeux : nombre, échantillon, contrôles de forme
+function Test-AutoSourceJeux {
+    param($Resultat, [string]$Fonction)
+    Test-AutoFonction @($Fonction)
+    $jeux = @(& $Fonction)
+    Add-AutoLigne $Resultat ('{0} jeu(x) trouvé(s).' -f $jeux.Count)
+    foreach ($j in @($jeux | Select-Object -First 15)) {
+        $maj = ''
+        if ($j.MajEnAttente -eq $true) { $maj = ', mise à jour en attente' }
+        Add-AutoLigne $Resultat ('  {0} ({1}, lecteur « {2} »{3})' -f $j.Nom, $j.Plateforme, $j.Lecteur, $maj)
+    }
+    if ($jeux.Count -gt 15) { Add-AutoLigne $Resultat ('  ... et {0} autre(s).' -f ($jeux.Count - 15)) }
+    $sansNom = @($jeux | Where-Object { (-not $_) -or (-not $_.Nom) })
+    if ($sansNom.Count -gt 0) { Set-AutoStatut $Resultat 'Avertissement'; Add-AutoLigne $Resultat ('{0} entrée(s) sans nom.' -f $sansNom.Count) }
+    $sansCles = @($jeux | Where-Object { $_ -and (-not ($_ -is [System.Collections.IDictionary])) })
+    if ($sansCles.Count -gt 0) { Set-AutoStatut $Resultat 'Avertissement'; Add-AutoLigne $Resultat ('{0} entrée(s) qui ne sont pas des tables de hachage (format attendu par les autres modules).' -f $sansCles.Count) }
+}
+
+# ---------- Liste des tests exécutés en tâche de fond ----------
+function Add-AutoTest {
+    param($Liste, [string]$Id, [string]$Module, [string]$Nom, [int]$Delai, [bool]$Internet, [scriptblock]$Bloc)
+    [void]$Liste.Add(@{ Id = $Id; Module = $Module; Nom = $Nom; Delai = $Delai; Internet = $Internet; Bloc = $Bloc })
+}
+
+function Get-AutoTests {
+    $liste = New-Object System.Collections.ArrayList
+
+    # ===================== Environnement =====================
+    Add-AutoTest $liste 'K1' 'Environnement' 'Code commun chargé dans un espace de tâche' 30 $false {
+        param($AutoR, $AutoC)
+        $chargement = $AutoC.Memo['ChargementCommun']
+        if ($chargement) { Add-AutoLigne $AutoR ('Chargement du code commun, comme pour une tâche de fond de l''application : {0}' -f (Format-AutoDuree ([double]$chargement.DureeMs))) }
+        $noms = @(Get-AutoFonctionsCommun -Code ([string]$AutoC.CodeCommun))
+        $uniques = @($noms | Sort-Object -Unique)
+        $absentes = @($uniques | Where-Object { -not (Get-Command -Name $_ -CommandType Function -ErrorAction SilentlyContinue) })
+        Add-AutoLigne $AutoR ('{0} fonction(s) déclarée(s) dans le code commun ; absentes après chargement : {1}' -f $uniques.Count, $absentes.Count)
+        if ($absentes.Count -gt 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Absentes : ' + (@($absentes | Select-Object -First 40) -join ', ')) }
+        $doublons = @($noms | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+        if ($doublons.Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Fonctions définies deux fois dans le code commun (la dernière l''emporte) : ' + ($doublons -join ', ')) }
+        if ($chargement -and $chargement.Avertissements) {
+            Set-AutoStatut $AutoR 'Avertissement'
+            foreach ($a in @($chargement.Avertissements)) { Add-AutoLigne $AutoR ('Erreur au chargement : ' + $a) }
+        }
+    }
+
+    Add-AutoTest $liste 'E1' 'Environnement' 'Windows PowerShell' 20 $false {
+        param($AutoR, $AutoC)
+        $v = $PSVersionTable.PSVersion
+        Add-AutoLigne $AutoR ('Version {0} ; édition {1} ; CLR {2} ; build {3}' -f $v, $PSVersionTable.PSEdition, $PSVersionTable.CLRVersion, $PSVersionTable.BuildVersion)
+        $mode = [string]$ExecutionContext.SessionState.LanguageMode
+        Add-AutoLigne $AutoR ('Mode de langage : ' + $mode)
+        if (($v.Major -ne 5) -or ($v.Minor -ne 1)) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Windows PowerShell 5.1 attendu.' }
+        if ($mode -ne 'FullLanguage') { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Mode de langage restreint (stratégie de sécurité ?) : l''application ne peut pas fonctionner normalement.' }
+    }
+
+    Add-AutoTest $liste 'E2' 'Environnement' 'Droits, processus et compte' 20 $false {
+        param($AutoR, $AutoC)
+        $identite = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $admin = (New-Object Security.Principal.WindowsPrincipal $identite).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        $proc = [Diagnostics.Process]::GetCurrentProcess()
+        Add-AutoLigne $AutoR ('Administrateur : {0} ; processus 64 bits : {1} ; Windows 64 bits : {2}' -f (Format-AutoValeur $admin), (Format-AutoValeur ([Environment]::Is64BitProcess)), (Format-AutoValeur ([Environment]::Is64BitOperatingSystem)))
+        Add-AutoLigne $AutoR ('Fil de l''interface en mode STA : {0}' -f (Format-AutoValeur ([bool]$AutoC.StaInterface)))
+        Add-AutoLigne $AutoR ('Processus {0} démarré le {1:dd/MM/yyyy HH:mm:ss} ; mémoire utilisée : {2}' -f $proc.Id, $proc.StartTime, (Format-Taille ([double]$proc.WorkingSet64)))
+        Add-AutoLigne $AutoR ('Session administrateur d''un autre compte : {0} ; PC géré (domaine ou MDM) : {1}' -f (Format-AutoValeur ([bool]$AutoC.AutreCompte)), (Format-AutoValeur ([bool]$AutoC.PcGere)))
+        if (-not $admin) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Droits administrateur absents.' }
+        if (-not [Environment]::Is64BitProcess) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Processus 32 bits : la relance en 64 bits n''a pas eu lieu.' }
+        if (-not $AutoC.StaInterface) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Fil de l''interface hors du mode STA.' }
+        if ($AutoC.AutreCompte) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Les lectures de HKEY_CURRENT_USER et de %LOCALAPPDATA% concernent le compte administrateur, pas celui de la session.' }
+    }
+
+    Add-AutoTest $liste 'E3' 'Environnement' 'Windows : version et édition' 40 $false {
+        param($AutoR, $AutoC)
+        $cv = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+        $build = [string][Microsoft.Win32.Registry]::GetValue($cv, 'CurrentBuild', '')
+        $ubr = [Microsoft.Win32.Registry]::GetValue($cv, 'UBR', $null)
+        $affichee = [string][Microsoft.Win32.Registry]::GetValue($cv, 'DisplayVersion', '')
+        $edition = [string][Microsoft.Win32.Registry]::GetValue($cv, 'EditionID', '')
+        $produit = [string][Microsoft.Win32.Registry]::GetValue($cv, 'ProductName', '')
+        $typeInstallation = [string][Microsoft.Win32.Registry]::GetValue($cv, 'InstallationType', '')
+        Add-AutoLigne $AutoR ('Build {0}.{1} ; version {2} ; édition {3} ; ProductName (registre) « {4} » ; type {5}' -f $build, $ubr, $affichee, $edition, $produit, $typeInstallation)
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -OperationTimeoutSec 20 -ErrorAction Stop
+        Add-AutoLigne $AutoR ('Win32_OperatingSystem : {0} {1} ; langue {2} ; démarré le {3:dd/MM/yyyy HH:mm}' -f $os.Caption, $os.Version, $os.OSLanguage, $os.LastBootUpTime)
+        $numero = 0
+        if ([int]::TryParse($build, [ref]$numero) -and ($numero -lt 26100)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Build antérieur à 26100 (Windows 11 24H2) : mode Xbox et shaders précompilés indisponibles.' }
+    }
+
+    Add-AutoTest $liste 'E4' 'Environnement' '.NET Framework' 20 $false {
+        param($AutoR, $AutoC)
+        $release = [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', $null)
+        $version = 'inconnue'
+        if ($null -ne $release) {
+            $num = [int]$release
+            if ($num -ge 533320) { $version = '4.8.1 ou plus récent' }
+            elseif ($num -ge 528040) { $version = '4.8' }
+            elseif ($num -ge 461808) { $version = '4.7.2' }
+            else { $version = 'antérieure à 4.7.2' }
+        }
+        Add-AutoLigne $AutoR ('Release = {0} : .NET Framework {1} ; CLR chargé : {2}' -f (Format-AutoValeur $release), $version, [Environment]::Version)
+        if ($null -eq $release) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Valeur Release absente du registre.' }
+    }
+
+    Add-AutoTest $liste 'E5' 'Environnement' 'Langue et formats' 20 $false {
+        param($AutoR, $AutoC)
+        $culture = [Globalization.CultureInfo]::CurrentCulture
+        Add-AutoLigne $AutoR ('Interface : culture {0}, langue d''affichage {1} ; tâche de fond : culture {2}, langue {3}' -f $AutoC.CultureInterface, $AutoC.LangueInterface, $culture.Name, [Globalization.CultureInfo]::CurrentUICulture.Name)
+        Add-AutoLigne $AutoR ('Séparateur décimal « {0} » ; date courte {1}' -f $culture.NumberFormat.NumberDecimalSeparator, $culture.DateTimeFormat.ShortDatePattern)
+        if ([string]$AutoC.CultureInterface -notmatch '^fr') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Windows n''est pas réglé en français : les textes des commandes Windows peuvent différer de ceux attendus.' }
+    }
+
+    Add-AutoTest $liste 'E6' 'Environnement' 'Modèle de l''appareil' 60 $false {
+        param($AutoR, $AutoC)
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -OperationTimeoutSec 20 -ErrorAction Stop
+        Add-AutoLigne $AutoR ('Win32_ComputerSystem : fabricant « {0} », modèle « {1} », famille « {2} », référence « {3} » ; mémoire physique {4}' -f $cs.Manufacturer, $cs.Model, $cs.SystemFamily, $cs.SystemSKUNumber, (Format-Taille ([double]$cs.TotalPhysicalMemory)))
+        try {
+            $carteMere = @(Get-CimInstance -ClassName Win32_BaseBoard -OperationTimeoutSec 20 -ErrorAction Stop) | Select-Object -First 1
+            Add-AutoLigne $AutoR ('Win32_BaseBoard : fabricant « {0} », produit « {1} », version « {2} »' -f $carteMere.Manufacturer, $carteMere.Product, $carteMere.Version)
+        } catch { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Win32_BaseBoard illisible : ' + $_.Exception.Message) }
+        try {
+            $bios = @(Get-CimInstance -ClassName Win32_BIOS -OperationTimeoutSec 20 -ErrorAction Stop) | Select-Object -First 1
+            Add-AutoLigne $AutoR ('Win32_BIOS : version « {0} », date {1}' -f $bios.SMBIOSBIOSVersion, (Format-AutoValeur $bios.ReleaseDate))
+        } catch { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Win32_BIOS illisible : ' + $_.Exception.Message) }
+        try {
+            $cpu = @(Get-CimInstance -ClassName Win32_Processor -OperationTimeoutSec 20 -ErrorAction Stop) | Select-Object -First 1
+            Add-AutoLigne $AutoR ('Processeur : {0} ({1} cœurs, {2} processeurs logiques)' -f (([string]$cpu.Name) -replace '\s+', ' ').Trim(), $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors)
+        } catch { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Win32_Processor illisible : ' + $_.Exception.Message) }
+    }
+
+    Add-AutoTest $liste 'E7' 'Environnement' 'Profil console' 10 $false {
+        param($AutoR, $AutoC)
+        Add-AutoLigne $AutoR ('Appareil vu par l''application : « {0} {1} » (famille « {2} »)' -f $AutoC.Fabricant, $AutoC.Modele, $AutoC.Famille)
+        Add-AutoLigne $AutoR ('Console ROG Ally reconnue : {0} ; profil console actif : {1}' -f (Format-AutoValeur ([bool]$AutoC.EstConsole)), (Format-AutoValeur ([bool]$AutoC.ModeConsole)))
+        $texte = [string]$AutoC.Modele + ' ' + [string]$AutoC.Famille
+        if (($texte -match '(?i)RC73') -and (-not $AutoC.EstConsole)) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Modèle RC73 lu mais console non reconnue : défaut de Get-InfoAppareil.' }
+        if ((-not $AutoC.EstConsole) -and (-not $AutoC.ModeConsole)) { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Appareil autre qu''une ROG Ally : contrôles propres à la console sans objet.' }
+        if ($AutoC.EstConsole -and (-not $AutoC.ModeConsole)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Console reconnue mais profil console décoché à la main (onglet Console).' }
+    }
+
+    Add-AutoTest $liste 'E8' 'Environnement' 'Version et fichiers de l''application' 40 $false {
+        param($AutoR, $AutoC)
+        Add-AutoLigne $AutoR ('Version déclarée par le script : ' + $AutoC.AppVersion)
+        $chemin = [string]$AutoC.CheminScript
+        if ((-not $chemin) -or (-not (Test-Path -LiteralPath $chemin))) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Chemin du script inconnu : fichiers voisins non vérifiés.'; return }
+        $fichier = New-Object IO.FileInfo $chemin
+        # SHA-256 par .NET : Get-FileHash (fonction de module) peut manquer dans un espace créé par CreateDefault()
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $flux = [IO.File]::Open($chemin, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try { $empreinte = ([BitConverter]::ToString($sha.ComputeHash($flux)) -replace '-', '').ToLowerInvariant() } finally { $flux.Dispose(); $sha.Dispose() }
+        Add-AutoLigne $AutoR ('Script : {0} ({1} octets, modifié le {2:dd/MM/yyyy HH:mm}) ; SHA-256 {3}' -f $chemin, $fichier.Length, $fichier.LastWriteTime, $empreinte)
+        $dossier = Split-Path -Path $chemin -Parent
+        $manifeste = Join-Path $dossier 'version.json'
+        if (Test-Path -LiteralPath $manifeste) {
+            $json = $null
+            foreach ($o in ((Get-Content -LiteralPath $manifeste -Raw -Encoding UTF8) | ConvertFrom-Json)) { $json = $o }
+            Add-AutoLigne $AutoR ('version.json présent : version {0} du {1} ; lanceur {2}' -f $json.version, $json.date, $json.lanceur.version)
+            if ([string]$json.version -ne [string]$AutoC.AppVersion) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('version.json annonce la version {0}, le script déclare {1}.' -f $json.version, $AutoC.AppVersion) }
+            $entree = @($json.fichiers | Where-Object { [string]$_.nom -eq 'OptimiseurPC.ps1' }) | Select-Object -First 1
+            if ($entree) {
+                if ([string]$entree.sha256 -ieq $empreinte) { Add-AutoLigne $AutoR 'Empreinte du script conforme à version.json.' }
+                else { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Empreinte du script différente de celle de version.json (script modifié à la main, ou version.json d''une autre version).' }
+            }
+        } else {
+            Set-AutoStatut $AutoR 'Avertissement'
+            Add-AutoLigne $AutoR 'version.json absent à côté du script (application installée sans le lanceur ?).'
+        }
+        $exe = Join-Path $dossier 'OptimiseurXboxAllyX.exe'
+        if (Test-Path -LiteralPath $exe) {
+            $infos = (Get-Item -LiteralPath $exe -ErrorAction Stop).VersionInfo
+            Add-AutoLigne $AutoR ('OptimiseurXboxAllyX.exe présent : version de fichier {0} ; {1} octets' -f $infos.FileVersion, (New-Object IO.FileInfo $exe).Length)
+        } else {
+            Set-AutoStatut $AutoR 'Avertissement'
+            Add-AutoLigne $AutoR 'OptimiseurXboxAllyX.exe absent à côté du script : pas de recherche de mise à jour au lancement.'
+        }
+        foreach ($nomFichier in @('Lancer_OptimiseurPC.bat', 'LISEZMOI.txt', 'jeux.json')) {
+            Add-AutoLigne $AutoR ('{0} : {1}' -f $nomFichier, $(if (Test-Path -LiteralPath (Join-Path $dossier $nomFichier)) { 'présent' } else { 'absent' }))
+        }
+    }
+
+    Add-AutoTest $liste 'E9' 'Environnement' 'Journal du lanceur (recherche de mise à jour)' 30 $false {
+        param($AutoR, $AutoC)
+        $candidats = New-Object System.Collections.Generic.List[string]
+        if ($env:LOCALAPPDATA) { $candidats.Add((Join-Path $env:LOCALAPPDATA 'OptimiseurPC\lanceur.log')) }
+        # Le lanceur tourne avec les droits de l'utilisateur : son journal peut être dans un autre profil que celui de l'administrateur
+        foreach ($profil in @(Get-ChildItem -LiteralPath (Join-Path ($env:SystemDrive + '\') 'Users') -Directory -ErrorAction SilentlyContinue)) {
+            $candidats.Add((Join-Path $profil.FullName 'AppData\Local\OptimiseurPC\lanceur.log'))
+        }
+        $trouves = @($candidats | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { Get-Item -LiteralPath $_ } | Sort-Object -Property LastWriteTime -Descending)
+        if ($trouves.Count -eq 0) {
+            Set-AutoStatut $AutoR 'Non applicable'
+            Add-AutoLigne $AutoR 'Aucun journal du lanceur : application ouverte autrement que par OptimiseurXboxAllyX.exe (fichier .bat ?).'
+            return
+        }
+        $journal = $trouves[0]
+        Add-AutoLigne $AutoR ('Journal : {0} (modifié le {1:dd/MM/yyyy HH:mm})' -f $journal.FullName, $journal.LastWriteTime)
+        $lignes = @(Get-Content -LiteralPath $journal.FullName -Encoding UTF8 -Tail 15 -ErrorAction Stop)
+        foreach ($ligne in $lignes) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+        $recherche = @($lignes | Where-Object { $_ -match '(?i)mise à jour|à jour|délai dépassé' }) | Select-Object -Last 1
+        if ($recherche -and ($recherche -match '(?i)impossible|délai dépassé|échec')) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'La dernière recherche de mise à jour du lanceur a échoué (voir la ligne ci-dessus).' }
+    }
+
+    Add-AutoTest $liste 'E10' 'Environnement' 'Dossier de données et sauvegardes' 30 $false {
+        param($AutoR, $AutoC)
+        $dossier = [string]$AutoC.DossierDonnees
+        if (-not (Test-Path -LiteralPath $dossier)) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Dossier de données absent : ' + $dossier); return }
+        $fichiers = @(Get-ChildItem -LiteralPath $dossier -File -ErrorAction Stop | Sort-Object -Property Name)
+        $sousDossiers = @(Get-ChildItem -LiteralPath $dossier -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+        Add-AutoLigne $AutoR ('{0} : {1} fichier(s) ; sous-dossiers : {2}' -f $dossier, $fichiers.Count, ($sousDossiers -join ', '))
+        foreach ($f in $fichiers) { Add-AutoLigne $AutoR ('  {0} ({1}, {2:dd/MM/yyyy HH:mm})' -f $f.Name, (Format-Taille ([double]$f.Length)), $f.LastWriteTime) }
+        $sauvegardes = @($fichiers | Where-Object { $_.Name -like 'sauvegarde_*' })
+        if ($sauvegardes.Count -gt 0) { Add-AutoLigne $AutoR ('Sauvegardes présentes (modifications de l''Optimiseur restaurables) : ' + (@($sauvegardes | ForEach-Object { $_.Name }) -join ', ')) }
+        if (Test-Path -LiteralPath (Join-Path $dossier 'xbm_appel_en_cours.tmp')) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Fichier témoin xbm_appel_en_cours.tmp présent : la lecture du mode Xbox a été interrompue par une fermeture brutale.' }
+    }
+
+    Add-AutoTest $liste 'E11' 'Environnement' 'Journal de l''application' 30 $false {
+        param($AutoR, $AutoC)
+        $fichier = [string]$AutoC.FichierJournal
+        if (-not (Test-Path -LiteralPath $fichier)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Journal du mois absent : ' + $fichier); return }
+        $lignes = @(Get-Content -LiteralPath $fichier -Encoding UTF8 -ErrorAction Stop)
+        $erreurs = @($lignes | Where-Object { $_ -match '(?i)erreur' })
+        Add-AutoLigne $AutoR ('{0} : {1} ligne(s), dont {2} contenant « erreur »' -f $fichier, $lignes.Count, $erreurs.Count)
+        foreach ($ligne in @($erreurs | Select-Object -Last 5)) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+    }
+
+    # ===================== Composants C# =====================
+    Add-AutoTest $liste 'C1' 'Composants C#' 'Compilation des composants C#' 60 $false {
+        param($AutoR, $AutoC)
+        if ($AutoC.ErreurCompilationGroupee) {
+            Set-AutoStatut $AutoR 'Avertissement'
+            Add-AutoLigne $AutoR ('Compilation groupée impossible ; chaque module a été recompilé séparément. Détail : ' + $AutoC.ErreurCompilationGroupee)
+        } else { Add-AutoLigne $AutoR 'Compilation groupée des types C# des modules : réussie.' }
+        foreach ($paire in @(@('Console (mode Xbox)', $AutoC.XbmErreurCSharp), @('Console (alimentation)', $AutoC.VeiErreurCSharp), @('Réseau (Wi-Fi)', $AutoC.WifiErreurCompilation))) {
+            if ($paire[1]) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('{0} : compilation impossible : {1}' -f $paire[0], $paire[1]) }
+        }
+        foreach ($message in @($AutoC.MesErreursCompilation)) { if ($message) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Mesure : compilation impossible : ' + $message) } }
+        $charges = @(Get-AutoTypesCharges)
+        Add-AutoLigne $AutoR ('Types OptimiseurPC chargés dans le processus ({0}) : {1}' -f $charges.Count, ($charges -join ', '))
+    }
+    Add-AutoTest $liste 'C2' 'Composants C#' 'Types C# : base' 30 $false { param($AutoR, $AutoC); Test-AutoTypesModule $AutoR $AutoC 'base' }
+    Add-AutoTest $liste 'C3' 'Composants C#' 'Types C# : console' 30 $false { param($AutoR, $AutoC); Test-AutoTypesModule $AutoR $AutoC 'console' }
+    Add-AutoTest $liste 'C4' 'Composants C#' 'Types C# : jeux' 30 $false { param($AutoR, $AutoC); Test-AutoTypesModule $AutoR $AutoC 'jeux' }
+    Add-AutoTest $liste 'C5' 'Composants C#' 'Types C# : mesure' 30 $false { param($AutoR, $AutoC); Test-AutoTypesModule $AutoR $AutoC 'mesure' }
+    Add-AutoTest $liste 'C6' 'Composants C#' 'Types C# : réseau' 30 $false { param($AutoR, $AutoC); Test-AutoTypesModule $AutoR $AutoC 'reseau' }
+
+    # ===================== Base (code commun) =====================
+    Add-AutoTest $liste 'B1' 'Base' 'Mémoire (Get-InfoMemoire)' 40 $false {
+        param($AutoR, $AutoC)
+        $m = Get-InfoMemoire
+        Add-AutoLigne $AutoR ('Total {0} ; disponible {1} ; en attente {2} ; libre {3} ; modifiée {4}' -f (Format-AutoMo $m.TotalMo), (Format-AutoMo $m.DisponibleMo), (Format-AutoMo $m.EnAttenteMo), (Format-AutoMo $m.LibreMo), (Format-AutoMo $m.ModifieeMo))
+        Add-AutoLigne $AutoR ('Mémoire engagée {0} sur une limite de {1} ; lectures de pages : {2} par seconde' -f (Format-AutoMo $m.EngageeMo), (Format-AutoMo $m.LimiteEngagementMo), (Format-AutoValeur $m.LecturesPages))
+        if ([double]$m.TotalMo -le 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Mémoire totale non lue (Win32_OperatingSystem).' }
+        if ($null -eq $m.EnAttenteMo) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Compteurs Win32_PerfFormattedData_PerfOS_Memory non lus : détail du cache indisponible.' }
+        if ($null -eq $m.EngageeMo) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Charge de validation non lue.' }
+    }
+
+    Add-AutoTest $liste 'B2' 'Base' 'État de session (Get-EtatSession)' 40 $false {
+        param($AutoR, $AutoC)
+        $s = Get-EtatSession
+        Add-AutoLigne $AutoR ('Mémoire disponible {0} ; processus {1} ; charge du processeur {2} %' -f (Format-AutoMo $s.DisponibleMo), $s.Processus, (Format-AutoValeur $s.ChargeCpu))
+        if ([int]$s.Processus -le 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Liste des processus non lue.' }
+        if ($null -eq $s.ChargeCpu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Charge du processeur non lue (Win32_PerfFormattedData_PerfOS_Processor) : bilan de « Préparer une session de jeu » incomplet.' }
+    }
+
+    Add-AutoTest $liste 'B3' 'Base' 'Sécurité : VBS, intégrité de la mémoire, Secure Boot, TPM (Get-EtatSecuriteJeu)' 150 $false {
+        param($AutoR, $AutoC)
+        $s = Get-EtatSecuriteJeu
+        Add-AutoLigne $AutoR (Format-AutoTable $s)
+        if ([string]$s.Vmp -eq 'inconnu') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Plateforme de machine virtuelle non lue (Get-WindowsOptionalFeature).' }
+        if ($null -eq $s.SecureBoot) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Secure Boot non lu (Confirm-SecureBootUEFI).' }
+        if ($null -eq $s.TpmPresent) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'TPM non lu (Get-Tpm).' }
+        if ($null -eq $s.HvciActive) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Classe Win32_DeviceGuard non lue : état actif de l''intégrité de la mémoire inconnu.' }
+    }
+
+    Add-AutoTest $liste 'B4' 'Base' 'Point de restauration (Get-DernierPointRestauration)' 60 $false {
+        param($AutoR, $AutoC)
+        $numero = Get-DernierPointRestauration
+        if ([long]$numero -lt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucun point de restauration trouvé : protection du système désactivée ou aucun point créé.' }
+        else { Add-AutoLigne $AutoR ('Dernier point de restauration : numéro {0}.' -f $numero) }
+    }
+
+    Add-AutoTest $liste 'B5' 'Base' 'Mise à jour Windows en cours (Test-MiseAJourEnCours)' 30 $false {
+        param($AutoR, $AutoC)
+        Add-AutoLigne $AutoR ('Mise à jour en cours ou redémarrage en attente : ' + (Format-AutoValeur ([bool](Test-MiseAJourEnCours))))
+    }
+
+    Add-AutoTest $liste 'B6' 'Base' 'Cibles du nettoyage (Get-CiblesNettoyage)' 40 $false {
+        param($AutoR, $AutoC)
+        $cibles = @(Get-CiblesNettoyage)
+        Add-AutoLigne $AutoR ('{0} cible(s) de nettoyage définie(s).' -f $cibles.Count)
+        foreach ($cible in $cibles) {
+            $dossiers = @($cible.Dossiers | Where-Object { $_ })
+            $presents = @($dossiers | Where-Object { Test-Path -LiteralPath $_ })
+            $demande = ''
+            if ($cible.ALaDemande) { $demande = ', à la demande' }
+            Add-AutoLigne $AutoR ('  {0} : {1} dossier(s) présent(s) sur {2}{3}' -f $cible.Cle, $presents.Count, $dossiers.Count, $demande)
+        }
+        if ($cibles.Count -eq 0) { Set-AutoStatut $AutoR 'Échec' }
+    }
+
+    Add-AutoTest $liste 'B7' 'Base' 'Analyse de l''espace récupérable (Invoke-Nettoyage en simulation)' 180 $false {
+        param($AutoR, $AutoC)
+        $cles = @('TempUtilisateur', 'TempWindows', 'WindowsUpdate', 'Optimisation', 'Rapports', 'Miniatures')
+        if ($AutoC.AutreCompte) { $cles = @($cles | Where-Object { @('TempUtilisateur', 'Miniatures') -notcontains $_ }) }
+        # -Simulation $true : chaque fichier est seulement mesuré ; aucun fichier supprimé, aucun service arrêté
+        $tailles = Invoke-Nettoyage -Cles $cles -Simulation $true
+        foreach ($cle in $cles) {
+            if ($tailles.ContainsKey($cle)) { Add-AutoLigne $AutoR ('  {0} : {1}' -f $cle, (Format-Taille ([double]$tailles[$cle]))) }
+            else { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('  {0} : non mesuré' -f $cle) }
+        }
+        Add-AutoLigne $AutoR ('Total estimé : {0} (simulation : rien n''a été supprimé).' -f (Format-Taille ([double]$tailles['__TOTAL__'])))
+    }
+
+    # ===================== Console =====================
+    Add-AutoTest $liste 'X1' 'Console' 'Mode Xbox (Get-XbmEtatBrut)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-XbmEtatBrut')
+        $x = Get-XbmEtatBrut
+        $AutoC.Memo['Bil.Xbox'] = $x
+        Add-AutoLigne $AutoR ('Actif : {0} ; configuré : {1} ; application d''accueil : {2} ; explorer.exe présent : {3}' -f (Format-AutoValeur $x.Actif), (Format-AutoValeur $x.Configure), (Format-AutoValeur $x.AppAccueil), (Format-AutoValeur $x.Explorateur))
+        Add-AutoLigne $AutoR ('Diagnostic de l''appel natif : ' + [string]$x.Diagnostic)
+        Add-AutoLigne $AutoR 'Note : la fonction écrit puis supprime aussitôt son fichier témoin xbm_appel_en_cours.tmp (garde-fou prévu par le module).'
+        if ([string]$x.Diagnostic -match '(?i)lecture d.sactiv') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Lecture désactivée par le fichier témoin resté après une fermeture brutale : le supprimer pour réessayer.' }
+        elseif (($null -eq $x.Actif) -and $AutoC.EstConsole) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'État du mode Xbox non lu sur la console : voir le diagnostic ci-dessus.' }
+    }
+
+    Add-AutoTest $liste 'X2' 'Console' 'Batterie (Get-BatEtat)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-BatEtat')
+        $b = Get-BatEtat
+        $AutoC.Memo['Bil.Batterie'] = $b
+        Add-AutoLigne $AutoR (Format-AutoTable $b @('Presente', 'Secteur', 'EnCharge', 'Decharge', 'Pourcentage', 'ChargeW', 'DechargeW', 'RestanteWh', 'PleineWh', 'OrigineWh'))
+        if ($AutoC.EstConsole -and ($b.Presente -ne $true)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Batterie non détectée sur la console.' }
+        if (($b.Presente -eq $true) -and ($null -eq $b.PleineWh)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Capacité non lue (classes root\wmi BatteryFullChargedCapacity / BatteryStatus).' }
+        if (($b.Presente -eq $true) -and ($null -eq $b.OrigineWh)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Capacité d''origine non lue (BatteryStaticData).' }
+    }
+
+    Add-AutoTest $liste 'X3' 'Console' 'Veille et bouton d''alimentation (Get-VeiEtat)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-VeiEtat')
+        $v = Get-VeiEtat
+        $AutoC.Memo['Bil.Veille'] = $v
+        Add-AutoLigne $AutoR (Format-AutoTable $v @('Source', 'Schema', 'BoutonSecteur', 'BoutonBatterie', 'Hibernation', 'FichierPresent', 'FichierOctets', 'VeilleModerne'))
+        if ([string]$v.Source -eq 'non lue') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Réglage du bouton d''alimentation non lu (API powrprof et classes CIM).' }
+    }
+
+    Add-AutoTest $liste 'X4' 'Console' 'Mémoire système (Get-SysMemoireEtat)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-SysMemoireEtat')
+        $m = Get-SysMemoireEtat
+        $AutoC.Memo['Bil.Memoire'] = $m
+        Add-AutoLigne $AutoR ('Fichier d''échange géré par le système : {0} ; fichiers : {1} ; réglages : {2} ; PagingFiles : {3}' -f (Format-AutoValeur $m.FichierAuto), @($m.Fichiers).Count, @($m.Reglages).Count, (Format-AutoValeur $m.PagingFiles))
+        Add-AutoLigne $AutoR ('Mémoire engagée {0} sur {1}' -f (Format-AutoMo $m.EngageeMo), (Format-AutoMo $m.LimiteMo))
+        Add-AutoLigne $AutoR ('Compression mémoire : {0} (source : {1}) ; SysMain : existe {2}, en cours {3}, démarrage {4}' -f (Format-AutoValeur $m.Compression), $m.CompressionSource, (Format-AutoValeur $m.SysMainExiste), (Format-AutoValeur $m.SysMainEnCours), (Format-AutoValeur $m.SysMainStart))
+        if ($null -eq $m.FichierAuto) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Gestion du fichier d''échange non lue (Win32_ComputerSystem).' }
+        if ([string]$m.CompressionSource -ne 'Get-MMAgent') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Get-MMAgent non lu : état de la compression déduit d''un indice.' }
+    }
+
+    Add-AutoTest $liste 'X5' 'Console' 'Réglages Windows pour le jeu (Get-SysReglagesJeu)' 30 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-SysReglagesJeu')
+        $g = Get-SysReglagesJeu
+        $AutoC.Memo['Bil.Reglages'] = $g
+        Add-AutoLigne $AutoR (Format-AutoTable $g @('ModeJeu', 'Hags', 'FenetreOptim', 'Vrr', 'DirectX'))
+    }
+
+    Add-AutoTest $liste 'X6' 'Console' 'Versions : Windows, Armoury Crate SE, BIOS, pilote (Get-SysVersions)' 120 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-SysVersions')
+        $v = Get-SysVersions
+        $AutoC.Memo['Bil.Versions'] = $v
+        Add-AutoLigne $AutoR ('Windows : {0} {1}, build {2}' -f $v.Systeme, $v.VersionAffichee, $v.BuildComplet)
+        Add-AutoLigne $AutoR ('BIOS : « {0} » (numéro lu : {1})' -f $v.Bios, (Format-AutoValeur $v.BiosNumero))
+        Add-AutoLigne $AutoR ('Armoury Crate SE : {0} ; application Xbox : {1} ; Game Bar : {2}' -f (Format-AutoValeur $v.Acse), (Format-AutoValeur $v.Xbox), (Format-AutoValeur $v.GameBar))
+        Add-AutoLigne $AutoR ('Version AMD Software (RadeonSoftwareVersion) : ' + (Format-AutoValeur $v.Radeon))
+        if ($AutoC.EstConsole) {
+            if (-not $v.Acse) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Armoury Crate SE non trouvé : nom de paquet à corriger (Get-BilParametres, PaquetAcse).' }
+            if ($null -eq $v.BiosNumero) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Numéro de BIOS non reconnu : forme à corriger (trois derniers chiffres attendus).' }
+            if (-not $v.Radeon) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Valeur RadeonSoftwareVersion absente : emplacement à corriger.' }
+        }
+    }
+
+    Add-AutoTest $liste 'X7' 'Console' 'Cartes graphiques et écran (Get-EcrCartes)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-EcrCartes', 'Get-EcrCartePrincipale')
+        $cartes = @(Get-EcrCartes)
+        $AutoC.Memo['Bil.Cartes'] = $cartes
+        foreach ($carte in $cartes) { Add-AutoLigne $AutoR ('  {0} : pilote {1} du {2} ; {3} Hz ; {4} x {5} ; AMD : {6}' -f $carte.Nom, $carte.Version, (Format-AutoValeur $carte.Date), (Format-AutoValeur $carte.Frequence), $carte.Largeur, $carte.Hauteur, (Format-AutoValeur $carte.Amd)) }
+        $principale = Get-EcrCartePrincipale -Cartes $cartes
+        if ($principale) { Add-AutoLigne $AutoR ('Carte retenue comme principale : ' + $principale.Nom) }
+        if ($cartes.Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Aucune carte graphique lue (Win32_VideoController).' }
+        elseif (-not $principale.Frequence) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Fréquence de l''écran non lue (CurrentRefreshRate).' }
+    }
+
+    Add-AutoTest $liste 'X8' 'Console' 'Lecteurs et carte microSD (Get-BilDisques)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-BilDisques')
+        $disques = @(Get-BilDisques)
+        $AutoC.Memo['Bil.Disques'] = $disques
+        foreach ($d in $disques) { Add-AutoLigne $AutoR ('  {0} : type {1}, {2}, {3} libres sur {4}, bus « {5} », système : {6}, carte : {7}' -f $d.Lettre, $d.Type, $d.Fs, (Format-Taille $d.Libre), (Format-Taille $d.Taille), $d.Bus, (Format-AutoValeur $d.Systeme), (Format-AutoValeur $d.Carte)) }
+        if (@($disques | Where-Object { $_.Systeme }).Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Disque système non trouvé.' }
+    }
+
+    Add-AutoTest $liste 'X9' 'Console' 'Intégrité de la mémoire (Get-BilHvci)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-BilHvci')
+        $h = Get-BilHvci
+        $AutoC.Memo['Bil.Hvci'] = $h
+        Add-AutoLigne $AutoR (Format-AutoTable $h @('Config', 'Active'))
+        if ($null -eq $h.Active) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Classe Win32_DeviceGuard non lue.' }
+    }
+
+    Add-AutoTest $liste 'X10' 'Console' 'Lignes du bilan (Get-BilControles sur les lectures ci-dessus)' 30 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-BilControles')
+        $donnees = @{ Date = (Get-Date); Ecrans = $null; Erreurs = @() }
+        $manquantes = New-Object System.Collections.Generic.List[string]
+        foreach ($paire in @(@('Xbox', 'Bil.Xbox'), @('Batterie', 'Bil.Batterie'), @('Veille', 'Bil.Veille'), @('Memoire', 'Bil.Memoire'), @('Reglages', 'Bil.Reglages'), @('Versions', 'Bil.Versions'), @('Hvci', 'Bil.Hvci'))) {
+            $valeur = $AutoC.Memo[$paire[1]]
+            if ($null -eq $valeur) { $valeur = @{}; $manquantes.Add($paire[0]) }
+            $donnees[$paire[0]] = $valeur
+        }
+        $donnees.Cartes = @($AutoC.Memo['Bil.Cartes'] | Where-Object { $_ })
+        $donnees.Disques = @($AutoC.Memo['Bil.Disques'] | Where-Object { $_ })
+        $contexteBilan = @{ ModeConsole = [bool]$AutoC.ModeConsole; EstConsole = [bool]$AutoC.EstConsole; AutreCompte = [bool]$AutoC.AutreCompte; CompteAdmin = [string]$AutoC.CompteAdmin }
+        $lignes = @(Get-BilControles -Donnees $donnees -Contexte $contexteBilan)
+        $compte = @{}
+        foreach ($ligne in $lignes) { $compte[[string]$ligne.Etat] = 1 + [int]$compte[[string]$ligne.Etat] }
+        Add-AutoLigne $AutoR ('{0} ligne(s) de contrôle : {1}' -f $lignes.Count, (Format-AutoTable $compte))
+        foreach ($ligne in @($lignes | Sort-Object -Property { [int]$_.Ordre } | Select-Object -First 45)) { Add-AutoLigne $AutoR ('  {0} : {1}' -f $ligne.Etat, $ligne.Nom) }
+        if ($manquantes.Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Lectures manquantes (test précédent en échec ou abandonné) : ' + ($manquantes -join ', ')) }
+        $enErreur = @($lignes | Where-Object { ([string]$_.Id).StartsWith('Erreur') })
+        if ($enErreur.Count -gt 0) {
+            Set-AutoStatut $AutoR 'Échec'
+            foreach ($ligne in $enErreur) { Add-AutoLigne $AutoR ('Contrôle en erreur : {0} : {1}' -f $ligne.Nom, $ligne.Detail) }
+        }
+    }
+
+    # ===================== Jeux =====================
+    Add-AutoTest $liste 'J1' 'Jeux' 'Détection Steam (Get-JeuxSteam)' 60 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxSteam' }
+    Add-AutoTest $liste 'J2' 'Jeux' 'Détection Xbox / Game Pass (Get-JeuxXbox)' 120 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxXbox' }
+    Add-AutoTest $liste 'J3' 'Jeux' 'Détection Epic Games (Get-JeuxEpic)' 60 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxEpic' }
+    Add-AutoTest $liste 'J4' 'Jeux' 'Détection Ubisoft Connect (Get-JeuxUbisoft)' 60 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxUbisoft' }
+    Add-AutoTest $liste 'J5' 'Jeux' 'Détection Battle.net (Get-JeuxBattleNet)' 60 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxBattleNet' }
+    Add-AutoTest $liste 'J6' 'Jeux' 'Détection GOG, EA et autres éditeurs (Get-JeuxAutres)' 60 $false { param($AutoR, $AutoC); Test-AutoSourceJeux $AutoR 'Get-JeuxAutres' }
+
+    # ===================== Mesure =====================
+    Add-AutoTest $liste 'M1' 'Mesure' 'Sources de mesure et un relevé (Initialize-MesDispo, Get-MesEchantillon)' 90 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('New-MesSessionCim', 'Remove-MesSessionCim', 'Initialize-MesDispo', 'Get-MesEchantillon', 'Format-MesAffichage')
+        $cim = New-MesSessionCim
+        try {
+            if ($cim) { Add-AutoLigne $AutoR 'Session CIM locale ouverte.' } else { Add-AutoLigne $AutoR 'Session CIM locale non ouverte : requêtes directes.' }
+            $dispo = Initialize-MesDispo -Cim $cim
+            Add-AutoLigne $AutoR ('Sources : GPU {0} ; mémoire GPU {1} ; zones thermiques {2} ({3} zone(s)) ; processeur {4} ; mémoire {5} ; batterie {6}' -f (Format-AutoValeur ([bool]$dispo.Gpu)), (Format-AutoValeur ([bool]$dispo.GpuMem)), (Format-AutoValeur ([bool]$dispo.Zones)), @($dispo.ColonnesZones.Keys).Count, (Format-AutoValeur ([bool]$dispo.Cpu)), (Format-AutoValeur ([bool]$dispo.Mem)), (Format-AutoValeur ([bool]$dispo.Batterie)))
+            if ($dispo.RequeteCpu) { Add-AutoLigne $AutoR ('Requête processeur retenue : ' + $dispo.RequeteCpu) }
+            # Capteurs ASUS lus seulement si l'utilisateur a déjà activé l'option (onglet Mesure)
+            $echantillon = Get-MesEchantillon -Cim $cim -Dispo $dispo -Asus ([bool]$AutoC.AsusActif)
+            Add-AutoLigne $AutoR ('Relevé ({0} valeur(s), capteurs ASUS : {1}) :' -f $echantillon.Count, (Format-AutoValeur ([bool]$AutoC.AsusActif)))
+            foreach ($cle in @($echantillon.Keys | Sort-Object)) { Add-AutoLigne $AutoR ('  {0} = {1}' -f $cle, (Format-MesAffichage $echantillon[$cle] 'N1')) }
+            if ($echantillon.Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Relevé vide : aucune source disponible.' }
+            if (-not $dispo.Zones) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucune zone thermique exposée par Windows.' }
+            if (-not $dispo.Gpu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Occupation du circuit graphique non disponible.' }
+        } finally { Remove-MesSessionCim -Cim $cim }
+    }
+
+    Add-AutoTest $liste 'M2' 'Mesure' 'Batterie root\wmi (Get-MesEtatBatterie)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-MesEtatBatterie')
+        $b = Get-MesEtatBatterie -Cim $null
+        if (-not $b) {
+            if ($AutoC.EstConsole) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Classe root\wmi BatteryStatus non lue sur la console.' }
+            else { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Classe BatteryStatus absente (appareil sans batterie ?).' }
+            return
+        }
+        Add-AutoLigne $AutoR (Format-AutoTable $b)
+    }
+
+    Add-AutoTest $liste 'M3' 'Mesure' 'Capteurs ASUS (option de l''onglet Mesure)' 40 $false {
+        param($AutoR, $AutoC)
+        if (-not $AutoC.AsusActif) {
+            Set-AutoStatut $AutoR 'Non applicable'
+            Add-AutoLigne $AutoR 'Option « Capteurs ASUS » inactive (onglet Mesure) : interface ASUS non lue, comme prévu.'
+            return
+        }
+        Test-AutoFonction @('Get-AsusCapteurs', 'Get-AsusTexteErreur')
+        $type = 'OptimiseurPC.AsusAcpi' -as [type]
+        if (-not $type) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Type OptimiseurPC.AsusAcpi absent (compilation).'; return }
+        $presence = $type::TesterPresence()
+        Add-AutoLigne $AutoR ('Périphérique \\.\ATKACPI : code {0} ({1})' -f $presence, $(if ($presence -eq 0) { 'ouvert' } else { Get-AsusTexteErreur -Code $presence }))
+        if ($presence -ne 0) { Set-AutoStatut $AutoR 'Avertissement'; return }
+        foreach ($capteur in @(Get-AsusCapteurs)) { Add-AutoLigne $AutoR ('  0x{0:X8} {1} : brut {2} ; {3} ({4})' -f $capteur.Id, $capteur.Nom, (Format-AutoValeur $capteur.Brut), $capteur.Texte, $capteur.Statut) }
+    }
+
+    Add-AutoTest $liste 'M4' 'Mesure' 'Santé des disques (Get-DiagSanteSsd)' 90 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-DiagSanteSsd')
+        $Sync.Resultat = $null
+        Get-DiagSanteSsd
+        $disques = @($Sync.Resultat | Where-Object { $_ })
+        foreach ($d in $disques) { Add-AutoLigne $AutoR ('  {0} : {1}, bus {2}, {3}, santé {4} ; usure {5} % ; température {6} °C ; heures {7}' -f $d.Nom, $d.Type, $d.Bus, (Format-Taille $d.Taille), $d.Sante, (Format-AutoValeur $d.Usure), (Format-AutoValeur $d.Temperature), (Format-AutoValeur $d.Heures)) }
+        if ($disques.Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucun disque physique lu (Get-PhysicalDisk).' }
+        elseif (@($disques | Where-Object { $null -ne $_.Usure }).Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Compteurs de fiabilité non communiqués (Get-StorageReliabilityCounter).' }
+    }
+
+    Add-AutoTest $liste 'M5' 'Mesure' 'TRIM (Get-DiagTrim)' 30 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-DiagTrim')
+        $t = Get-DiagTrim
+        Add-AutoLigne $AutoR ('Code de sortie de fsutil : {0} ; valeurs : {1}' -f $t.Code, (Format-AutoValeur @($t.Valeurs)))
+        if (@($t.Valeurs).Count -eq 0) {
+            Set-AutoStatut $AutoR 'Avertissement'
+            Add-AutoLigne $AutoR 'Aucune valeur DisableDeleteNotify reconnue ; sortie brute :'
+            foreach ($ligne in @(([string]$t.Brut) -split "`r?`n" | Select-Object -First 4)) { Add-AutoLigne $AutoR ('  | ' + $ligne) }
+        }
+    }
+
+    Add-AutoTest $liste 'M6' 'Mesure' 'Durée des démarrages (Get-DiagDemarrages)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-DiagDemarrages')
+        try { $demarrages = @(Get-DiagDemarrages -Max 5) }
+        catch {
+            if ([string]$_.FullyQualifiedErrorId -match 'NoMatchingEventsFound') { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Aucun événement 100 dans le journal Diagnostics-Performance.'; return }
+            throw
+        }
+        foreach ($d in $demarrages) { Add-AutoLigne $AutoR ('  {0} : total {1} ms ; jusqu''au bureau {2} ms ; après l''ouverture de session {3} ms' -f (Format-AutoValeur $d.Date), (Format-AutoValeur $d.Total), (Format-AutoValeur $d.Principal), (Format-AutoValeur $d.Apres)) }
+        if ($demarrages.Count -eq 0) { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Aucun démarrage enregistré.' }
+    }
+
+    Add-AutoTest $liste 'M7' 'Mesure' 'Lecteurs (Get-StoLecteurs)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-StoLecteurs')
+        $Sync.Resultat = $null
+        Get-StoLecteurs
+        $lecteurs = @($Sync.Resultat | Where-Object { $_ })
+        foreach ($l in $lecteurs) { Add-AutoLigne $AutoR ('  {0}: {1}, prêt {2}, {3}, {4} libres sur {5}, bus « {6} »' -f $l.Lettre, $l.TypeLecteur, (Format-AutoValeur $l.Pret), $l.Fs, (Format-Taille $l.Libre), (Format-Taille $l.Taille), $l.Bus) }
+        if ($lecteurs.Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Aucun lecteur lu.' }
+        elseif (@($lecteurs | Where-Object { $_.Bus }).Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Type de bus non lu (Get-Partition / Get-Disk).' }
+    }
+
+    Add-AutoTest $liste 'M8' 'Mesure' 'Journal d''AMD Software (Find-MesJournalAmd)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Find-MesJournalAmd', 'Get-MesAnalyseJournalAmd')
+        $fichier = Find-MesJournalAmd
+        if (-not $fichier) { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Aucun journal CSV d''AMD Software trouvé (enregistrement jamais lancé).'; return }
+        $analyse = Get-MesAnalyseJournalAmd -Fichier $fichier
+        Add-AutoLigne $AutoR ('Fichier : {0} ; format reconnu : {1}' -f $fichier, (Format-AutoValeur ([bool]$analyse.Reconnu)))
+        foreach ($ligne in @(([string]$analyse.Texte) -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 8)) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+        if (-not $analyse.Reconnu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('En-tête lu : ' + [string]$analyse.EnTete) }
+    }
+
+    Add-AutoTest $liste 'M9' 'Mesure' 'Essai avant / après : JSON et statistiques d''images (données de synthèse)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Save-MesJson', 'Read-MesJson', 'Get-MesStatsImages')
+        # Seule écriture : un sous-dossier temporaire du dossier de l'autotest, supprimé à la fin
+        $dossier = Join-Path (Join-Path ([string]$AutoC.DossierDonnees) 'autotest') ('essai_synthese_' + [DateTime]::Now.Ticks)
+        [void][IO.Directory]::CreateDirectory($dossier)
+        try {
+            $ci = [Globalization.CultureInfo]::InvariantCulture
+            $objet = @{ Nom = 'Essai é à « test »'; Valeurs = @(1.5); Liste = @(@{ A = 1 }); Decimal = 59.25 }
+            $cheminJson = Join-Path $dossier 'essai.json'
+            Save-MesJson -Chemin $cheminJson -Objet $objet
+            $relu = Read-MesJson -Chemin $cheminJson
+            $okJson = ($relu.Nom -eq $objet.Nom) -and (@($relu.Valeurs).Count -eq 1) -and ([double]@($relu.Valeurs)[0] -eq 1.5) -and (@($relu.Liste).Count -eq 1) -and ([double]$relu.Decimal -eq 59.25)
+            Add-AutoLigne $AutoR ('Aller-retour JSON (accents, tableau à un élément, décimaux) : ' + (Format-AutoValeur $okJson))
+            if (-not $okJson) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Relu : ' + [IO.File]::ReadAllText($cheminJson)) }
+            # CSV au format PresentMon 2.x : 1200 images à 16,667 ms dont une sur cent à 33,333 ms (attendu : environ 59,4 images/s)
+            $sb = New-Object Text.StringBuilder
+            [void]$sb.AppendLine('Application,ProcessID,SwapChainAddress,TimeInMs,MsBetweenPresents,MsBetweenDisplayChange')
+            $t = [double]0
+            for ($i = 1; $i -le 1200; $i++) {
+                $ms = 16.667
+                if (($i % 100) -eq 0) { $ms = 33.333 }
+                $t += $ms
+                [void]$sb.AppendLine(('autotest.exe,1234,0x1,{0},{1},{1}' -f $t.ToString('0.###', $ci), $ms.ToString('0.###', $ci)))
+            }
+            $cheminCsv = Join-Path $dossier 'presentmon.csv'
+            [IO.File]::WriteAllText($cheminCsv, $sb.ToString(), (New-Object Text.UTF8Encoding($false)))
+            $img = Get-MesStatsImages -Fichier $cheminCsv -Processus 'autotest.exe' -Chauffe 0
+            Add-AutoLigne $AutoR ('Statistiques : reconnu {0} ; images {1} ; moyenne {2} img/s ; 1 % bas {3} ; colonne {4}' -f (Format-AutoValeur ([bool]$img.Reconnu)), $img.Images, ([double]$img.FpsMoy).ToString('0.0', $ci), ([double]$img.Bas1).ToString('0.0', $ci), $img.Colonne)
+            if ((-not $img.Reconnu) -or ([double]$img.FpsMoy -lt 59) -or ([double]$img.FpsMoy -gt 60)) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Note : ' + [string]$img.Note) }
+        } finally {
+            try { [IO.Directory]::Delete($dossier, $true) } catch { }
+        }
+    }
+
+    # ===================== Réseau =====================
+    Add-AutoTest $liste 'R1' 'Réseau' 'API Wi-Fi native ([OptimiseurPC.WifiNatif]::Lire)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-WifiTexteCode', 'Get-WifiNorme')
+        $type = 'OptimiseurPC.WifiNatif' -as [type]
+        if (-not $type) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Type OptimiseurPC.WifiNatif absent (compilation du module Réseau).'; return }
+        $lecture = $type::Lire()
+        Add-AutoLigne $AutoR ('Code de l''API : {0} ({1}) {2}' -f $lecture.Code, (Get-WifiTexteCode ([int]$lecture.Code)), $lecture.Message)
+        $interfaces = @($lecture.Interfaces)
+        # Nom du réseau (SSID) et profil volontairement non recopiés
+        foreach ($w in $interfaces) {
+            Add-AutoLigne $AutoR ('  « {0} » : état {1} ; connexion : {2} ; norme {3} ; qualité {4} % ; débits {5} / {6} kbit/s' -f $w.Description, $w.EtatInterface, (Get-WifiTexteCode ([int]$w.CodeConnexion)), (Get-WifiNorme ([int]$w.Phy)), $w.QualiteSignal, $w.DebitReceptionKbps, $w.DebitEmissionKbps)
+            Add-AutoLigne $AutoR ('    temps réel : {0} (norme {1}, qualité {2} %, liens {3}, fréquence brute {4}, RSSI {5}) ; canal {6} ({7}) ; RSSI {8} dBm ({9}) ; balayage {10} ; mode diffusion {11}' -f (Get-WifiTexteCode ([int]$w.CodeTempsReel)), (Get-WifiNorme ([int]$w.TempsReelPhy)), $w.TempsReelQualite, $w.TempsReelNbLiens, $w.TempsReelFrequenceBrute, $w.TempsReelRssi, $w.Canal, (Get-WifiTexteCode ([int]$w.CodeCanal)), $w.Rssi, (Get-WifiTexteCode ([int]$w.CodeRssi)), $w.BalayageActif, $w.ModeDiffusion)
+        }
+        if ([int]$lecture.Code -ne 0) { Set-AutoStatut $AutoR 'Avertissement' }
+        if ($interfaces.Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucune interface Wi-Fi lue.' }
+        if (@($interfaces | Where-Object { [int]$_.CodeConnexion -eq 5 }).Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Connexion en cours non lue (code 5) : autorisation de localisation absente pour les applications de bureau (attendu depuis Windows 11 24H2).' }
+    }
+
+    Add-AutoTest $liste 'R2' 'Réseau' 'État du Wi-Fi et des cartes réseau (Get-WifiEtat)' 90 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-WifiEtat')
+        $w = Get-WifiEtat
+        Add-AutoLigne $AutoR ('API : code {0} ; {1} carte(s) physique(s) ; carte Wi-Fi « {2} » ; {3} propriété(s) avancée(s) ; {4} pilote(s) MediaTek' -f $w.ApiCode, @($w.Adaptateurs).Count, $w.NomWifi, @($w.Proprietes).Count, @($w.Pilotes).Count)
+        foreach ($a in @($w.Adaptateurs)) { Add-AutoLigne $AutoR ('  carte « {0} » ({1}) : support {2}, connectée {3}, réception {4} Mbit/s, pilote {5} du {6} ({7}), économie d''énergie autorisée : {8}' -f $a.Nom, $a.Description, $a.Support, (Format-AutoValeur $a.Connecte), ([double]$a.Reception / 1000000), $a.Pilote, $a.DatePilote, $a.Fournisseur, $a.CaseEconomie) }
+        foreach ($p in @($w.Pilotes)) { Add-AutoLigne $AutoR ('  pilote {0} ({1}) : version {2} du {3}' -f $p.Nom, $p.Classe, $p.Version, $p.Date) }
+        $motsCles = @($w.Proprietes | ForEach-Object { [string]$_.MotCle } | Where-Object { $_ })
+        if ($motsCles.Count -gt 0) { Add-AutoLigne $AutoR ('Mots-clés des propriétés avancées : ' + ($motsCles -join ', ')) }
+        if ($AutoC.WifiMotifBande) {
+            $bande = @($motsCles | Where-Object { $_ -match [string]$AutoC.WifiMotifBande })
+            Add-AutoLigne $AutoR ('Propriété « bande préférée » reconnue : ' + $(if ($bande.Count -gt 0) { $bande -join ', ' } else { 'aucune' }))
+        }
+        $route = $w.Route
+        if ($route) { Add-AutoLigne $AutoR ('Route par défaut : interface « {0} », passerelle {1}' -f $route.Interface, $(if ($route.Passerelle) { 'lue' } else { 'non lue' })) }
+        Add-AutoLigne $AutoR ('Service de géolocalisation (lfsvc), démarrage : ' + $w.Geolocalisation)
+        foreach ($champ in @('ErreurAdaptateurs', 'ErreurPilotes', 'ErreurProprietes')) {
+            if ($w[$champ]) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('{0} : {1}' -f $champ, $w[$champ]) }
+        }
+        if (@($w.Adaptateurs).Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucune carte réseau physique lue (Get-NetAdapter).' }
+    }
+
+    Add-AutoTest $liste 'R3' 'Réseau' 'Économie d''énergie de la carte Wi-Fi (Get-WifiAlimentationValeurs)' 40 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-WifiAlimentationValeurs')
+        if ((-not $AutoC.WifiGuidSousGroupe) -or (-not $AutoC.WifiGuidEconomie)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'GUID du réglage inconnus (variables du module Réseau absentes).'; return }
+        $v = Get-WifiAlimentationValeurs -SousGroupe ([string]$AutoC.WifiGuidSousGroupe) -Reglage ([string]$AutoC.WifiGuidEconomie)
+        Add-AutoLigne $AutoR (Format-AutoTable $v @('Code', 'Source', 'Schema', 'Secteur', 'Batterie', 'Message'))
+        if (([int]$v.Code -ne 0) -or ([long]$v.Secteur -lt 0)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Réglage introuvable dans le mode d''alimentation actif.' }
+    }
+
+    Add-AutoTest $liste 'R4' 'Réseau' 'Trafic de fond (Get-ResTraficFond, 3 s)' 60 $false {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Get-ResTraficFond')
+        $t = Get-ResTraficFond -DureeSecondes 3
+        Add-AutoLigne $AutoR ('Optimisation de la distribution : {0} téléchargement(s) {1} ; BITS : {2} transfert(s) {3} ; débit reçu {4} Mbit/s ; lanceurs ouverts : {5}' -f (Format-AutoValeur $t.Do), $t.DoDetail, (Format-AutoValeur $t.Bits), $t.BitsDetail, (Format-AutoValeur $t.Mbps), (@($t.Lanceurs) -join ', '))
+        foreach ($champ in @('DoErreur', 'BitsErreur', 'TraficErreur')) {
+            if ($t[$champ]) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('{0} : {1}' -f $champ, $t[$champ]) }
+        }
+    }
+
+    # ===================== Internet (seulement si la case est cochée) =====================
+    Add-AutoTest $liste 'I1' 'Internet' 'Manifeste publié sur GitHub (version.json)' 40 $true {
+        param($AutoR, $AutoC)
+        $ProgressPreference = 'SilentlyContinue'
+        Set-AutoTls
+        Add-AutoLigne $AutoR ('Adresse : ' + $AutoC.UrlVersion)
+        try { $reponse = Invoke-WebRequest -Uri ([string]$AutoC.UrlVersion) -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop }
+        catch { Set-AutoStatut $AutoR 'Échec'; foreach ($ligne in @(Get-AutoDetailWeb $_)) { Add-AutoLigne $AutoR $ligne }; return }
+        $texte = Get-AutoTexteReponse $reponse
+        Add-AutoLigne $AutoR ('HTTP {0} ; {1} octets ; type « {2} »' -f [int]$reponse.StatusCode, $texte.Length, $reponse.Headers['Content-Type'])
+        $json = $null
+        foreach ($o in ($texte | ConvertFrom-Json)) { $json = $o }
+        Add-AutoLigne $AutoR ('Version publiée : {0} (du {1}) ; version installée : {2} ; lanceur publié : {3}' -f $json.version, $json.date, $AutoC.AppVersion, $json.lanceur.version)
+        $publiee = $null; $installee = $null
+        try { $publiee = [version][string]$json.version; $installee = [version][string]$AutoC.AppVersion } catch { }
+        if ((-not $publiee) -or (-not $installee)) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Numéros de version non comparables.' }
+        elseif ($publiee -gt $installee) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Une version plus récente est publiée : le lanceur aurait dû la proposer (voir « Journal du lanceur »).' }
+        elseif ($publiee -lt $installee) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Version installée plus récente que la version publiée (version de développement ?).' }
+        else { Add-AutoLigne $AutoR 'Version installée identique à la version publiée.' }
+    }
+
+    Add-AutoTest $liste 'I2' 'Internet' 'rogallylife.com : réponse brute de l''interface WordPress' 50 $true {
+        param($AutoR, $AutoC)
+        $ProgressPreference = 'SilentlyContinue'
+        Set-AutoTls
+        $requete = @($AutoC.RalRequetes | Where-Object { $_ }) | Select-Object -First 1
+        if (-not $requete) { $requete = 'Elden Ring' }
+        $adresse = 'https://rogallylife.com/wp-json/wp/v2/posts?search={0}&orderby=relevance&per_page=50&_fields=title,link,date' -f [Uri]::EscapeDataString([string]$requete)
+        Add-AutoLigne $AutoR ('Adresse (même requête que Find-RalPages) : ' + $adresse)
+        $agents = @(@('agent de l''application', 'OptimiseurPC (Windows PowerShell)'), @('agent d''un navigateur', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'))
+        foreach ($agent in $agents) {
+            try {
+                $reponse = Invoke-WebRequest -Uri $adresse -Method Get -UseBasicParsing -TimeoutSec 15 -UserAgent $agent[1] -ErrorAction Stop
+                $texte = Get-AutoTexteReponse $reponse
+                $debut = ($texte -replace '\s+', ' ').Trim()
+                if ($debut.Length -gt 200) { $debut = $debut.Substring(0, 200) + ' ...' }
+                Add-AutoLigne $AutoR ('Avec l''{0} : HTTP {1} ; type « {2} » ; {3} caractères ; serveur « {4} »' -f $agent[0], [int]$reponse.StatusCode, $reponse.Headers['Content-Type'], $texte.Length, $reponse.Headers['Server'])
+                Add-AutoLigne $AutoR ('  début du contenu : ' + $debut)
+                if ($texte.TrimStart().StartsWith('[')) {
+                    $pages = @($texte | ConvertFrom-Json)
+                    $nb = @($pages | ForEach-Object { $_ }).Count
+                    Add-AutoLigne $AutoR ('  JSON exploitable : {0} article(s).' -f $nb)
+                } else {
+                    Set-AutoStatut $AutoR 'Échec'
+                    Add-AutoLigne $AutoR '  Réponse non JSON (page HTML d''une protection anti-robots ?).'
+                }
+            } catch {
+                Set-AutoStatut $AutoR 'Échec'
+                Add-AutoLigne $AutoR ('Avec l''{0} :' -f $agent[0])
+                foreach ($ligne in @(Get-AutoDetailWeb $_)) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+            }
+        }
+    }
+
+    Add-AutoTest $liste 'I3' 'Internet' 'Recherche ROG Ally Life (Find-RalPages)' 60 $true {
+        param($AutoR, $AutoC)
+        $ProgressPreference = 'SilentlyContinue'
+        Test-AutoFonction @('Find-RalPages')
+        $requetes = @($AutoC.RalRequetes | Where-Object { $_ })
+        if ($requetes.Count -eq 0) { $requetes = @('Elden Ring') }
+        Add-AutoLigne $AutoR ('Requêtes : ' + ($requetes -join ' | '))
+        $resultat = Find-RalPages -Requetes $requetes -NomsJeu $requetes
+        $pages = @($resultat.Pages)
+        Add-AutoLigne $AutoR ('Ok : {0} ; erreur : « {1} » ; dernière requête : « {2} » ; pages : {3}' -f (Format-AutoValeur ([bool]$resultat.Ok)), $resultat.Erreur, $resultat.Requete, $pages.Count)
+        foreach ($p in @($pages | Select-Object -First 5)) { Add-AutoLigne $AutoR ('  niveau {0}, {1}, réglages {2} : {3} ({4})' -f $p.Niveau, $p.Appareil, (Format-AutoValeur ([bool]$p.Reglages)), $p.Titre, $p.Lien) }
+        $retenue = @($pages | Where-Object { $_.Correspond -and $_.Reglages }) | Select-Object -First 1
+        if ($retenue) { Add-AutoLigne $AutoR ('Page retenue (ouverture automatique) : {0} ({1})' -f $retenue.Titre, $retenue.Lien) }
+        if (-not $resultat.Ok) { Set-AutoStatut $AutoR 'Échec' }
+        elseif ($pages.Count -eq 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Réponse correcte mais aucune page trouvée.' }
+        elseif (-not $retenue) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Aucune page de réglages du même jeu retenue : classement à vérifier.' }
+    }
+
+    Add-AutoTest $liste 'I4' 'Internet' 'Latence vers la box et Internet (Measure-ResConnexion, 5 s)' 60 $true {
+        param($AutoR, $AutoC)
+        Test-AutoFonction @('Measure-ResConnexion')
+        $mesure = Measure-ResConnexion -DureeSecondes 5 -PeriodeMs 200 -DelaiMaxMs 1000 -CiblesInternet @('1.1.1.1', '8.8.8.8', '9.9.9.9')
+        foreach ($ligne in @($mesure.Lignes | Select-Object -First 4)) { if ($ligne) { Add-AutoLigne $AutoR ([string]$ligne -replace '\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}', '<adresse>') } }
+        Add-AutoLigne $AutoR ('Niveau : {0} (0 = bon, 1 = à voir, 2 = à corriger)' -f $mesure.Niveau)
+        if ([int]$mesure.Niveau -ge 2) { Set-AutoStatut $AutoR 'Avertissement' }
+    }
+
+    return $liste.ToArray()
+}
+
+# ---------- Exécution isolée, avec délai maximal ----------
+# Espace d'exécution PowerShell séparé, chargé avec le code commun (même environnement qu'une tâche de fond)
+function New-AutoEspace {
+    param($Contexte)
+    $espace = @{ RS = $null; Sync = $null; Erreur = ''; Avertissements = @(); DureeMs = 0 }
+    $chrono = [Diagnostics.Stopwatch]::StartNew()
+    $rs = $null
+    $ps = $null
+    $termine = $false
+    try {
+        $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+        try { $iss.ExecutionPolicy = [Microsoft.PowerShell.ExecutionPolicy]::Bypass } catch { }
+        $rs = [runspacefactory]::CreateRunspace($iss)
+        $rs.ApartmentState = [Threading.ApartmentState]::STA
+        $rs.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
+        $rs.Open()
+        # $Sync propre à l'espace de test : les messages Write-Log des fonctions testées sont recueillis dans le rapport
+        $syncTest = [hashtable]::Synchronized(@{})
+        $syncTest.File = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
+        $syncTest.Resultat = $null
+        $rs.SessionStateProxy.SetVariable('Sync', $syncTest)
+        $rs.SessionStateProxy.SetVariable('Entree', @{})
+        $rs.SessionStateProxy.SetVariable('AutoCodeCommun', [string]$Contexte.CodeCommun)
+        $ps = [powershell]::Create()
+        $ps.Runspace = $rs
+        [void]$ps.AddScript('. ([scriptblock]::Create($AutoCodeCommun))', $false)
+        $h = $ps.BeginInvoke()
+        while ((-not $h.IsCompleted) -and ($chrono.ElapsedMilliseconds -lt 60000)) { Start-Sleep -Milliseconds 40 }
+        if (-not $h.IsCompleted) { throw 'chargement du code commun : délai de 60 s dépassé' }
+        $termine = $true
+        [void]$ps.EndInvoke($h)
+        $espace.Avertissements = @($ps.Streams.Error | Select-Object -First 5 | ForEach-Object { Format-AutoErreur -Erreur $_ -Repere $Contexte.Repere -Court })
+        $espace.RS = $rs
+        $espace.Sync = $syncTest
+    } catch {
+        $espace.Erreur = Format-AutoErreur -Erreur $_ -Repere $Contexte.Repere
+        if ($rs) { try { $rs.CloseAsync() } catch { } }
+    } finally {
+        if ($ps) {
+            if ($termine) { try { $ps.Dispose() } catch { } }
+            else { try { [void]$ps.BeginStop($null, $null) } catch { } }
+        }
+    }
+    $espace.DureeMs = $chrono.ElapsedMilliseconds
+    return $espace
+}
+
+function Close-AutoEspace {
+    param($Espace)
+    if ((-not $Espace) -or (-not $Espace.RS)) { return }
+    try {
+        if ([string]$Espace.RS.RunspaceAvailability -eq 'Available') { $Espace.RS.Close(); $Espace.RS.Dispose() }
+        else { $Espace.RS.CloseAsync() }
+    } catch { }
+}
+
+# Script envoyé à l'espace de test : recharge le code commun s'il a disparu, puis exécute le test demandé
+function Get-AutoTexteEnveloppe {
+    return ('if (-not (Get-Command -Name ''Invoke-AutoBloc'' -CommandType Function -ErrorAction SilentlyContinue)) { . ([scriptblock]::Create($AutoCodeCommun)) }' + "`n" + 'Invoke-AutoBloc -Id $AutoId -Resultat $AutoR -Contexte $AutoE')
+}
+
+# Exécuté DANS l'espace de test : une exception devient un « Échec » détaillé (ligne, position, pile)
+function Invoke-AutoBloc {
+    param([string]$Id, $Resultat, $Contexte)
+    $test = @(Get-AutoTests | Where-Object { $_.Id -eq $Id }) | Select-Object -First 1
+    if (-not $test) { Set-AutoStatut $Resultat 'Échec'; $Resultat.Exception = 'Test introuvable : ' + $Id; return }
+    try {
+        $null = & $test.Bloc $Resultat $Contexte
+    } catch {
+        Set-AutoStatut $Resultat 'Échec'
+        $Resultat.Exception = Format-AutoErreur -Erreur $_ -Repere $Contexte.Repere
+    }
+}
+
+# Un test en tâche de fond : délai maximal, erreurs non bloquantes, messages du journal recueillis
+function Invoke-AutoTestIsole {
+    param($Test, $Espace, $Contexte, [System.Collections.ArrayList]$Abandonnes)
+    $res = New-AutoResultat
+    $chrono = [Diagnostics.Stopwatch]::StartNew()
+    $abandon = $false
+    $termine = $false
+    $ps = $null
+    try {
+        if ((-not $Espace) -or (-not $Espace.RS)) {
+            Set-AutoStatut $res 'Échec'
+            $res.Exception = 'Espace d''exécution des tests indisponible : ' + [string]$Contexte.Memo['EspaceImpossible']
+            $termine = $true
+        } else {
+            $file = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
+            $Espace.Sync.File = $file
+            $Espace.Sync.Resultat = $null
+            $Espace.RS.SessionStateProxy.SetVariable('AutoR', $res)
+            $Espace.RS.SessionStateProxy.SetVariable('AutoE', $Contexte)
+            $Espace.RS.SessionStateProxy.SetVariable('AutoId', [string]$Test.Id)
+            $ps = [powershell]::Create()
+            $ps.Runspace = $Espace.RS
+            [void]$ps.AddScript((Get-AutoTexteEnveloppe), $false)
+            $h = $ps.BeginInvoke()
+            $limiteMs = 1000 * [double]$Test.Delai
+            while ((-not $h.IsCompleted) -and ($chrono.ElapsedMilliseconds -lt $limiteMs)) { Start-Sleep -Milliseconds 40 }
+            if ($h.IsCompleted) {
+                $termine = $true
+                try { [void]$ps.EndInvoke($h) }
+                catch {
+                    Set-AutoStatut $res 'Échec'
+                    if (-not $res.Exception) { $res.Exception = Format-AutoErreur -Erreur $_ -Repere $Contexte.Repere }
+                }
+                $nbErreurs = 0
+                foreach ($erreur in @($ps.Streams.Error)) {
+                    $nbErreurs++
+                    if ($nbErreurs -le 8) { Add-AutoLigne $res ('Erreur non bloquante : ' + (Format-AutoErreur -Erreur $erreur -Repere $Contexte.Repere -Court)) }
+                }
+                if ($nbErreurs -gt 0) {
+                    Set-AutoStatut $res 'Avertissement'
+                    if ($nbErreurs -gt 8) { Add-AutoLigne $res ('... {0} autre(s) erreur(s) non bloquante(s).' -f ($nbErreurs - 8)) }
+                }
+                foreach ($avert in @($ps.Streams.Warning | Select-Object -First 5)) { Add-AutoLigne $res ('Avertissement PowerShell : ' + [string]$avert.Message) }
+                try { $ps.Dispose() } catch { }
+                $ps = $null
+            } else {
+                $abandon = $true
+                Set-AutoStatut $res 'Échec'
+                $res.Exception = ('Délai de {0} s dépassé : appel bloqué (requête WMI/CIM, pilote ou réseau ?). Test abandonné ; les tests suivants continuent dans un nouvel espace d''exécution.' -f $Test.Delai)
+            }
+            $message = $null
+            $messages = New-Object System.Collections.Generic.List[string]
+            while ($file.TryDequeue([ref]$message)) { $messages.Add([string]$message) }
+            if ($messages.Count -gt 0) {
+                Add-AutoLigne $res ('Journal écrit par la fonction ({0} ligne(s)) :' -f $messages.Count)
+                foreach ($ligne in @($messages | Select-Object -First 12)) { Add-AutoLigne $res ('  > ' + $ligne) }
+            }
+        }
+    } catch {
+        # Annulation de la tâche : jamais interceptée (le bloc finally arrête le test en cours)
+        if ($_.Exception -is [System.Management.Automation.PipelineStoppedException]) { throw }
+        # Défaut de l'exécuteur lui-même : le test est en échec, l'espace d'exécution sera recréé
+        $abandon = $true
+        Set-AutoStatut $res 'Échec'
+        $res.Exception = 'Erreur de l''exécuteur de l''autotest (pas de la fonction testée) : ' + (Format-AutoErreur -Erreur $_ -Repere $Contexte.Repere)
+    } finally {
+        # Test bloqué, ou tâche annulée pendant l'attente : arrêt demandé sans attendre, espace abandonné
+        if ($ps -and (-not $termine)) {
+            try { [void]$ps.BeginStop($null, $null) } catch { }
+            if (($null -ne $Abandonnes) -and $Espace) { [void]$Abandonnes.Add(@{ PS = $ps; RS = $Espace.RS }) }
+        }
+    }
+    $chrono.Stop()
+    $enregistrement = Complete-AutoResultat -Resultat $res -Module $Test.Module -Nom $Test.Nom -DureeMs $chrono.ElapsedMilliseconds -Phase 'Tâche de fond' -Masques @($Contexte.Masques)
+    return @{ Resultat = $enregistrement; Abandon = $abandon }
+}
+
+# Corps de la tâche de fond « Autotest » : tous les tests, un par un ; résultats ajoutés au fil de l'eau à $Sync.AutoResultats
+function Invoke-AutoTests {
+    param($Entree)
+    $ctx = $Entree.Contexte
+    if (-not $ctx.Memo) { $ctx.Memo = [hashtable]::Synchronized(@{}) }
+    $tests = @(Get-AutoTests | Where-Object { $ctx.Internet -or (-not $_.Internet) })
+    $abandonnes = New-Object System.Collections.ArrayList
+    $espace = $null
+    $chrono = [Diagnostics.Stopwatch]::StartNew()
+    $rang = [int]$ctx.RangDepart
+    Add-AutoTrace -Contexte $ctx -Texte ''
+    Add-AutoTrace -Contexte $ctx -Texte ('---- Tests en tâche de fond : {0} ----' -f $tests.Count)
+    try {
+        foreach ($t in $tests) {
+            $rang++
+            $Sync.AutoProgression = @{ Rang = $rang; Texte = ('{0} / {1}' -f $t.Module, $t.Nom) }
+            Add-AutoTrace -Contexte $ctx -Texte ('EN COURS : {0} / {1}' -f $t.Module, $t.Nom)
+            if ((-not $espace) -and (-not $ctx.Memo['EspaceImpossible'])) {
+                $espace = New-AutoEspace -Contexte $ctx
+                if (-not $ctx.Memo['ChargementCommun']) { $ctx.Memo['ChargementCommun'] = @{ DureeMs = $espace.DureeMs; Avertissements = @($espace.Avertissements) } }
+                if ($espace.Erreur) { $ctx.Memo['EspaceImpossible'] = $espace.Erreur }
+            }
+            try {
+                $sortie = Invoke-AutoTestIsole -Test $t -Espace $espace -Contexte $ctx -Abandonnes $abandonnes
+            } catch {
+                if ($_.Exception -is [System.Management.Automation.PipelineStoppedException]) { throw }
+                $secours = New-AutoResultat
+                Set-AutoStatut $secours 'Échec'
+                $secours.Exception = 'Erreur de l''exécuteur de l''autotest : ' + (Format-AutoErreur -Erreur $_ -Repere $ctx.Repere)
+                $sortie = @{ Resultat = (Complete-AutoResultat -Resultat $secours -Module $t.Module -Nom $t.Nom -DureeMs 0 -Phase 'Tâche de fond' -Masques @($ctx.Masques)); Abandon = $true }
+            }
+            if ($sortie.Abandon) {
+                # Espace bloqué ou douteux : il n'est plus utilisé ; un nouvel espace est créé au test suivant.
+                # Un espace libre est fermé tout de suite ; un espace occupé (test bloqué) est fermé à la fin.
+                if ($espace -and $espace.RS -and ([string]$espace.RS.RunspaceAvailability -eq 'Available')) { Close-AutoEspace -Espace $espace }
+                $espace = $null
+            }
+            [void]$Sync.AutoResultats.Add($sortie.Resultat)
+            Add-AutoTrace -Contexte $ctx -Texte (Format-AutoResultatTexte $sortie.Resultat -AvecModule)
+        }
+    } finally {
+        # Appels de méthodes d'abord : ils s'exécutent même si la tâche est en cours d'arrêt
+        foreach ($a in @($abandonnes)) { try { $a.RS.CloseAsync() } catch { } }
+        if ($espace -and $espace.RS) { try { $espace.RS.CloseAsync() } catch { } }
+        Add-AutoTrace -Contexte $ctx -Texte ('---- Fin des tests en tâche de fond ({0}) ----' -f (Format-AutoDuree $chrono.ElapsedMilliseconds))
+    }
+    Write-Log ('Autotest : {0} test(s) en tâche de fond terminés en {1}.' -f $tests.Count, (Format-AutoDuree $chrono.ElapsedMilliseconds))
+    return @{ Nombre = $tests.Count; Abandonnes = $abandonnes.Count; DureeMs = $chrono.ElapsedMilliseconds }
 }
 '@
 
@@ -8459,6 +10772,7 @@ $Xaml = @'
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Titre}" Text="À savoir"/>
                                     <TextBlock Style="{StaticResource Note}" Text="Windows utilise la mémoire inoccupée comme cache : une RAM bien remplie n’est pas un défaut. Ce cache (mémoire « en attente ») compte dans la mémoire disponible et Windows le rend aussitôt à un jeu qui en a besoin ; le purger n’apporte rien de démontré. Sur cette console, le moyen officiel de rendre de la mémoire aux jeux est le mode Xbox (voir l’onglet Bilan). Le nettoyage du registre n’est volontairement pas proposé : Microsoft ne le prend pas en charge. Les mesures les plus efficaces restent un redémarrage complet régulier (Redémarrer, et non Arrêter), les mises à jour Windows et la limitation des programmes au démarrage."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="En cas de problème : onglet Maintenance, carte « Autotest de l’Optimiseur » : « Lancer l’autotest », puis « Copier le rapport » pour l’envoyer. Aucun réglage n’est modifié pendant l’autotest."/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -8845,7 +11159,7 @@ $Xaml = @'
 
                         <!-- Relevé technique -->
                         <TabItem Header="Relevé technique">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -8867,13 +11181,13 @@ $Xaml = @'
 
                         <!-- Session de jeu -->
                         <TabItem Header="Session">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="Mesurer une session de jeu"/>
                                             <TextBlock Style="{StaticResource Note}" Text="Un relevé toutes les 2 secondes : occupation 3D du circuit graphique (tous processus), mémoire graphique dédiée et partagée, zones thermiques (température et limitation), charge et performance du processeur, mémoire disponible, puissance de charge ou de décharge de la batterie, et capteurs ASUS si l’option est active. Démarrez, lancez le jeu, jouez, puis revenez appuyer sur « Terminer ». Arrêt automatique au bout de 4 heures. Fichier CSV dans C:\ProgramData\OptimiseurPC\mesures."/>
-                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Pendant la mesure, les autres fonctions qui travaillent en arrière-plan (relevé technique, rapports, vérification du chargeur, test de débit, capture PresentMon, lecture des capteurs ASUS) attendent sa fin : l’application n’exécute qu’une tâche de fond à la fois."/>
+                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Pendant la mesure, les autres fonctions qui travaillent en arrière-plan (relevé technique, rapports, vérification du chargeur, test de débit, capture PresentMon, passage d’un essai avant / après, téléchargement de PresentMon, lecture des capteurs ASUS) attendent sa fin : l’application n’exécute qu’une tâche de fond à la fois."/>
                                             <TextBlock Style="{StaticResource Note}" Text="Les « zones thermiques » sont des capteurs choisis par le constructeur, pas forcément le processeur : leurs températures sont affichées « à valider ». Comparez-les au moniteur du Command Center."/>
                                             <TextBlock x:Name="TxtMesEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Text="Aucune mesure en cours."/>
                                             <TextBlock x:Name="TxtMesDirect" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,0,0,10" Foreground="#111827"/>
@@ -8919,9 +11233,115 @@ $Xaml = @'
                             </ScrollViewer>
                         </TabItem>
 
+                        <!-- Essai avant / après -->
+                        <TabItem Header="Avant / après">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Essai avant / après : votre changement fait-il une différence ?"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Comparez n’importe quel changement de votre choix : puissance 25 W puis 30 W dans Armoury Crate, FSR activé ou non, un réglage du jeu, une optimisation de Windows. L’Optimiseur ne modifie rien lui-même : c’est vous qui appliquez le changement entre les passages. Chaque passage relève, pendant la durée choisie, les capteurs (températures, processeur, mémoire, circuit graphique, batterie) et, si PresentMon est présent, les images par seconde du jeu."/>
+                                            <TextBlock x:Name="TxtMesEssaiEtape" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="#1A5FCC"/>
+                                            <TextBlock x:Name="TxtMesEssaiResume" Style="{StaticResource Note}" Margin="0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="1. Le jeu et le changement testé"/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Nom de l’essai :" VerticalAlignment="Center" Width="150" Margin="0,0,8,8"/>
+                                                <TextBox x:Name="TxtMesEssaiNom" Width="460" MinHeight="36" Margin="0,0,8,8" VerticalContentAlignment="Center" Padding="6,2"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <TextBlock Text="Processus du jeu :" VerticalAlignment="Center" Width="150" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiProcessus" IsEditable="True" Width="320" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiProcessus" Content="Actualiser la liste" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,4" Text="Avant : l’état de départ, par exemple « 25 W dans Armoury Crate » ou « FSR désactivé »."/>
+                                            <TextBox x:Name="TxtMesEssaiAvant" MinHeight="36" Margin="0,0,0,10" VerticalContentAlignment="Center" Padding="6,2" MaxWidth="900" HorizontalAlignment="Left" Width="620"/>
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,4" Text="Après : le changement que vous appliquerez vous-même, par exemple « 30 W dans Armoury Crate » ou « FSR Qualité »."/>
+                                            <TextBox x:Name="TxtMesEssaiApres" MinHeight="36" Margin="0,0,0,10" VerticalContentAlignment="Center" Padding="6,2" MaxWidth="900" HorizontalAlignment="Left" Width="620"/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Durée d’un passage :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiDuree" Width="170" Margin="0,0,16,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <TextBlock Text="Chauffe exclue au début :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiChauffe" Width="120" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Durée et chauffe sont fixées au premier passage : tous les passages d’un essai doivent être comparables. La chauffe (non comptée) vous laisse le temps de revenir dans le jeu et de rejoindre le point de départ de la scène."/>
+                                            <TextBlock x:Name="TxtMesEssaiPm" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiPmTelecharger" Content="Télécharger PresentMon (Intel)"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="2. Protocole, à respecter à chaque passage"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Text="1. Console déjà chaude : jouez quelques minutes avant le premier passage.&#x0a;2. Même passage du jeu à chaque fois (même scène, même trajet ou banc d’essai intégré), même durée.&#x0a;3. Ne branchez ni ne débranchez le chargeur entre les passages. Sur secteur, la consommation n’est pas mesurable : pour la comparer, faites tout l’essai sur batterie.&#x0a;4. Même luminosité, même mode d’Armoury Crate et mêmes réglages, sauf le changement testé.&#x0a;5. Après avoir lancé un passage, revenez tout de suite dans le jeu : la période de chauffe n’est pas comptée. Un son système signale la fin du passage.&#x0a;6. Au moins deux passages par état si possible, en alternant : Avant, Après, Avant, Après. L’écart entre passages d’un même état mesure le bruit."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="3. Passages : Avant, puis votre changement, puis Après"/>
+                                            <TextBlock x:Name="TxtMesEssaiEtat" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <TextBlock x:Name="TxtMesEssaiDirect" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,0,0,10" Foreground="#111827"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiAvant" Style="{StaticResource BoutonPrincipal}" Content="Mesurer un passage Avant" MinHeight="44"/>
+                                                <Button x:Name="BtnMesEssaiApres" Style="{StaticResource BoutonPrincipal}" Content="Mesurer un passage Après" MinHeight="44"/>
+                                                <Button x:Name="BtnMesEssaiArreter" Content="Arrêter le passage" IsEnabled="False" MinHeight="44"/>
+                                            </WrapPanel>
+                                            <DataGrid x:Name="GrilleMesEssaiPassages" Height="230">
+                                                <DataGrid.Columns>
+                                                    <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
+                                                    <DataGridTextColumn Header="N°" Binding="{Binding Id}" IsReadOnly="True" Width="40"/>
+                                                    <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="60"/>
+                                                    <DataGridTextColumn Header="Début" Binding="{Binding Description}" IsReadOnly="True" Width="90"/>
+                                                    <DataGridTextColumn Header="Images/s" Binding="{Binding Info}" IsReadOnly="True" Width="75"/>
+                                                    <DataGridTextColumn Header="1 % / 0,1 % bas" Binding="{Binding Avis}" IsReadOnly="True" Width="110"/>
+                                                    <DataGridTextColumn Header="Consommation" Binding="{Binding Cle}" IsReadOnly="True" Width="120" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Temp. moy. / max" Binding="{Binding Chemin}" IsReadOnly="True" Width="110"/>
+                                                    <DataGridTextColumn Header="Proc. / graph." Binding="{Binding Source}" IsReadOnly="True" Width="100"/>
+                                                    <DataGridTextColumn Header="Remarques" Binding="{Binding Nom}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button x:Name="BtnMesEssaiEcarter" Content="Écarter ou réintégrer les passages cochés"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Un passage écarté (scène ratée, interruption) reste enregistré mais ne compte plus dans la comparaison. Cochez-le de nouveau puis appuyez sur le même bouton pour le réintégrer."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="4. Comparaison et verdict"/>
+                                            <TextBlock x:Name="TxtMesEssaiVerdict" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <TextBox x:Name="TxtMesEssaiDetail" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiCopier" Style="{StaticResource BoutonPrincipal}" Content="Copier le résultat"/>
+                                                <Button x:Name="BtnMesEssaiDossier" Content="Ouvrir le dossier de l’essai"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Essais enregistrés"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Chaque passage est enregistré dès sa fin dans C:\ProgramData\OptimiseurPC\essais : vous pouvez fermer l’application, redémarrer le jeu ou la console entre « Avant » et « Après ». Au retour dans cet onglet, le dernier essai est rouvert automatiquement."/>
+                                            <WrapPanel>
+                                                <ComboBox x:Name="ComboMesEssaiListe" Width="560" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiOuvrir" Content="Ouvrir cet essai" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiListe" Content="Actualiser" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiNouveau" Content="Nouvel essai"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
                         <!-- Images par seconde -->
                         <TabItem Header="Images par seconde">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -8945,7 +11365,7 @@ $Xaml = @'
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="PresentMon (outil tiers d’Intel, licence MIT, facultatif)"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="L’Optimiseur ne télécharge ni n’installe PresentMon. Cette carte ne s’active que si vous avez déposé vous-même l’exécutable console (fichier PresentMon-…-x64.exe, page des versions du dépôt officiel GameTechDev/PresentMon) dans C:\ProgramData\OptimiseurPC\outils. PresentMon observe les événements de présentation d’images de Windows sans s’injecter dans le jeu ; sa compatibilité avec chaque anti-triche n’est pas documentée."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="PresentMon n’est pas fourni avec l’Optimiseur. Sur votre demande seulement (bouton « Télécharger PresentMon (Intel) »), l’Optimiseur télécharge l’exécutable console officiel PresentMon 2.6.0 (environ 1 Mo, licence MIT) depuis la page des versions du dépôt GitHub GameTechDev/PresentMon, vérifie sa taille, son empreinte SHA-256 et la signature numérique d’Intel, puis le place dans C:\ProgramData\OptimiseurPC\outils. Rien n’est installé : pour le retirer, supprimez ce fichier. Vous pouvez aussi y déposer vous-même un autre PresentMon-…-x64.exe. PresentMon observe les événements de présentation d’images de Windows sans s’injecter dans le jeu ; sa compatibilité avec chaque anti-triche n’est pas documentée."/>
                                             <TextBlock x:Name="TxtMesPmEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                             <WrapPanel>
                                                 <TextBlock Text="Processus du jeu :" VerticalAlignment="Center" Margin="0,0,8,8"/>
@@ -8958,6 +11378,7 @@ $Xaml = @'
                                             </WrapPanel>
                                             <WrapPanel>
                                                 <Button x:Name="BtnMesPmLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer la capture"/>
+                                                <Button x:Name="BtnMesPmTelecharger" Content="Télécharger PresentMon (Intel)"/>
                                                 <Button x:Name="BtnMesPmOutils" Content="Ouvrir le dossier outils"/>
                                             </WrapPanel>
                                             <TextBox x:Name="TxtMesPmResultat" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,4,0,0" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
@@ -8980,7 +11401,7 @@ $Xaml = @'
 
                         <!-- Diagnostic -->
                         <TabItem Header="Diagnostic">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -9050,7 +11471,7 @@ $Xaml = @'
 
                         <!-- Chargeur et stockage -->
                         <TabItem Header="Chargeur et stockage">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -9101,7 +11522,7 @@ $Xaml = @'
 
                         <!-- Capteurs ASUS (expérimental) -->
                         <TabItem Header="Capteurs ASUS">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -9597,6 +12018,51 @@ $Xaml = @'
                                         <Button x:Name="BtnSysGamingProcedure" Content="Procédure Microsoft (KB5004327)"/>
                                         <Button x:Name="BtnSysGamingReparer" Style="{StaticResource BoutonAttention}" Content="Réparer Gaming Services"/>
                                     </WrapPanel>
+                                </StackPanel>
+                            </Border>
+<!-- module autotest -->
+                            <!-- Module autotest : vérification en lecture seule de toutes les fonctions de lecture de l’application -->
+                            <Border x:Name="BrdAuto" Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Autotest de l’Optimiseur"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Vérifie, sans rien modifier sur la console, que chaque fonction de lecture de l’application fonctionne : environnement, composants C#, chargement de chaque onglet, puis les lectures des modules Bilan, Jeux, Mesure et Réseau. Aucun réglage, service, registre ni fichier système n’est modifié : seuls le rapport (dossier C:\ProgramData\OptimiseurPC\autotest), le journal de l’application et un petit fichier témoin du mode Xbox, supprimé aussitôt, sont écrits. Durée : 1 à 3 minutes (un peu plus avec les tests Internet) ; chaque onglet s’ouvre un instant au début, puis les tests continuent en arrière-plan."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="À la fin, appuyez sur « Copier le rapport » et collez-le dans votre message au développeur : il corrigera toutes les erreurs d’un coup. Si l’application se ferme pendant l’autotest, relancez-la et envoyez quand même le dernier fichier du dossier (bouton « Ouvrir le dossier »)."/>
+                                    <CheckBox x:Name="ChkAutoInternet" Content="Inclure les tests Internet (GitHub, rogallylife.com, temps de réponse)" IsChecked="False" MinHeight="34" Padding="6,0,0,0" VerticalContentAlignment="Center" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="TxtAutoEtat" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,0,8" Text="Autotest non lancé."/>
+                                    <ProgressBar x:Name="BarAuto" Height="12" Maximum="100" Margin="0,0,0,10" Visibility="Collapsed"/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnAutoLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’autotest" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoCopier" Content="Copier le rapport" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoDossier" Content="Ouvrir le dossier" MinHeight="40"/>
+                                    </WrapPanel>
+                                    <DataGrid x:Name="GrilleAuto" Height="320" IsReadOnly="True" SelectionMode="Single" Margin="0,4,0,0">
+                                        <DataGrid.RowStyle>
+                                            <Style TargetType="DataGridRow">
+                                                <Setter Property="MinHeight" Value="32"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Échec">
+                                                        <Setter Property="Foreground" Value="#B42318"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Avertissement">
+                                                        <Setter Property="Foreground" Value="#B54708"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="Non applicable">
+                                                        <Setter Property="Foreground" Value="#4B5563"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DataGrid.RowStyle>
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Module" Binding="{Binding Source}" Width="110"/>
+                                            <DataGridTextColumn Header="Test" Binding="{Binding Nom}" Width="240" ElementStyle="{StaticResource TexteRetour}"/>
+                                            <DataGridTextColumn Header="Résultat" Binding="{Binding Etat}" Width="115"/>
+                                            <DataGridTextColumn Header="Durée" Binding="{Binding Info}" Width="80"/>
+                                            <DataGridTextColumn Header="Détail" Binding="{Binding Description}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,4" Text="Détail complet de la ligne touchée dans la liste :"/>
+                                    <TextBox x:Name="TxtAutoDetail" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MinHeight="60" MaxHeight="300" VerticalScrollBarVisibility="Auto"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -12299,6 +14765,8 @@ function Initialize-MesOnglet {
     if (@($script:MesErreursCompilation).Count -gt 0) {
         Write-Journal ('Module Mesure : composant(s) non compilé(s), fonctions concernées indisponibles : ' + (@($script:MesErreursCompilation) -join ' | '))
     }
+    # Essai avant / après : en dernier, pour qu'une erreur de lecture d'un ancien essai n'empêche pas le reste de l'onglet
+    try { Initialize-MesEssai } catch { Write-Journal ('Essai avant / après : chargement impossible (' + $_.Exception.Message + ').') }
 }
 
 # ---------- Relevé technique ----------
@@ -12595,14 +15063,19 @@ function Update-MesPresentMon {
         $script:UI.TxtMesPmEtat.Text = 'Exécutable trouvé : ' + [IO.Path]::GetFileName($exe) + '. Choisissez le processus du jeu (le jeu doit être lancé) et la durée.'
         Set-MesCouleur $script:UI.TxtMesPmEtat 'ok'
     } else {
-        $script:UI.TxtMesPmEtat.Text = ('Carte inactive : aucun fichier PresentMon*.exe dans {0}. Déposez-y vous-même l''exécutable console, puis appuyez sur « Actualiser la liste ».' -f $script:MesDossierOutils)
+        $script:UI.TxtMesPmEtat.Text = ('Carte inactive : aucun fichier PresentMon*.exe dans {0}. Appuyez sur « Télécharger PresentMon (Intel) » (téléchargement vérifié, après confirmation) ou déposez-y vous-même l''exécutable console, puis appuyez sur « Actualiser la liste ».' -f $script:MesDossierOutils)
         Set-MesCouleur $script:UI.TxtMesPmEtat 'neutre'
     }
+    # Même information dans l'essai avant / après
+    try { Update-MesEssaiPm } catch { }
 }
 
-# Processus ayant une fenêtre (jeux en cours), hors composants protégés de Windows
+# Processus ayant une fenêtre (jeux en cours), hors composants protégés de Windows.
+# -Combo (facultatif) : liste à remplir ; par défaut celle de la carte PresentMon.
 function Update-MesListeProcessus {
-    $combo = $script:UI.ComboMesPmProcessus
+    param($Combo = $null)
+    # Les noms de variables ne distinguent pas la casse : $combo est le paramètre $Combo
+    if ($null -eq $combo) { $combo = $script:UI.ComboMesPmProcessus }
     $saisi = [string]$combo.Text
     $combo.Items.Clear()
     $vus = @{}
@@ -12640,6 +15113,532 @@ function Show-MesResultatPresentMon {
     if (-not ($r -is [hashtable])) { $script:UI.TxtMesPmResultat.Text = 'Aucun résultat : voir le journal.'; return }
     $script:UI.TxtMesPmResultat.Text = [string]$r.Texte
     if ($r.Reconnu -and ($null -ne $r.Moyenne)) { Add-MesPasse -Source 'PresentMon' -Moyenne $r.Moyenne -BasUnPourCent $r.Bas1 -Fichier ([string]$r.Fichier) }
+}
+
+# ---------- Essai « Avant / après » (fil de l'interface) ----------
+# L'essai affiché est $script:MesEssai ; chaque passage est une tâche de fond (Invoke-MesPassageEssai) qui écrit
+# passage_NN.json dès sa fin. essai.json (description, verdict) est réécrit par l'interface.
+function Get-MesComboValeur {
+    param($Combo, [int]$Defaut)
+    $sel = $Combo.SelectedItem
+    if (($null -ne $sel) -and ($null -ne $sel.Tag)) { return [int]$sel.Tag }
+    return $Defaut
+}
+
+function Set-MesComboValeur {
+    param($Combo, [int]$Valeur)
+    foreach ($ci in @($Combo.Items)) { if ([int]$ci.Tag -eq $Valeur) { $Combo.SelectedItem = $ci; return } }
+}
+
+function Initialize-MesEssaiCombos {
+    $combo = $script:UI.ComboMesEssaiDuree
+    $combo.Items.Clear()
+    foreach ($d in $script:MesEssaiDurees) {
+        $ci = New-Object System.Windows.Controls.ComboBoxItem
+        $ci.Content = ('{0} min ({1} s)' -f ($d / 60), $d)
+        $ci.Tag = $d
+        [void]$combo.Items.Add($ci)
+    }
+    Set-MesComboValeur $combo $script:MesEssaiDureeDefaut
+    $combo = $script:UI.ComboMesEssaiChauffe
+    $combo.Items.Clear()
+    foreach ($d in $script:MesEssaiChauffes) {
+        $ci = New-Object System.Windows.Controls.ComboBoxItem
+        $ci.Content = ('{0} s' -f $d)
+        $ci.Tag = $d
+        [void]$combo.Items.Add($ci)
+    }
+    Set-MesComboValeur $combo $script:MesEssaiChauffeDefaut
+}
+
+# Dossiers d'essais, du plus récent au plus ancien
+function Get-MesDossiersEssais {
+    if (-not (Test-Path -LiteralPath $script:MesDossierEssais)) { return @() }
+    return @(Get-ChildItem -LiteralPath $script:MesDossierEssais -Directory -Filter 'essai_*' -ErrorAction SilentlyContinue | Sort-Object -Property LastWriteTime -Descending)
+}
+
+function New-MesEssaiDefaut {
+    $e = New-MesEssaiVide
+    $e.DureeS = $script:MesEssaiDureeDefaut
+    $e.ChauffeS = $script:MesEssaiChauffeDefaut
+    $e.VersionApplication = [string]$script:AppVersion
+    return $e
+}
+
+# Chargement à la première ouverture de l'onglet : le dernier essai est rouvert (passages conservés entre deux lancements)
+function Initialize-MesEssai {
+    Initialize-MesEssaiCombos
+    Update-MesListeProcessus -Combo $script:UI.ComboMesEssaiProcessus
+    $script:MesEssai = $null
+    $dernier = @(Get-MesDossiersEssais | Select-Object -First 1)
+    if ($dernier.Count -gt 0) {
+        try { $script:MesEssai = Read-MesEssai -Dossier $dernier[0].FullName }
+        catch { Write-Journal ('Essai avant / après : dernier essai illisible (' + $_.Exception.Message + ').') }
+    }
+    if ($null -eq $script:MesEssai) { $script:MesEssai = New-MesEssaiDefaut }
+    Set-MesEssaiFormulaire
+    Update-MesEssaiListe
+    Update-MesEssaiPm
+    Update-MesEssaiAffichage
+    if (@($script:MesEssai.Passages).Count -gt 0) {
+        $script:UI.TxtMesEssaiEtat.Text = ('Dernier essai rouvert : « {0} » ({1} passage(s) enregistré(s)). Pour en commencer un autre : « Nouvel essai », en bas de la page.' -f $script:MesEssai.Nom, @($script:MesEssai.Passages).Count)
+    } else {
+        $script:UI.TxtMesEssaiEtat.Text = 'Aucun passage pour l''instant.'
+    }
+    Set-MesCouleur $script:UI.TxtMesEssaiEtat 'neutre'
+}
+
+# Essai -> formulaire
+function Set-MesEssaiFormulaire {
+    $e = $script:MesEssai
+    $script:UI.TxtMesEssaiNom.Text = [string]$e.Nom
+    $script:UI.TxtMesEssaiAvant.Text = [string]$e.Avant
+    $script:UI.TxtMesEssaiApres.Text = [string]$e.Apres
+    if ($e.Processus) { $script:UI.ComboMesEssaiProcessus.Text = [string]$e.Processus }
+    Set-MesComboValeur $script:UI.ComboMesEssaiDuree ([int]$e.DureeS)
+    Set-MesComboValeur $script:UI.ComboMesEssaiChauffe ([int]$e.ChauffeS)
+}
+
+# Formulaire -> essai (durée et chauffe ne changent plus après le premier passage)
+function Read-MesEssaiFormulaire {
+    $e = $script:MesEssai
+    $e.Nom = ([string]$script:UI.TxtMesEssaiNom.Text).Trim()
+    $e.Avant = ([string]$script:UI.TxtMesEssaiAvant.Text).Trim()
+    $e.Apres = ([string]$script:UI.TxtMesEssaiApres.Text).Trim()
+    $processus = ([string]$script:UI.ComboMesEssaiProcessus.Text).Trim()
+    if ($processus) { $e.Processus = $processus }
+    if (@($e.Passages).Count -eq 0) {
+        $e.DureeS = Get-MesComboValeur $script:UI.ComboMesEssaiDuree $script:MesEssaiDureeDefaut
+        $e.ChauffeS = Get-MesComboValeur $script:UI.ComboMesEssaiChauffe $script:MesEssaiChauffeDefaut
+    }
+}
+
+function Save-MesEssaiCourant {
+    if ($null -eq $script:MesEssai) { return }
+    Read-MesEssaiFormulaire
+    if ($script:MesEssai.Dossier) {
+        try { Save-MesEssai -Essai $script:MesEssai } catch { Write-Journal ('Essai avant / après : enregistrement impossible (' + $_.Exception.Message + ').') }
+    }
+}
+
+function Get-MesEssaiProchainNumero {
+    $max = 0
+    foreach ($p in @($script:MesEssai.Passages)) { if ([int]$p.Numero -gt $max) { $max = [int]$p.Numero } }
+    return ($max + 1)
+}
+
+# Alimentation actuelle, lue par WPF sans tâche de fond : $true chargeur branché, $false batterie, $null inconnu (à valider sur la console)
+function Get-MesEssaiSecteur {
+    try {
+        $etat = [System.Windows.SystemParameters]::PowerLineStatus
+        if ($etat -eq [System.Windows.PowerLineStatus]::Online) { return $true }
+        if ($etat -eq [System.Windows.PowerLineStatus]::Offline) { return $false }
+    } catch { }
+    return $null
+}
+
+function Format-MesEssaiSecteur {
+    param($Secteur)
+    if ($null -eq $Secteur) { return 'alimentation inconnue' }
+    if ([bool]$Secteur) { return 'chargeur branché' }
+    return 'sur batterie'
+}
+
+# Dernier passage non écarté (pour comparer l'état du chargeur)
+function Get-MesEssaiDernierPassage {
+    param([int]$Avant = 0)
+    $dernier = $null
+    foreach ($p in @($script:MesEssai.Passages)) {
+        if ([bool]$p.Exclu) { continue }
+        if (($Avant -gt 0) -and ([int]$p.Numero -ge $Avant)) { continue }
+        if (($null -eq $dernier) -or ([int]$p.Numero -gt [int]$dernier.Numero)) { $dernier = $p }
+    }
+    return $dernier
+}
+
+# ---------- Passage ----------
+function Start-MesEssaiPassage {
+    param([string]$Etat)
+    if ($script:MesEssaiPassageEnCours) { Show-Message 'Un passage est déjà en cours : attendez sa fin ou appuyez sur « Arrêter le passage ».'; return }
+    if ($script:Tache) { Show-Message ('Une tâche est déjà en cours : {0}. Attendez sa fin avant de lancer un passage.' -f $script:Tache.Nom) -Avertissement; return }
+    Read-MesEssaiFormulaire
+    $e = $script:MesEssai
+    $processus = ([string]$script:UI.ComboMesEssaiProcessus.Text).Trim()
+    if (-not $processus) { Show-Message 'Choisissez ou saisissez le processus du jeu (par exemple jeu.exe) : lancez le jeu, puis appuyez sur « Actualiser la liste ».'; return }
+    if ($processus -notmatch '(?i)\.exe$') { $processus += '.exe' }
+    # Nom de fichier seul : aucun chemin ni guillemet (il est passé en argument à PresentMon)
+    if ($processus -notmatch '^[^\\/:*?"<>|]+$') { Show-Message 'Nom de processus invalide : indiquez seulement le nom du fichier, par exemple jeu.exe.' -Avertissement; return }
+    $e.Processus = $processus
+    $script:UI.ComboMesEssaiProcessus.Text = $processus
+    $libelle = 'Avant'
+    $reglage = [string]$e.Avant
+    if (-not $reglage) { $reglage = 'votre réglage de départ' }
+    if ($Etat -eq 'Apres') {
+        $libelle = 'Après'
+        $reglage = [string]$e.Apres
+        if (-not $reglage) { $reglage = 'votre changement' }
+    }
+    $numero = Get-MesEssaiProchainNumero
+    $exe = Get-MesExePresentMon
+    $nomCourt = $processus -replace '(?i)\.exe$', ''
+    $jeuLance = (@(Get-Process -Name $nomCourt -ErrorAction SilentlyContinue).Count -gt 0)
+    $secteur = Get-MesEssaiSecteur
+    $precedent = Get-MesEssaiDernierPassage
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine(('Passage n° {0} : « {1} »' -f $numero, $libelle))
+    [void]$sb.AppendLine(('Réglage qui doit être en place maintenant : « {0} ».' -f $reglage))
+    if (-not $jeuLance) { [void]$sb.AppendLine(('Attention : {0} n''est pas en cours d''exécution. Lancez le jeu avant le passage.' -f $processus)) }
+    if (($null -ne $precedent) -and ($null -ne $secteur) -and ($null -ne $precedent.Stats.SecteurFin) -and ([bool]$precedent.Stats.SecteurFin -ne [bool]$secteur)) {
+        [void]$sb.AppendLine(('ATTENTION : au passage n° {0}, la console était {1} ; elle est maintenant {2}. Remettez-la dans le même état, sinon la comparaison sera faussée.' -f $precedent.Numero, (Format-MesEssaiSecteur $precedent.Stats.SecteurFin), (Format-MesEssaiSecteur $secteur)))
+    }
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('Protocole :')
+    [void]$sb.AppendLine('- même passage du jeu que les autres passages (même scène, même trajet), même durée ;')
+    [void]$sb.AppendLine(('- ne branchez ni ne débranchez le chargeur entre les passages (actuellement : {0}) ;' -f (Format-MesEssaiSecteur $secteur)))
+    [void]$sb.AppendLine('- même luminosité, même mode d''Armoury Crate et mêmes réglages, sauf le changement testé ;')
+    [void]$sb.AppendLine('- console déjà chaude (quelques minutes de jeu avant le premier passage).')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine(('Après avoir confirmé, revenez tout de suite dans le jeu : les {0} premières secondes (chauffe) ne sont pas comptées. Le passage dure {1} s ; un son système signale la fin.' -f $e.ChauffeS, $e.DureeS))
+    if ($exe) { [void]$sb.AppendLine('Images par seconde : mesurées par PresentMon (' + [IO.Path]::GetFileName($exe) + ').') }
+    else { [void]$sb.AppendLine('Images par seconde : non mesurées (PresentMon absent). Le verdict ne portera que sur consommation et températures.') }
+    [void]$sb.AppendLine('')
+    [void]$sb.Append('Lancer le passage ?')
+    if (-not (Confirm-Action $sb.ToString())) { return }
+    # L'essai est créé sur le disque à son premier passage
+    if (-not $e.Dossier) {
+        $e.Id = 'essai_' + (Get-MesHorodatage)
+        $e.Dossier = Join-Path $script:MesDossierEssais $e.Id
+        $e.Cree = (Get-Date).ToString('s', [Globalization.CultureInfo]::InvariantCulture)
+        $e.VersionApplication = [string]$script:AppVersion
+    }
+    if (-not $e.Nom) {
+        $e.Nom = ('Essai du {0}' -f (Get-Date).ToString('dd/MM/yyyy HH:mm'))
+        $script:UI.TxtMesEssaiNom.Text = $e.Nom
+    }
+    Save-MesEssai -Essai $e
+    $Sync.MesEssaiArret = $false
+    $Sync.MesEssaiDirect = ''
+    $Sync.MesEssaiDebut = $null
+    $entree = @{ Dossier = $e.Dossier; Numero = $numero; Etat = $Etat; Processus = $processus; Duree = [int]$e.DureeS; Chauffe = [int]$e.ChauffeS
+                 Intervalle = $script:MesEssaiIntervalle; Exe = [string]$exe; NomSession = $script:MesEssaiNomSession
+                 AsusActif = [bool]$script:AsusActif; AsusPeriode = $script:MesAsusPeriode }
+    $ok = Start-Tache -Nom $script:MesNomTachePassage -Code 'Invoke-MesPassageEssai -Entree $Entree' -Entree $entree -ALaFin { Complete-MesEssaiPassage }
+    if (-not $ok) { return }
+    $script:MesEssaiPassageEnCours = $true
+    $script:MesEssaiPassageInfo = @{ Dossier = $e.Dossier; Numero = $numero; Etat = $Etat; Libelle = $libelle; Debut = (Get-Date); Duree = [int]$e.DureeS; Chauffe = [int]$e.ChauffeS }
+    $script:UI.TxtMesEssaiDirect.Text = ''
+    Update-MesEssaiBoutons
+    Update-MesEssaiEtape
+    if ($null -eq $script:MesEssaiMinuterie) {
+        $script:MesEssaiMinuterie = New-Object System.Windows.Threading.DispatcherTimer
+        $script:MesEssaiMinuterie.Interval = [TimeSpan]::FromSeconds(1)
+        # Corps entièrement protégé (try/catch) : pas de boîte de message répétée chaque seconde
+        $script:MesEssaiMinuterie.Add_Tick({ Update-MesEssaiDirect })
+    }
+    $script:MesEssaiMinuterie.Start()
+    Update-MesEssaiDirect
+}
+
+function Stop-MesEssaiPassage {
+    if (-not $script:MesEssaiPassageEnCours) { return }
+    if (-not ($script:Tache -and ($script:Tache.Nom -eq $script:MesNomTachePassage))) { Complete-MesEssaiPassage; return }
+    if (-not (Confirm-Action 'Arrêter le passage maintenant ? Les relevés faits après la chauffe sont gardés, mais le passage sera marqué « interrompu ». Arrêté pendant la chauffe, il n''est pas enregistré.')) { return }
+    # Le passage a pu se terminer pendant la confirmation (la minuterie continue de tourner)
+    if (-not $script:MesEssaiPassageEnCours) { return }
+    $Sync.MesEssaiArret = $true
+    $script:UI.BtnMesEssaiArreter.IsEnabled = $false
+    $script:UI.TxtMesEssaiEtat.Text = 'Arrêt demandé : fin de PresentMon, puis calcul des statistiques...'
+    Set-MesCouleur $script:UI.TxtMesEssaiEtat 'neutre'
+}
+
+# Minuterie de l'interface : temps restant, dernier relevé ; détecte aussi un passage annulé (« Annuler la tâche »)
+function Update-MesEssaiDirect {
+    try {
+        if (-not $script:MesEssaiPassageEnCours) {
+            if ($script:MesEssaiMinuterie) { $script:MesEssaiMinuterie.Stop() }
+            return
+        }
+        $enCours = $script:Tache -and ($script:Tache.Nom -eq $script:MesNomTachePassage)
+        if (-not $enCours) { Complete-MesEssaiPassage; return }
+        $info = $script:MesEssaiPassageInfo
+        # Le compte à rebours part du vrai début du comptage (publié par la tâche), pas du clic
+        $debut = $info.Debut
+        if ($Sync.MesEssaiDebut -is [DateTime]) { $debut = $Sync.MesEssaiDebut }
+        $ecoule = ((Get-Date) - $debut).TotalSeconds
+        $niveau = 'neutre'
+        if ($Sync.MesEssaiArret) { $texte = 'Arrêt demandé : fin de PresentMon, puis calcul des statistiques...' }
+        elseif ($ecoule -lt $info.Chauffe) {
+            $texte = ('Passage n° {0} ({1}) : chauffe, encore {2} s avant le début du comptage. Revenez dans le jeu et rejoignez le point de départ de la scène.' -f $info.Numero, $info.Libelle, [math]::Ceiling($info.Chauffe - $ecoule))
+            $niveau = 'attention'
+        }
+        elseif ($ecoule -lt $info.Duree) {
+            $texte = ('Passage n° {0} ({1}) : mesure comptée, encore {2} s. Restez dans le jeu ; un son signalera la fin.' -f $info.Numero, $info.Libelle, [math]::Ceiling($info.Duree - $ecoule))
+            $niveau = 'ok'
+        }
+        else { $texte = ('Passage n° {0} ({1}) : mesure terminée, fin de PresentMon et calcul des statistiques...' -f $info.Numero, $info.Libelle) }
+        $script:UI.TxtMesEssaiEtat.Text = $texte
+        Set-MesCouleur $script:UI.TxtMesEssaiEtat $niveau
+        $direct = [string]$Sync.MesEssaiDirect
+        if ($direct) { $script:UI.TxtMesEssaiDirect.Text = $direct }
+    } catch {
+        if ($script:MesEssaiMinuterie) { $script:MesEssaiMinuterie.Stop() }
+        Write-Journal ('Essai avant / après : affichage en direct interrompu (' + $_.Exception.Message + '). Le passage continue.')
+    }
+}
+
+# Fin d'un passage (normale, arrêtée, annulée ou en échec). Exécutée une seule fois.
+function Complete-MesEssaiPassage {
+    if (-not $script:MesEssaiPassageEnCours) { return }
+    $script:MesEssaiPassageEnCours = $false
+    if ($script:MesEssaiMinuterie) { $script:MesEssaiMinuterie.Stop() }
+    $Sync.MesEssaiArret = $false
+    $info = $script:MesEssaiPassageInfo
+    $r = $Sync.Resultat
+    $enregistre = ($r -is [hashtable]) -and $r.Fichier -and [IO.File]::Exists([string]$r.Fichier)
+    # Les passages sur disque font foi : l'essai est relu, la description saisie entre-temps est gardée
+    if (($null -ne $script:MesEssai) -and ($script:MesEssai.Dossier -eq $info.Dossier)) {
+        Read-MesEssaiFormulaire
+        $saisi = $script:MesEssai
+        $relu = Read-MesEssai -Dossier $info.Dossier
+        foreach ($k in @('Nom', 'Avant', 'Apres', 'Processus')) { $relu[$k] = $saisi[$k] }
+        $script:MesEssai = $relu
+        try { Save-MesEssai -Essai $script:MesEssai } catch { Write-Journal ('Essai avant / après : enregistrement impossible (' + $_.Exception.Message + ').') }
+    }
+    $niveau = 'ok'
+    if ($enregistre) {
+        $texte = ('Passage n° {0} ({1}) terminé à {2} et enregistré.' -f $info.Numero, $info.Libelle, (Get-Date).ToString('HH:mm'))
+        $p = $null
+        foreach ($x in @($script:MesEssai.Passages)) { if ([int]$x.Numero -eq [int]$info.Numero) { $p = $x } }
+        if ($null -ne $p) {
+            if ([bool]$p.Interrompu) { $texte += ' Interrompu : ' + [string]$p.Raison + '.'; $niveau = 'attention' }
+            if (-not [bool]$p.PresentMon.Utilise) { $texte += ' Sans images par seconde (PresentMon absent).' }
+            elseif ([double]::IsNaN((Get-MesNombreEssai -Table $p.Stats -Cle 'FpsMoy'))) { $texte += ' Images par seconde non mesurées : ' + [string]$p.PresentMon.Note; $niveau = 'attention' }
+            $precedent = Get-MesEssaiDernierPassage -Avant ([int]$p.Numero)
+            if (($null -ne $precedent) -and ($null -ne $precedent.Stats.SecteurFin) -and ($null -ne $p.Stats.SecteurDebut) -and ([bool]$precedent.Stats.SecteurFin -ne [bool]$p.Stats.SecteurDebut)) {
+                $texte += ' Attention : chargeur dans un état différent du passage précédent.'
+                $niveau = 'attention'
+            }
+            if ([bool]$p.Stats.SecteurVariable) { $texte += ' Chargeur branché ou débranché pendant le passage.'; $niveau = 'attention' }
+        }
+        $nApres = @(@($script:MesEssai.Passages) | Where-Object { ([string]$_.Etat -eq 'Apres') -and (-not [bool]$_.Exclu) }).Count
+        if (($info.Etat -eq 'Avant') -and ($nApres -eq 0)) { $texte += ' Appliquez maintenant votre changement, puis mesurez un passage Après.' }
+        else { $texte += ' Comparaison mise à jour ci-dessous.' }
+    } elseif (($r -is [hashtable]) -and $r.Erreur) {
+        $texte = ('Passage n° {0} ({1}) : {2}' -f $info.Numero, $info.Libelle, [string]$r.Erreur)
+        $niveau = 'attention'
+    } else {
+        $texte = ('Passage n° {0} ({1}) annulé ou en échec (voir le journal) : il n''est pas enregistré. Relancez-le.' -f $info.Numero, $info.Libelle)
+        $niveau = 'attention'
+    }
+    Update-MesEssaiAffichage
+    Update-MesEssaiListe
+    $script:UI.TxtMesEssaiEtat.Text = $texte
+    Set-MesCouleur $script:UI.TxtMesEssaiEtat $niveau
+    Write-Journal ('Essai avant / après : ' + $texte)
+}
+
+# ---------- Affichage ----------
+function Update-MesEssaiBoutons {
+    $enCours = [bool]$script:MesEssaiPassageEnCours
+    $sansPassage = (@($script:MesEssai.Passages).Count -eq 0)
+    $script:UI.BtnMesEssaiAvant.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiApres.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiEcarter.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiOuvrir.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiNouveau.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiArreter.IsEnabled = $enCours -and (-not [bool]$Sync.MesEssaiArret)
+    $script:UI.ComboMesEssaiDuree.IsEnabled = (-not $enCours) -and $sansPassage
+    $script:UI.ComboMesEssaiChauffe.IsEnabled = (-not $enCours) -and $sansPassage
+}
+
+function Update-MesEssaiEtape {
+    $e = $script:MesEssai
+    $valides = @(@($e.Passages) | Where-Object { ($_ -is [hashtable]) -and (-not [bool]$_.Exclu) })
+    $nAvant = @($valides | Where-Object { [string]$_.Etat -eq 'Avant' }).Count
+    $nApres = @($valides | Where-Object { [string]$_.Etat -eq 'Apres' }).Count
+    $avant = [string]$e.Avant
+    if (-not $avant) { $avant = 'le réglage de départ' }
+    $apres = [string]$e.Apres
+    if (-not $apres) { $apres = 'votre changement' }
+    if ($script:MesEssaiPassageEnCours) { $t = 'Passage en cours : restez dans le jeu jusqu''au son de fin, puis revenez ici.' }
+    elseif (($nAvant -eq 0) -and ($nApres -eq 0)) { $t = 'Étapes 1 à 3 : choisissez le jeu, décrivez le changement, lisez le protocole puis, avec le réglage de départ en place, appuyez sur « Mesurer un passage Avant ».' }
+    elseif ($nApres -eq 0) { $t = ('Étapes 4 et 5 : appliquez maintenant votre changement (« {0} »), relancez le jeu si le réglage l''exige, revenez au même endroit de la scène, puis appuyez sur « Mesurer un passage Après ».' -f $apres) }
+    elseif ($nAvant -eq 0) { $t = ('Il manque un passage Avant : remettez « {0} », puis appuyez sur « Mesurer un passage Avant ».' -f $avant) }
+    else {
+        $suivant = ('Après (appliquez d''abord « {0} »)' -f $apres)
+        if ($nAvant -le $nApres) { $suivant = ('Avant (remettez d''abord « {0} »)' -f $avant) }
+        $t = ('Étape 6 : comparaison ci-dessous. Pour mesurer le bruit, ajoutez des passages en alternant Avant et Après. Prochain passage conseillé : {0}.' -f $suivant)
+    }
+    $script:UI.TxtMesEssaiEtape.Text = $t
+}
+
+function Update-MesEssaiAffichage {
+    $e = $script:MesEssai
+    $passages = @(@($e.Passages) | Where-Object { $_ -is [hashtable] })
+    $items = @(foreach ($p in $passages) {
+        $s = $p.Stats
+        $item = New-Object OptimiseurPC.Item
+        $item.Id = [string]$p.Numero
+        $item.Etat = 'Avant'
+        if ([string]$p.Etat -eq 'Apres') { $item.Etat = 'Après' }
+        $item.Description = Format-MesDateEssai ([string]$p.Debut) 'dd/MM HH:mm'
+        $item.Info = Format-MesAffichage (Get-MesNombreEssai $s 'FpsMoy')
+        $item.Avis = (Format-MesAffichage (Get-MesNombreEssai $s 'Bas1')) + ' / ' + (Format-MesAffichage (Get-MesNombreEssai $s 'Bas01'))
+        $item.Cle = Format-MesPuissancePassage $s
+        $item.Chemin = (Format-MesAffichage (Get-MesNombreEssai $s 'TempMoy') 'N0') + ' / ' + (Format-MesAffichage (Get-MesNombreEssai $s 'TempMax') 'N0') + ' °C'
+        $item.Source = (Format-MesAffichage (Get-MesNombreEssai $s 'CpuMoy') 'N0') + ' / ' + (Format-MesAffichage (Get-MesNombreEssai $s 'GpuMoy') 'N0') + ' %'
+        $rq = New-Object 'System.Collections.Generic.List[string]'
+        if ([bool]$p.Exclu) { $rq.Add('ÉCARTÉ') }
+        if ([bool]$s.SecteurVariable) { $rq.Add('chargeur changé pendant le passage') }
+        elseif ($null -ne $s.SecteurDebut) { $rq.Add((Format-MesEssaiSecteur $s.SecteurDebut)) }
+        if (-not [bool]$p.PresentMon.Utilise) { $rq.Add('sans images par seconde') }
+        foreach ($x in @($p.Remarques)) { if ($x) { $rq.Add([string]$x) } }
+        $item.Nom = ($rq -join ' ; ')
+        $item
+    })
+    $script:UI.GrilleMesEssaiPassages.ItemsSource = @($items)
+    $verdict = Get-MesVerdictEssai -Passages $passages
+    $phrase = [string]$verdict.Phrase
+    if (@($verdict.Fragilites).Count -gt 0) { $phrase += ' Conclusion fragile : voir le détail ci-dessous.' }
+    $script:UI.TxtMesEssaiVerdict.Text = $phrase
+    $couleur = 'neutre'
+    if ($verdict.Pret) { $couleur = $verdict.Niveau }
+    Set-MesCouleur $script:UI.TxtMesEssaiVerdict $couleur
+    $script:UI.TxtMesEssaiDetail.Text = Format-MesEssaiRapport -Essai $e -Verdict $verdict
+    if ($e.Dossier) {
+        $script:UI.TxtMesEssaiResume.Text = ('Essai affiché : « {0} », {1} passage(s) Avant et {2} Après retenus ({3} écarté(s)). Dossier : {4}' -f $e.Nom, $verdict.NAvant, $verdict.NApres, $verdict.NEcartes, $e.Dossier)
+    } else {
+        $script:UI.TxtMesEssaiResume.Text = 'Nouvel essai : il sera enregistré au premier passage.'
+    }
+    Update-MesEssaiEtape
+    Update-MesEssaiBoutons
+}
+
+function Update-MesEssaiPm {
+    $exe = Get-MesExePresentMon
+    if ($exe) {
+        $script:UI.TxtMesEssaiPm.Text = ('PresentMon trouvé ({0}) : les images par seconde du jeu seront mesurées à chaque passage.' -f [IO.Path]::GetFileName($exe))
+        Set-MesCouleur $script:UI.TxtMesEssaiPm 'ok'
+    } else {
+        $script:UI.TxtMesEssaiPm.Text = 'PresentMon absent : l''essai fonctionne quand même, mais sans images par seconde le verdict ne porte que sur consommation et températures. Pour mesurer les images par seconde, appuyez sur « Télécharger PresentMon (Intel) » : outil gratuit, environ 1 Mo, téléchargé seulement après votre confirmation.'
+        Set-MesCouleur $script:UI.TxtMesEssaiPm 'attention'
+    }
+}
+
+# ---------- Passages écartés, résultat, liste des essais ----------
+function Switch-MesEssaiExclusion {
+    if ($script:MesEssaiPassageEnCours) { Show-Message 'Attendez la fin du passage en cours.'; return }
+    $coches = @(Get-Selection $script:UI.GrilleMesEssaiPassages)
+    if ($coches.Count -eq 0) { Show-Message 'Cochez d''abord le ou les passages à écarter ou à réintégrer (première colonne du tableau).'; return }
+    $e = $script:MesEssai
+    $numeros = @($coches | ForEach-Object { [string]$_.Id })
+    $faits = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($p in @($e.Passages)) {
+        if ($numeros -notcontains [string]$p.Numero) { continue }
+        $p.Exclu = -not [bool]$p.Exclu
+        if ($p.FichierJson -and $e.Dossier) { Save-MesJson -Chemin (Join-Path $e.Dossier ([string]$p.FichierJson)) -Objet (Get-MesPassagePourFichier -Passage $p) }
+        $mot = 'réintégré'
+        if ($p.Exclu) { $mot = 'écarté' }
+        $faits.Add(('n° {0} {1}' -f $p.Numero, $mot))
+    }
+    Save-MesEssaiCourant
+    Update-MesEssaiAffichage
+    Write-Journal ('Essai avant / après : passage(s) ' + ($faits -join ', ') + '. Aucun fichier supprimé.')
+}
+
+function Copy-MesEssaiResultat {
+    Save-MesEssaiCourant
+    $texte = Format-MesEssaiRapport -Essai $script:MesEssai
+    Set-PressePapiers $texte
+    $script:UI.TxtMesEssaiDetail.Text = $texte
+    Write-Journal 'Résultat de l''essai avant / après copié dans le presse-papiers.'
+}
+
+function Open-MesEssaiDossier {
+    $e = $script:MesEssai
+    if ($e -and $e.Dossier -and (Test-Path -LiteralPath $e.Dossier)) { Open-MesDossier -Dossier $e.Dossier; return }
+    Open-MesDossier -Dossier $script:MesDossierEssais
+}
+
+function Update-MesEssaiListe {
+    $combo = $script:UI.ComboMesEssaiListe
+    $combo.Items.Clear()
+    foreach ($d in @(Get-MesDossiersEssais | Select-Object -First 60)) {
+        $texte = $d.Name
+        try {
+            # Lecture légère : essai.json seul ; les passages sont comptés par leurs noms de fichiers
+            $x = Read-MesJson -Chemin (Join-Path $d.FullName 'essai.json')
+            $nAvant = 0
+            $nApres = 0
+            foreach ($fp in @(Get-ChildItem -LiteralPath $d.FullName -Filter 'passage_*.json' -File -ErrorAction SilentlyContinue)) {
+                $txt = [IO.File]::ReadAllText($fp.FullName)
+                if ($txt -match '"Etat"\s*:\s*"Avant"') { $nAvant++ } elseif ($txt -match '"Etat"\s*:\s*"Apres"') { $nApres++ }
+            }
+            $nom = [string]$x.Nom
+            if (-not $nom) { $nom = $d.Name }
+            $texte = ('{0} - {1} ({2} Avant, {3} Après)' -f (Format-MesDateEssai ([string]$x.Cree)), $nom, $nAvant, $nApres)
+        } catch { }
+        $ci = New-Object System.Windows.Controls.ComboBoxItem
+        $ci.Content = $texte
+        $ci.Tag = $d.FullName
+        [void]$combo.Items.Add($ci)
+        if (($null -ne $script:MesEssai) -and ([string]$script:MesEssai.Dossier -eq $d.FullName)) { $combo.SelectedItem = $ci }
+    }
+    if (($combo.SelectedIndex -lt 0) -and ($combo.Items.Count -gt 0)) { $combo.SelectedIndex = 0 }
+}
+
+function Open-MesEssaiChoisi {
+    if ($script:MesEssaiPassageEnCours) { Show-Message 'Attendez la fin du passage en cours.'; return }
+    $sel = $script:UI.ComboMesEssaiListe.SelectedItem
+    if ($null -eq $sel) { Show-Message 'Aucun essai enregistré pour l''instant.'; return }
+    Save-MesEssaiCourant
+    $script:MesEssai = Read-MesEssai -Dossier ([string]$sel.Tag)
+    Set-MesEssaiFormulaire
+    Update-MesEssaiAffichage
+    $script:UI.TxtMesEssaiEtat.Text = ('Essai rouvert : « {0} ».' -f $script:MesEssai.Nom)
+    Set-MesCouleur $script:UI.TxtMesEssaiEtat 'neutre'
+}
+
+function New-MesEssaiFormulaire {
+    if ($script:MesEssaiPassageEnCours) { Show-Message 'Attendez la fin du passage en cours.'; return }
+    Save-MesEssaiCourant
+    $script:MesEssai = New-MesEssaiDefaut
+    Set-MesEssaiFormulaire
+    Update-MesEssaiAffichage
+    Update-MesEssaiListe
+    $script:UI.TxtMesEssaiEtat.Text = 'Nouvel essai : décrivez le changement à tester. L''essai précédent reste enregistré et peut être rouvert en bas de la page.'
+    Set-MesCouleur $script:UI.TxtMesEssaiEtat 'neutre'
+}
+
+# ---------- Téléchargement de PresentMon (sur demande) ----------
+function Start-MesTelechargementPresentMon {
+    $existant = Get-MesExePresentMon
+    if ($existant) {
+        Update-MesPresentMon
+        $controle = Test-MesPresentMonSigne -Chemin $existant -Editeur $script:MesPmEditeur
+        if ($controle.Ok) {
+            Show-Message ("PresentMon est déjà présent et signé par {1} :`n{0}`n`nIl est conservé tel quel : rien n'est téléchargé. Pour le remplacer, supprimez-le de ce dossier puis recommencez." -f $existant, $script:MesPmEditeur)
+        } else {
+            Show-Message ("Un fichier PresentMon est présent mais ne sera pas utilisé : {1}.`n{0}`n`nSupprimez-le (bouton « Ouvrir le dossier outils » du sous-onglet Images par seconde), puis recommencez pour télécharger la version vérifiée." -f $existant, $controle.Raison) -Avertissement
+        }
+        return
+    }
+    $texte = ("Télécharger PresentMon ?`n`n- Outil gratuit d'Intel, licence MIT (code source public).`n- Environ 1 Mo : application console PresentMon 2.6.0 ({0:N0} octets).`n- Source : page officielle des versions du dépôt GitHub GameTechDev/PresentMon :`n  {1}`n`nAvant de le garder, l'Optimiseur vérifie la taille, l'empreinte SHA-256 et la signature numérique d'{2}. Le fichier est placé dans {3} ; rien n'est installé. Pour revenir en arrière, supprimez ce fichier.`n`nLancer le téléchargement ?" -f $script:MesPmTaille, $script:MesPmUrl, $script:MesPmEditeur, $script:MesDossierOutils)
+    if (-not (Confirm-Action $texte)) { return }
+    $entree = @{ Url = $script:MesPmUrl; Dossier = $script:MesDossierOutils; NomFichier = $script:MesPmNomFichier; Taille = $script:MesPmTaille; Sha256 = $script:MesPmSha256; Editeur = $script:MesPmEditeur }
+    $ok = Start-Tache -Nom 'Téléchargement de PresentMon' -Code 'Invoke-MesTelechargementPresentMon -Entree $Entree' -Entree $entree -ALaFin { Show-MesTelechargementPresentMon }
+    if ($ok) {
+        foreach ($t in @($script:UI.TxtMesPmEtat, $script:UI.TxtMesEssaiPm)) { $t.Text = 'Téléchargement de PresentMon en cours (environ 1 Mo), puis vérification...'; Set-MesCouleur $t 'neutre' }
+    }
+}
+
+function Show-MesTelechargementPresentMon {
+    $r = $Sync.Resultat
+    Update-MesPresentMon
+    if (-not ($r -is [hashtable])) { Show-Message 'Téléchargement de PresentMon : aucun résultat (voir le journal). Aucun fichier n''a été gardé.' -Avertissement; return }
+    Write-Journal ([string]$r.Message)
+    if ($r.Ok) { Show-Message ([string]$r.Message) }
+    else { Show-Message ([string]$r.Message + "`n`nAucun fichier n'a été gardé. Vous pouvez réessayer plus tard, ou déposer vous-même l'exécutable console dans " + $script:MesDossierOutils + '.') -Avertissement }
 }
 
 # ---------- Diagnostic ----------
@@ -13646,6 +16645,731 @@ function Get-NuageEmpreinte {
     try { Set-PressePapiers $h.Hash } catch { }
     Show-Message ("Empreinte SHA-256 de :`n{0}`n`n{1}`n`n(copiée dans le presse-papiers et notée dans le journal)`n`nComparez-la à celle publiée sur la page des versions du projet. Si elles diffèrent, n'installez pas le fichier." -f $dialogue.FileName, $h.Hash)
 }
+# ===== module autotest : ui =====
+# =====================================================================================================
+# Module autotest : fonctions du fil de l'interface (carte « Autotest de l'Optimiseur », onglet Maintenance)
+# Déroulement : 1. étapes du fil de l'interface, une par passage de minuterie (chargement et affichage de chaque
+# onglet, contrôles, fonctions d'interface en lecture) ; 2. tâche de fond « Autotest » (Start-Tache, mise en file
+# derrière les tâches lancées par l'ouverture des onglets) ; 3. contrôles finaux et rapport.
+# Convention des tests d'interface : param($AutoR, $AutoC, $AutoEtape), comme les blocs du code commun.
+# =====================================================================================================
+
+function Set-AutoTexteEtat {
+    param([string]$Texte, [string]$Couleur = '#4B5563')
+    $script:UI.TxtAutoEtat.Text = $Texte
+    $script:UI.TxtAutoEtat.Foreground = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Couleur)
+}
+
+# Noms de comptes à masquer dans le rapport (en plus des chemins \Users\<profil>)
+function Get-AutoMasques {
+    $noms = New-Object System.Collections.Generic.List[string]
+    if ($env:USERNAME) { $noms.Add([string]$env:USERNAME) }
+    if ($env:COMPUTERNAME) { $noms.Add([string]$env:COMPUTERNAME) }
+    $compte = [string]$script:CompteAdmin
+    if ($compte -match '\\([^\\]+)$') { $noms.Add([string]$matches[1]) } elseif ($compte) { $noms.Add($compte) }
+    return @($noms | Where-Object { $_ -and ($_.Length -ge 3) } | Select-Object -Unique)
+}
+
+# Correspondance des numéros de ligne : la ligne N du code commun est la ligne DebutCommun + N d'OptimiseurPC.ps1
+function Get-AutoRepere {
+    $repere = @{ DebutCommun = 0; NbLignesCommun = 0 }
+    try { $repere.NbLignesCommun = @(([string]$script:CodeCommun) -split "`n").Count } catch { }
+    try {
+        if ($script:AutoCheminScript -and (Test-Path -LiteralPath $script:AutoCheminScript)) {
+            # Lecture complète (pas de ReadLines interrompu : le fichier du script ne reste pas ouvert)
+            $lignes = [IO.File]::ReadAllLines($script:AutoCheminScript)
+            for ($i = 0; $i -lt $lignes.Length; $i++) {
+                if ($lignes[$i] -eq '$CodeCommun = @''') { $repere.DebutCommun = $i + 1; break }
+            }
+        }
+    } catch { }
+    return $repere
+}
+
+# Option « Capteurs ASUS » déjà activée par l'utilisateur (onglet Mesure) : seule condition pour lire l'interface ASUS
+function Get-AutoAsusActif {
+    if ($script:AsusActif) { return $true }
+    try {
+        if (Get-Command -Name 'Read-MesReglages' -CommandType Function -ErrorAction SilentlyContinue) { return [bool](Read-MesReglages).AsusActif }
+    } catch { }
+    return $false
+}
+
+# Données simples transmises à la tâche de fond (aucun objet WPF)
+function New-AutoContexte {
+    param([bool]$Internet)
+    $ctx = [hashtable]::Synchronized(@{})
+    $ctx.Internet = $Internet
+    $ctx.CodeCommun = [string]$script:CodeCommun
+    $ctx.CheminScript = [string]$script:AutoCheminScript
+    $ctx.AppVersion = [string]$script:AppVersion
+    $ctx.DossierDonnees = [string]$script:DossierDonnees
+    $ctx.FichierJournal = [string]$script:FichierJournal
+    $ctx.ModeConsole = [bool]$script:ModeConsole
+    $ctx.EstConsole = [bool]$script:Appareil.EstConsole
+    $ctx.Modele = [string]$script:Appareil.Modele
+    $ctx.Fabricant = [string]$script:Appareil.Fabricant
+    $ctx.Famille = [string]$script:Appareil.Famille
+    $ctx.AutreCompte = [bool]$script:AutreCompte
+    $ctx.CompteAdmin = [string]$script:CompteAdmin
+    $ctx.PcGere = [bool]$script:PcGere
+    $ctx.ErreurCompilationGroupee = [string]$script:ErreurCompilationGroupee
+    $ctx.XbmErreurCSharp = [string]$script:XbmErreurCSharp
+    $ctx.VeiErreurCSharp = [string]$script:VeiErreurCSharp
+    $ctx.WifiErreurCompilation = [string]$script:WifiErreurCompilation
+    $ctx.MesErreursCompilation = @(@($script:MesErreursCompilation) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $ctx.AsusActif = [bool](Get-AutoAsusActif)
+    $ctx.WifiGuidSousGroupe = [string]$script:WifiGuidSousGroupe
+    $ctx.WifiGuidEconomie = [string]$script:WifiGuidEconomie
+    $ctx.WifiMotifBande = [string]$script:WifiMotifBande
+    $ctx.CultureInterface = [string](Get-Culture).Name
+    $ctx.LangueInterface = [string](Get-UICulture).Name
+    $ctx.StaInterface = ([Threading.Thread]::CurrentThread.GetApartmentState() -eq [Threading.ApartmentState]::STA)
+    $ctx.DemarrageProcessus = [Diagnostics.Process]::GetCurrentProcess().StartTime
+    $ctx.Masques = @(Get-AutoMasques)
+    $ctx.Repere = Get-AutoRepere
+    $ctx.UrlVersion = [string]$script:AutoUrlVersion
+    $ctx.RalRequetes = @([string]$script:AutoJeuRal)
+    $ctx.FichierRapport = ''
+    $ctx.Total = 0
+    $ctx.RangDepart = 0
+    $ctx.Memo = [hashtable]::Synchronized(@{})
+    return $ctx
+}
+
+# Module affiché pour un onglet principal
+function Get-AutoModuleOnglet {
+    param([string]$Nom)
+    switch ($Nom) {
+        'OngletBilan' { return 'Console' }
+        'OngletJeux' { return 'Jeux' }
+        'OngletMesure' { return 'Mesure' }
+        'OngletReseau' { return 'Réseau' }
+    }
+    return 'Base'
+}
+
+# Étapes du fil de l'interface, exécutées une par passage de minuterie
+function Get-AutoEtapesInterface {
+    $etapes = New-Object System.Collections.ArrayList
+    foreach ($onglet in @($script:UI.Onglets.Items)) {
+        if (-not ($onglet -is [System.Windows.Controls.TabItem])) { continue }
+        $nom = [string]$onglet.Name
+        if (-not $nom) { continue }
+        [void]$etapes.Add(@{ Type = 'Test'; Module = (Get-AutoModuleOnglet $nom); Nom = ('Onglet « {0} » : chargement et affichage' -f [string]$onglet.Header); Fonction = 'Test-AutoOnglet'; Onglet = $nom })
+    }
+    [void]$etapes.Add(@{ Type = 'Action'; Nom = 'Retour à l''onglet Maintenance'; Fonction = 'Select-AutoMaintenance' })
+    [void]$etapes.Add(@{ Type = 'Action'; Nom = 'Carte de l''autotest visible'; Fonction = 'Show-AutoCarte' })
+    $tests = @(
+        @('Interface', 'Contrôles nommés de la fenêtre', 'Test-AutoControles'),
+        @('Interface', 'Onglets des modules présents', 'Test-AutoOngletsModules'),
+        @('Interface', 'Fonctions du script toutes définies', 'Test-AutoFonctionsScript'),
+        @('Base', 'Tableau de bord (Update-TableauDeBord)', 'Test-AutoTableauDeBord'),
+        @('Base', 'Éléments à rétablir (Get-ElementsARetablir)', 'Test-AutoRetablir'),
+        @('Base', 'Jeux à anti-triche sensible (Get-JeuxAntiTricheSensibles)', 'Test-AutoAntiTriche'),
+        @('Base', 'Textes des profils de puissance (Get-TexteProfils)', 'Test-AutoTexteProfils'),
+        @('Console', 'Mode Xbox vu par la base (Get-XbmEtat)', 'Test-AutoXbmEtat'),
+        @('Jeux', 'Base de fiches intégrée', 'Test-AutoBaseFiches'),
+        @('Jeux', 'Recherche de fiche (Find-FicheJeu)', 'Test-AutoFindFiche'),
+        @('Jeux', 'Jeux détectés au démarrage', 'Test-AutoJeuxDetectes'),
+        @('Jeux', 'Fiches des jeux (Get-TexteFiche)', 'Test-AutoFichesJeux'),
+        @('Jeux', 'Requêtes ROG Ally Life (Get-RalRequetes)', 'Test-AutoRalRequetes'),
+        @('Mesure', 'Réglages du module (Read-MesReglages)', 'Test-AutoMesReglages')
+    )
+    foreach ($t in $tests) { [void]$etapes.Add(@{ Type = 'Test'; Module = $t[0]; Nom = $t[1]; Fonction = $t[2] }) }
+    return ,$etapes
+}
+
+# ---------- Lancement ----------
+function Start-Autotest {
+    if ($script:AutoEtat) { Show-Message 'L''autotest est déjà en cours : attendez sa fin.'; return }
+    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Attendez sa fin, puis relancez l''autotest.' -f $script:Tache.Nom) -Avertissement; return }
+    if (-not (Test-Path -LiteralPath $script:AutoDossier)) { [void](New-Item -ItemType Directory -Path $script:AutoDossier -Force -ErrorAction Stop) }
+    $script:AutoDebut = Get-Date
+    $script:AutoFichier = Join-Path $script:AutoDossier ('autotest_{0}.txt' -f $script:AutoDebut.ToString('yyyy-MM-dd_HH-mm-ss', [Globalization.CultureInfo]::InvariantCulture))
+    $script:AutoRapportTexte = ''
+    $ctx = New-AutoContexte -Internet ([bool]$script:UI.ChkAutoInternet.IsChecked)
+    $ctx.FichierRapport = $script:AutoFichier
+    $script:AutoContexte = $ctx
+    $script:AutoCollection = New-Object 'System.Collections.ObjectModel.ObservableCollection[object]'
+    $script:UI.GrilleAuto.ItemsSource = $script:AutoCollection
+    $script:UI.TxtAutoDetail.Text = ''
+    $script:AutoNbAffiches = 0
+    $Sync.AutoResultats = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    $Sync.AutoProgression = $null
+    $script:AutoEtapes = Get-AutoEtapesInterface
+    $script:AutoIndexEtape = 0
+    $nbInterface = @($script:AutoEtapes | Where-Object { $_.Type -eq 'Test' }).Count
+    $nbFond = @(Get-AutoTests | Where-Object { $ctx.Internet -or (-not $_.Internet) }).Count
+    # + 2 contrôles finaux (tâches lancées par les onglets, journal pendant l'autotest)
+    $ctx.Total = $nbInterface + $nbFond + 2
+    $ctx.RangDepart = $nbInterface
+    Add-AutoTrace -Contexte $ctx -Texte 'AUTOTEST DE L''OPTIMISEUR PC : rapport en cours d''écriture. Si l''application s''est fermée pendant l''autotest, envoyez ce fichier tel quel : la dernière ligne « EN COURS » indique le test qui l''a fermée.'
+    Add-AutoTrace -Contexte $ctx -Texte ('Début : {0:dd/MM/yyyy HH:mm:ss} ; version {1} ; {2} tests prévus ; tests Internet : {3}' -f $script:AutoDebut, $ctx.AppVersion, $ctx.Total, (Format-AutoValeur ([bool]$ctx.Internet)))
+    Add-AutoTrace -Contexte $ctx -Texte '---- Tests du fil de l''interface ----'
+    $script:UI.BtnAutoLancer.IsEnabled = $false
+    $script:UI.BarAuto.Value = 0
+    $script:UI.BarAuto.Visibility = [System.Windows.Visibility]::Visible
+    Set-AutoTexteEtat 'Autotest en cours : contrôle de l''interface (chaque onglet s''ouvre un instant)...'
+    Write-Journal ('Autotest : démarrage, {0} tests prévus. Rapport : {1}' -f $ctx.Total, $script:AutoFichier)
+    $script:AutoEtat = 'Interface'
+    if (-not $script:AutoMinuterie) {
+        $script:AutoMinuterie = New-Object System.Windows.Threading.DispatcherTimer
+        $script:AutoMinuterie.Interval = [TimeSpan]::FromMilliseconds($script:AutoDelaiInterfaceMs)
+        $script:AutoMinuterie.add_Tick({ Invoke-AutoTic })
+    }
+    $script:AutoMinuterie.Start()
+}
+
+# Passage de minuterie : pas d'Invoke-Securise ici (une boîte de message à chaque passage serait bloquante) ;
+# toute erreur interne termine proprement l'autotest et l'écrit dans le journal.
+function Invoke-AutoTic {
+    try {
+        if ($script:AutoEtat -eq 'Interface') {
+            if ($script:AutoIndexEtape -lt $script:AutoEtapes.Count) {
+                $etape = $script:AutoEtapes[$script:AutoIndexEtape]
+                $script:AutoIndexEtape++
+                Invoke-AutoEtape -Etape $etape
+            } else {
+                $script:AutoEtat = 'AttenteFond'
+                Add-TacheEnAttente { Start-AutoFond }
+                Update-AutoAttente
+            }
+        } elseif ($script:AutoEtat -eq 'AttenteFond') {
+            Update-AutoAttente
+        } elseif ($script:AutoEtat -eq 'Fond') {
+            Update-AutoGrille
+            Update-AutoProgression
+            # Tâche terminée sans passer par -ALaFin : elle a été annulée (bouton « Annuler la tâche »)
+            if ((-not $script:Tache) -or ([string]$script:Tache.Nom -ne $script:AutoNomTache)) {
+                Complete-Autotest -Interrompu 'tâche de fond arrêtée avant la fin (bouton « Annuler la tâche » ?)'
+            }
+        }
+    } catch {
+        $message = $_.Exception.Message
+        Write-Journal ('Autotest : erreur interne : ' + $message)
+        try { Complete-Autotest -Interrompu ('erreur interne de l''autotest : ' + $message) }
+        catch {
+            if ($script:AutoMinuterie) { $script:AutoMinuterie.Stop() }
+            $script:AutoEtat = ''
+            $script:UI.BtnAutoLancer.IsEnabled = $true
+        }
+    }
+}
+
+function Invoke-AutoEtape {
+    param([hashtable]$Etape)
+    if ($Etape.Type -eq 'Action') {
+        try { & $Etape.Fonction $Etape } catch { Write-Journal ('Autotest : étape « {0} » impossible : {1}' -f $Etape.Nom, $_.Exception.Message) }
+        return
+    }
+    $rang = $Sync.AutoResultats.Count + 1
+    Set-AutoTexteEtat ('Autotest en cours : test {0} / {1} : {2} / {3}' -f $rang, $script:AutoContexte.Total, $Etape.Module, $Etape.Nom)
+    Set-AutoBarre $rang
+    [void](Invoke-AutoTestInterface -Module $Etape.Module -Nom $Etape.Nom -Fonction $Etape.Fonction -Etape $Etape)
+    Update-AutoGrille
+}
+
+# Un test du fil de l'interface : exception = « Échec » détaillé ; erreur non bloquante = « Avertissement »
+function Invoke-AutoTestInterface {
+    param([string]$Module, [string]$Nom, [string]$Fonction, [hashtable]$Etape)
+    $ctx = $script:AutoContexte
+    $res = New-AutoResultat
+    $chrono = [Diagnostics.Stopwatch]::StartNew()
+    Add-AutoTrace -Contexte $ctx -Texte ('EN COURS : {0} / {1}' -f $Module, $Nom)
+    try {
+        $sortie = & $Fonction $res $ctx $Etape 2>&1
+        $nbErreurs = 0
+        foreach ($element in @($sortie)) {
+            if ($element -is [System.Management.Automation.ErrorRecord]) {
+                $nbErreurs++
+                if ($nbErreurs -le 8) { Add-AutoLigne $res ('Erreur non bloquante : ' + (Format-AutoErreur -Erreur $element -Repere $ctx.Repere -Court)) }
+            }
+        }
+        if ($nbErreurs -gt 0) {
+            Set-AutoStatut $res 'Avertissement'
+            if ($nbErreurs -gt 8) { Add-AutoLigne $res ('... {0} autre(s) erreur(s) non bloquante(s).' -f ($nbErreurs - 8)) }
+        }
+    } catch {
+        Set-AutoStatut $res 'Échec'
+        $res.Exception = Format-AutoErreur -Erreur $_ -Repere $ctx.Repere
+    }
+    $chrono.Stop()
+    $enregistrement = Complete-AutoResultat -Resultat $res -Module $Module -Nom $Nom -DureeMs $chrono.ElapsedMilliseconds -Phase 'Interface' -Masques @($ctx.Masques)
+    [void]$Sync.AutoResultats.Add($enregistrement)
+    Add-AutoTrace -Contexte $ctx -Texte (Format-AutoResultatTexte $enregistrement -AvecModule)
+    return $enregistrement
+}
+
+function Set-AutoBarre {
+    param([int]$Rang)
+    $total = [int]$script:AutoContexte.Total
+    if ($total -gt 0) { $script:UI.BarAuto.Value = [math]::Min(100, 100 * $Rang / $total) }
+}
+
+function Update-AutoAttente {
+    if ($script:Tache) { Set-AutoTexteEtat ('Autotest : en attente de la fin de la tâche « {0} » (lancée par l''ouverture d''un onglet), puis tests en tâche de fond.' -f $script:Tache.Nom) }
+    else { Set-AutoTexteEtat 'Autotest : démarrage des tests en tâche de fond...' }
+}
+
+function Update-AutoProgression {
+    $p = $Sync.AutoProgression
+    if (-not $p) { return }
+    Set-AutoTexteEtat ('Autotest en cours (tâche de fond) : test {0} / {1} : {2}' -f $p.Rang, $script:AutoContexte.Total, $p.Texte)
+    Set-AutoBarre ([int]$p.Rang)
+}
+
+# Ajoute à la grille les résultats arrivés depuis le dernier passage
+function Update-AutoGrille {
+    if (-not $script:AutoCollection) { return }
+    $liste = $Sync.AutoResultats
+    if (-not $liste) { return }
+    $dernier = $null
+    while ($script:AutoNbAffiches -lt $liste.Count) {
+        $enregistrement = $liste[$script:AutoNbAffiches]
+        $script:AutoNbAffiches++
+        $item = New-Object OptimiseurPC.Item
+        $item.Id = [string]$script:AutoNbAffiches
+        $item.Source = [string]$enregistrement.Module
+        $item.Nom = [string]$enregistrement.Nom
+        $item.Etat = [string]$enregistrement.Statut
+        $item.Info = Format-AutoDuree ([double]$enregistrement.DureeMs)
+        $item.Description = [string]$enregistrement.Resume
+        $item.Avis = [string]$enregistrement.Detail
+        $item.Valeur = [double]$enregistrement.DureeMs
+        $script:AutoCollection.Add($item)
+        $dernier = $item
+    }
+    # Pas de ScrollIntoView : il ferait défiler toute la page Maintenance pendant l'autotest
+}
+
+function Start-AutoFond {
+    if ($script:AutoEtat -ne 'AttenteFond') { return }
+    try {
+        $ok = Start-Tache -Nom $script:AutoNomTache -Code '$Sync.Resultat = Invoke-AutoTests -Entree $Entree' -Entree @{ Contexte = $script:AutoContexte } -ALaFin { Complete-Autotest }
+        if ($ok) { $script:AutoEtat = 'Fond'; Set-AutoTexteEtat 'Autotest en cours : tests en tâche de fond...' }
+        else { Complete-Autotest -Interrompu 'tâche de fond non lancée (une autre tâche était en cours)' }
+    } catch {
+        Complete-Autotest -Interrompu ('tâche de fond non lancée : ' + $_.Exception.Message)
+    }
+}
+
+# ---------- Fin : contrôles finaux, rapport, affichage ----------
+function Get-AutoComptes {
+    param([object[]]$Resultats)
+    $compte = @{ Total = 0; OK = 0; Echec = 0; Avertissement = 0; NonApplicable = 0 }
+    foreach ($x in $Resultats) {
+        $compte['Total'] = $compte['Total'] + 1
+        switch ([string]$x.Statut) {
+            'OK' { $compte['OK'] = $compte['OK'] + 1 }
+            'Échec' { $compte['Echec'] = $compte['Echec'] + 1 }
+            'Avertissement' { $compte['Avertissement'] = $compte['Avertissement'] + 1 }
+            'Non applicable' { $compte['NonApplicable'] = $compte['NonApplicable'] + 1 }
+        }
+    }
+    return $compte
+}
+
+function Complete-Autotest {
+    param([string]$Interrompu = '')
+    if ((-not $script:AutoEtat) -or ($script:AutoEtat -eq 'Fin')) { return }
+    $script:AutoEtat = 'Fin'
+    try {
+        Update-AutoGrille
+        if (-not $Interrompu) {
+            Set-AutoTexteEtat 'Autotest : contrôles finaux et rédaction du rapport...'
+            [void](Invoke-AutoTestInterface -Module 'Interface' -Nom 'Tâches lancées par l''ouverture des onglets' -Fonction 'Test-AutoTachesOnglets' -Etape @{})
+        }
+        [void](Invoke-AutoTestInterface -Module 'Interface' -Nom 'Erreurs écrites dans le journal pendant l''autotest' -Fonction 'Test-AutoJournalPendant' -Etape @{})
+        Update-AutoGrille
+        $texte = New-AutoRapport -Interrompu $Interrompu
+        $script:AutoRapportTexte = $texte
+        try { [IO.File]::WriteAllText($script:AutoFichier, $texte, (New-Object System.Text.UTF8Encoding($true))) }
+        catch { Write-Journal ('Autotest : rapport non enregistré : ' + $_.Exception.Message) }
+        $compte = Get-AutoComptes -Resultats @($Sync.AutoResultats.ToArray())
+        $resume = ('{0} test(s) : {1} OK, {2} échec(s), {3} avertissement(s), {4} non applicable(s). Rapport : {5}. Appuyez sur « Copier le rapport » et envoyez-le au développeur.' -f $compte['Total'], $compte['OK'], $compte['Echec'], $compte['Avertissement'], $compte['NonApplicable'], $script:AutoFichier)
+        $couleur = '#067647'
+        if ($compte['Echec'] -gt 0) { $couleur = '#B42318' } elseif ($compte['Avertissement'] -gt 0) { $couleur = '#B54708' }
+        if ($Interrompu) {
+            $couleur = '#B42318'
+            $resume = ('Autotest interrompu ({0}) : résultats partiels. {1}' -f $Interrompu, $resume)
+        } else { $resume = 'Autotest terminé : ' + $resume }
+        Set-AutoTexteEtat $resume $couleur
+        Write-Journal ('Autotest : {0} test(s), {1} échec(s), {2} avertissement(s). Rapport : {3}' -f $compte['Total'], $compte['Echec'], $compte['Avertissement'], $script:AutoFichier)
+    } catch {
+        Write-Journal ('Autotest : finalisation impossible : ' + $_.Exception.Message)
+        Set-AutoTexteEtat ('Autotest : finalisation impossible ({0}). Le rapport partiel reste dans {1}.' -f $_.Exception.Message, $script:AutoDossier) '#B42318'
+    } finally {
+        if ($script:AutoMinuterie) { $script:AutoMinuterie.Stop() }
+        $script:UI.BtnAutoLancer.IsEnabled = $true
+        $script:UI.BarAuto.Visibility = [System.Windows.Visibility]::Collapsed
+        $script:AutoEtat = ''
+    }
+}
+
+# Version de Windows pour l'en-tête du rapport (registre, lecture seule)
+function Get-AutoTexteWindows {
+    $cv = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    try {
+        return ('{0} {1}, build {2}.{3}' -f [Microsoft.Win32.Registry]::GetValue($cv, 'EditionID', ''), [Microsoft.Win32.Registry]::GetValue($cv, 'DisplayVersion', ''), [Microsoft.Win32.Registry]::GetValue($cv, 'CurrentBuild', ''), [Microsoft.Win32.Registry]::GetValue($cv, 'UBR', ''))
+    } catch { return 'non lue' }
+}
+
+# Dernières lignes du journal de l'application (mois courant, complété par le mois précédent si besoin)
+function Get-AutoFinJournal {
+    param([int]$Nombre = 80)
+    $lignes = New-Object System.Collections.Generic.List[string]
+    $fichiers = @(Get-ChildItem -LiteralPath $script:DossierDonnees -Filter 'journal_*.log' -File -ErrorAction SilentlyContinue | Sort-Object -Property Name -Descending | Select-Object -First 2)
+    foreach ($f in $fichiers) {
+        $contenu = @(Get-Content -LiteralPath $f.FullName -Encoding UTF8 -Tail $Nombre -ErrorAction SilentlyContinue | ForEach-Object { [string]$_ })
+        if ($contenu.Count -gt 0) { $lignes.InsertRange(0, [string[]]$contenu) }
+        if ($lignes.Count -ge $Nombre) { break }
+    }
+    $debut = [math]::Max(0, $lignes.Count - $Nombre)
+    return @($lignes.GetRange($debut, $lignes.Count - $debut))
+}
+
+# Lignes du journal écrites depuis une date et correspondant à un motif (motif appliqué au message seul)
+function Get-AutoLignesJournal {
+    param([datetime]$Depuis, [string]$Motif, [string]$Exclure = '')
+    $res = New-Object System.Collections.Generic.List[string]
+    $ci = [Globalization.CultureInfo]::InvariantCulture
+    $limite = $Depuis.AddMilliseconds(-$Depuis.Millisecond)
+    foreach ($f in @(Get-ChildItem -LiteralPath $script:DossierDonnees -Filter 'journal_*.log' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $limite } | Sort-Object -Property Name)) {
+        foreach ($ligne in @(Get-Content -LiteralPath $f.FullName -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+            $m = [regex]::Match([string]$ligne, '^(\d{4}-\d{2}-\d{2}) \[(\d{2}:\d{2}:\d{2})\] (.*)$')
+            if (-not $m.Success) { continue }
+            $quand = [datetime]::MinValue
+            if (-not [datetime]::TryParseExact(($m.Groups[1].Value + ' ' + $m.Groups[2].Value), 'yyyy-MM-dd HH:mm:ss', $ci, [Globalization.DateTimeStyles]::None, [ref]$quand)) { continue }
+            if ($quand -lt $limite) { continue }
+            $message = $m.Groups[3].Value
+            if ($message -notmatch $Motif) { continue }
+            if ($Exclure -and ($message -match $Exclure)) { continue }
+            $res.Add([string]$ligne)
+        }
+    }
+    return @($res)
+}
+
+function New-AutoRapport {
+    param([string]$Interrompu = '')
+    $ctx = $script:AutoContexte
+    $resultats = @($Sync.AutoResultats.ToArray())
+    $compte = Get-AutoComptes -Resultats $resultats
+    $sb = New-Object System.Text.StringBuilder
+    $duree = Format-AutoDuree (((Get-Date) - $script:AutoDebut).TotalMilliseconds)
+    [void]$sb.AppendLine('AUTOTEST DE L''OPTIMISEUR PC')
+    [void]$sb.AppendLine(('Date : {0:dd/MM/yyyy HH:mm:ss} (durée : {1})' -f $script:AutoDebut, $duree))
+    [void]$sb.AppendLine('Version de l''application : ' + $ctx.AppVersion)
+    [void]$sb.AppendLine(('Appareil : {0} {1} ; console reconnue : {2} ; profil console : {3}' -f $ctx.Fabricant, $ctx.Modele, (Format-AutoValeur ([bool]$ctx.EstConsole)), (Format-AutoValeur ([bool]$ctx.ModeConsole))))
+    [void]$sb.AppendLine('Windows : ' + (Get-AutoTexteWindows))
+    [void]$sb.AppendLine(('Windows PowerShell {0} ; culture {1}' -f $PSVersionTable.PSVersion, $ctx.CultureInterface))
+    if ($ctx.Internet) { [void]$sb.AppendLine('Tests Internet : inclus (GitHub, rogallylife.com, latence).') }
+    else { [void]$sb.AppendLine('Tests Internet : non inclus (case décochée).') }
+    if ($Interrompu) { [void]$sb.AppendLine(('ATTENTION : autotest interrompu ({0}) : résultats partiels.' -f $Interrompu)) }
+    [void]$sb.AppendLine(('Résumé : {0} test(s) : {1} OK, {2} échec(s), {3} avertissement(s), {4} non applicable(s).' -f $compte['Total'], $compte['OK'], $compte['Echec'], $compte['Avertissement'], $compte['NonApplicable']))
+    if ([int]$ctx.Repere.DebutCommun -gt 0) {
+        [void]$sb.AppendLine(('Numéros de ligne : la ligne N du code commun (pile « <Aucun fichier> » ou « <No file> ») est la ligne N + {0} d''OptimiseurPC.ps1 (code commun de {1} lignes).' -f $ctx.Repere.DebutCommun, $ctx.Repere.NbLignesCommun))
+    }
+    [void]$sb.AppendLine('Fichier : ' + $script:AutoFichier)
+    [void]$sb.AppendLine('Confidentialité : noms de compte remplacés par <profil> ou <compte> ; ni nom de réseau Wi-Fi, ni adresse physique, ni numéro de série.')
+    [void]$sb.AppendLine('À faire : envoyer ce rapport tel quel au développeur (bouton « Copier le rapport », carte Autotest de l''onglet Maintenance).')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('ÉCHECS ET AVERTISSEMENTS')
+    $problemes = @($resultats | Where-Object { @('Échec', 'Avertissement') -contains [string]$_.Statut })
+    if ($problemes.Count -eq 0) { [void]$sb.AppendLine('  (aucun)') }
+    foreach ($p in $problemes) { [void]$sb.AppendLine(('  - [{0}] {1} / {2} : {3}' -f $p.Statut, $p.Module, $p.Nom, $p.Resume)) }
+    [void]$sb.AppendLine('')
+    $ordre = New-Object System.Collections.Generic.List[string]
+    foreach ($m in @('Environnement', 'Composants C#', 'Interface', 'Base', 'Console', 'Jeux', 'Mesure', 'Réseau', 'Internet')) { $ordre.Add($m) }
+    foreach ($x in $resultats) { if (-not $ordre.Contains([string]$x.Module)) { $ordre.Add([string]$x.Module) } }
+    foreach ($module in $ordre) {
+        $duModule = @($resultats | Where-Object { [string]$_.Module -eq $module })
+        if ($duModule.Count -eq 0) { continue }
+        [void]$sb.AppendLine(('==== {0} ====' -f $module))
+        foreach ($x in $duModule) { [void]$sb.AppendLine((Format-AutoResultatTexte $x)) }
+        [void]$sb.AppendLine('')
+    }
+    [void]$sb.AppendLine(('==== Journal de l''application : {0} dernières lignes ====' -f $script:AutoLignesJournal))
+    foreach ($ligne in @(Get-AutoFinJournal -Nombre $script:AutoLignesJournal)) { [void]$sb.AppendLine($ligne) }
+    return (Protect-AutoTexte -Texte $sb.ToString() -Masques @($ctx.Masques))
+}
+
+# ---------- Boutons et sélection ----------
+function Get-AutoDernierRapport {
+    if ($script:AutoFichier -and (Test-Path -LiteralPath $script:AutoFichier)) { return (Get-Item -LiteralPath $script:AutoFichier) }
+    if (-not (Test-Path -LiteralPath $script:AutoDossier)) { return $null }
+    return (@(Get-ChildItem -LiteralPath $script:AutoDossier -Filter 'autotest_*.txt' -File -ErrorAction SilentlyContinue | Sort-Object -Property LastWriteTime -Descending) | Select-Object -First 1)
+}
+
+function Copy-AutoRapport {
+    $texte = $script:AutoRapportTexte
+    if ((-not $texte) -or $script:AutoEtat) {
+        # Autotest en cours ou lancé lors d'une séance précédente : contenu du dernier fichier (éventuellement partiel)
+        $dernier = Get-AutoDernierRapport
+        if ($dernier) { $texte = [IO.File]::ReadAllText($dernier.FullName, [Text.Encoding]::UTF8) }
+    }
+    if (-not $texte) { Show-Message 'Aucun rapport pour l''instant : lancez d''abord l''autotest.'; return }
+    Set-PressePapiers $texte
+    Write-Journal 'Autotest : rapport copié dans le presse-papiers.'
+    if ($script:AutoEtat) { Show-Message 'Rapport PARTIEL copié dans le presse-papiers (autotest encore en cours).' }
+    else { Show-Message 'Rapport copié dans le presse-papiers : collez-le dans votre message au développeur.' }
+}
+
+function Open-AutoDossier {
+    if (-not (Test-Path -LiteralPath $script:AutoDossier)) { [void](New-Item -ItemType Directory -Path $script:AutoDossier -Force -ErrorAction Stop) }
+    $dernier = Get-AutoDernierRapport
+    if ($dernier) { Start-Process -FilePath 'explorer.exe' -ArgumentList ('/select,"{0}"' -f $dernier.FullName) }
+    else { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $script:AutoDossier) }
+}
+
+function Show-AutoDetail {
+    $item = $script:UI.GrilleAuto.SelectedItem
+    if (-not $item) { return }
+    $script:UI.TxtAutoDetail.Text = ('[{0}] {1} / {2} ({3})' -f $item.Etat, $item.Source, $item.Nom, $item.Info) + [Environment]::NewLine + [string]$item.Avis
+}
+
+# ---------- Actions des étapes ----------
+function Select-AutoMaintenance {
+    param($Etape)
+    if ($script:UI.OngletMaintenance) { $script:UI.Onglets.SelectedItem = $script:UI.OngletMaintenance }
+}
+
+function Show-AutoCarte {
+    param($Etape)
+    if ($script:UI.BrdAuto) { $script:UI.BrdAuto.BringIntoView() }
+}
+
+# ---------- Tests du fil de l'interface ----------
+# Onglet principal : bloc de chargement différé (comme à la première ouverture par l'utilisateur), puis affichage
+function Test-AutoOnglet {
+    param($AutoR, $AutoC, $AutoEtape)
+    $nom = [string]$AutoEtape.Onglet
+    $onglet = $script:UI[$nom]
+    if (-not $onglet) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Onglet introuvable dans la fenêtre : ' + $nom); return }
+    $bloc = $script:InitOnglets[$nom]
+    if (-not $bloc) {
+        Add-AutoLigne $AutoR 'Aucun chargement différé déclaré pour cet onglet (contenu prêt dès l''ouverture de la fenêtre).'
+    } elseif ($script:OngletsCharges.ContainsKey($nom)) {
+        Add-AutoLigne $AutoR 'Onglet déjà ouvert pendant cette séance : chargement non relancé.'
+        $erreurs = @(Get-AutoLignesJournal -Depuis ([datetime]$AutoC.DemarrageProcessus) -Motif ('^Chargement de l.onglet impossible \(' + [regex]::Escape($nom) + '\)'))
+        if ($erreurs.Count -gt 0) { Set-AutoStatut $AutoR 'Échec'; foreach ($ligne in $erreurs) { Add-AutoLigne $AutoR ('Journal : ' + $ligne) } }
+        else { Add-AutoLigne $AutoR 'Aucune erreur de chargement de cet onglet dans le journal.' }
+    } else {
+        # Marqué chargé avant exécution, comme Invoke-InitOnglet : un échec n'est pas retenté à chaque ouverture
+        $script:OngletsCharges[$nom] = $true
+        $chrono = [Diagnostics.Stopwatch]::StartNew()
+        $sortie = & $bloc 2>&1
+        $chrono.Stop()
+        foreach ($element in @($sortie)) {
+            if ($element -is [System.Management.Automation.ErrorRecord]) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Erreur non bloquante au chargement : ' + (Format-AutoErreur -Erreur $element -Repere $AutoC.Repere -Court)) }
+        }
+        Add-AutoLigne $AutoR ('Chargement exécuté en {0} sur le fil de l''interface.' -f (Format-AutoDuree $chrono.ElapsedMilliseconds))
+        if ($chrono.ElapsedMilliseconds -gt 3000) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Chargement lent : l''interface reste figée pendant ce temps.' }
+    }
+    $script:UI.Onglets.SelectedItem = $onglet
+    Add-AutoLigne $AutoR 'Onglet affiché (une erreur d''affichage éventuelle apparaîtrait au contrôle final du journal).'
+}
+
+function Test-AutoControles {
+    param($AutoR, $AutoC, $AutoEtape)
+    $noms = @($script:UI.Keys | ForEach-Object { [string]$_ } | Sort-Object)
+    $nuls = @($noms | Where-Object { $null -eq $script:UI[$_] })
+    Add-AutoLigne $AutoR ('{0} contrôle(s) nommé(s) dans la fenêtre ; introuvable(s) : {1}' -f $noms.Count, $nuls.Count)
+    if ($nuls.Count -gt 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Introuvables (FindName) : ' + (@($nuls | Select-Object -First 40) -join ', ')) }
+    $boutons = @($noms | Where-Object { $_ -like 'Btn*' })
+    Add-AutoLigne $AutoR ('Dont {0} bouton(s).' -f $boutons.Count)
+    foreach ($n in @('BrdAuto', 'TxtAutoEtat', 'ChkAutoInternet', 'BtnAutoLancer', 'BtnAutoCopier', 'BtnAutoDossier', 'GrilleAuto', 'TxtAutoDetail', 'BarAuto')) {
+        if ($null -eq $script:UI[$n]) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Contrôle de l''autotest absent : ' + $n) }
+    }
+}
+
+function Test-AutoOngletsModules {
+    param($AutoR, $AutoC, $AutoEtape)
+    $attendus = [ordered]@{ OngletBilan = 'Console (Bilan)'; OngletJeux = 'Jeux'; OngletMesure = 'Mesure'; OngletReseau = 'Réseau'; OngletMaintenance = 'Base (Maintenance)' }
+    foreach ($cle in $attendus.Keys) {
+        $onglet = $script:UI[$cle]
+        if ($onglet -and $script:UI.Onglets.Items.Contains($onglet)) { Add-AutoLigne $AutoR ('{0} : onglet présent.' -f $attendus[$cle]) }
+        else { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('{0} : onglet {1} ABSENT de la fenêtre (module non assemblé ?).' -f $attendus[$cle], $cle) }
+    }
+    Add-AutoLigne $AutoR ('Chargements différés déclarés : ' + (@($script:InitOnglets.Keys | ForEach-Object { [string]$_ } | Sort-Object) -join ', '))
+    Add-AutoLigne $AutoR ('Blocs de démarrage des modules : {0} ; restaurations déclarées pour « Tout rétablir » : {1}' -f @($script:InitDemarrage).Count, @($script:Restaurations).Count)
+}
+
+# Toutes les fonctions écrites dans le script doivent exister ; une fonction définie deux fois est signalée
+function Test-AutoFonctionsScript {
+    param($AutoR, $AutoC, $AutoEtape)
+    $chemin = [string]$AutoC.CheminScript
+    if ((-not $chemin) -or (-not (Test-Path -LiteralPath $chemin))) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Chemin du script inconnu : contrôle impossible.'; return }
+    $noms = New-Object System.Collections.Generic.List[string]
+    foreach ($ligne in [IO.File]::ReadLines($chemin)) {
+        $m = [regex]::Match($ligne, '^\s*function\s+([A-Za-z][\w-]*)')
+        if ($m.Success) { $noms.Add($m.Groups[1].Value) }
+    }
+    $uniques = @($noms | Sort-Object -Unique)
+    $absentes = @($uniques | Where-Object { -not (Test-Path -LiteralPath ('function:\' + $_)) })
+    Add-AutoLigne $AutoR ('{0} fonction(s) écrite(s) dans le script ; absente(s) de la session : {1}' -f $uniques.Count, $absentes.Count)
+    if ($absentes.Count -gt 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Absentes : ' + (@($absentes | Select-Object -First 40) -join ', ')) }
+    $doublons = @($noms | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+    if ($doublons.Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Fonctions définies plusieurs fois (la dernière définition l''emporte) : ' + ($doublons -join ', ')) }
+}
+
+function Test-AutoTableauDeBord {
+    param($AutoR, $AutoC, $AutoEtape)
+    Update-TableauDeBord
+    Add-AutoLigne $AutoR ('Système : ' + (([string]$script:UI.TxtSysteme.Text) -replace "`r?`n", ' | '))
+    Add-AutoLigne $AutoR ('Mémoire : ' + (([string]$script:UI.TxtRam.Text) -replace "`r?`n", ' | '))
+    Add-AutoLigne $AutoR ('Disque : ' + (([string]$script:UI.TxtDisque.Text) -replace "`r?`n", ' | '))
+    if (-not $script:UI.TxtDisque.Text) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Disque système non affiché.' }
+}
+
+function Test-AutoRetablir {
+    param($AutoR, $AutoC, $AutoEtape)
+    $elements = @(Get-ElementsARetablir)
+    if ($elements.Count -eq 0) { Add-AutoLigne $AutoR 'Aucune modification de l''Optimiseur à rétablir.'; return }
+    Add-AutoLigne $AutoR ('{0} élément(s) que « Tout rétablir » proposerait (rien n''est rétabli ici) :' -f $elements.Count)
+    foreach ($x in $elements) { Add-AutoLigne $AutoR ('  ' + [string]$x.Nom) }
+}
+
+function Test-AutoAntiTriche {
+    param($AutoR, $AutoC, $AutoEtape)
+    $jeux = @(Get-JeuxAntiTricheSensibles)
+    if ($jeux.Count -eq 0) { Add-AutoLigne $AutoR 'Aucun jeu à anti-triche sensible détecté.' }
+    else { Add-AutoLigne $AutoR ('Détecté(s) : ' + ($jeux -join ', ')) }
+}
+
+function Test-AutoTexteProfils {
+    param($AutoR, $AutoC, $AutoEtape)
+    $texte = [string](Get-TexteProfils)
+    Add-AutoLigne $AutoR ('{0} caractères produits.' -f $texte.Length)
+    if ($texte -notmatch 'PROFIL 1') { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Profil 1 absent du texte.' }
+}
+
+function Test-AutoXbmEtat {
+    param($AutoR, $AutoC, $AutoEtape)
+    if (-not (Get-Command -Name 'Get-XbmEtat' -CommandType Function -ErrorAction SilentlyContinue)) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Fonction Get-XbmEtat absente : la base ne peut pas proposer le retour au mode Xbox.'; return }
+    $etat = Get-XbmEtat
+    Add-AutoLigne $AutoR ('Actif : {0} ; configuré : {1} ; bureau chargé : {2}' -f (Format-AutoValeur $etat.Actif), (Format-AutoValeur $etat.Configure), (Format-AutoValeur $etat.BureauCharge))
+    foreach ($ligne in @(([string]$etat.Detail) -split "`n")) { if ($ligne.Trim()) { Add-AutoLigne $AutoR ('  ' + $ligne.Trim()) } }
+    if ([string]$etat.Detail -match '(?i)non lu :') { Set-AutoStatut $AutoR 'Avertissement' }
+}
+
+function Test-AutoBaseFiches {
+    param($AutoR, $AutoC, $AutoEtape)
+    $fiches = @($script:BaseJeux)
+    Add-AutoLigne $AutoR ('{0} fiche(s) chargée(s) ; priorités : {1}' -f $fiches.Count, (@($script:Priorites.Keys) -join ', '))
+    if ($fiches.Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Base de fiches vide : JSON intégré illisible ?'; return }
+    $sansNom = @($fiches | Where-Object { (-not $_) -or (-not ([string]$_.nom).Trim()) })
+    if ($sansNom.Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('{0} fiche(s) sans nom.' -f $sansNom.Count) }
+    $doublons = @($fiches | Where-Object { $_ -and $_.nom } | ForEach-Object { Get-NomNormalise ([string]$_.nom) } | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+    if ($doublons.Count -gt 0) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('Noms en double : ' + ($doublons -join ', ')) }
+    $externes = @($fiches | Where-Object { $_ -and $_.PSObject.Properties['origine'] })
+    Add-AutoLigne $AutoR ('Fiches venant d''une base externe (jeux.json) : {0} ; fiches « données insuffisantes » : {1}' -f $externes.Count, @($fiches | Where-Object { $_ -and ($_.donneesInsuffisantes -eq $true) }).Count)
+}
+
+function Test-AutoFindFiche {
+    param($AutoR, $AutoC, $AutoEtape)
+    $cas = @(
+        @{ Nom = 'Cyberpunk 2077'; AppId = '1091500'; Attendu = $true },
+        @{ Nom = 'Forza Horizon 5'; AppId = ''; Attendu = $true },
+        @{ Nom = 'Jeu inexistant de l''autotest'; AppId = ''; Attendu = $false }
+    )
+    foreach ($exemple in $cas) {
+        $fiche = Find-FicheJeu -Jeu @{ Nom = $exemple.Nom; AppId = $exemple.AppId; Dossier = '' }
+        $trouve = [bool]$fiche
+        $nomFiche = ''
+        if ($fiche) { $nomFiche = [string]$fiche.nom }
+        Add-AutoLigne $AutoR ('« {0} » : fiche {1}' -f $exemple.Nom, $(if ($trouve) { '« ' + $nomFiche + ' »' } else { 'aucune' }))
+        if ($trouve -ne $exemple.Attendu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR '  résultat inattendu.' }
+    }
+}
+
+function Test-AutoJeuxDetectes {
+    param($AutoR, $AutoC, $AutoEtape)
+    $jeux = @($script:JeuxDetectes | Where-Object { $_ })
+    if ($jeux.Count -eq 0) {
+        Set-AutoStatut $AutoR 'Avertissement'
+        Add-AutoLigne $AutoR 'Aucun jeu détecté (normal seulement si aucun jeu n''est installé ; sinon voir les tests « Détection » du module Jeux).'
+        return
+    }
+    $parPlateforme = @($jeux | Group-Object -Property { [string]$_.Plateforme } | ForEach-Object { '{0} : {1}' -f $_.Name, $_.Count })
+    Add-AutoLigne $AutoR ('{0} jeu(x) : {1}' -f $jeux.Count, ($parPlateforme -join ' ; '))
+    Add-AutoLigne $AutoR ('Avec fiche répertoriée : {0} ; mise à jour Steam en attente : {1}' -f @($jeux | Where-Object { $_.Fiche }).Count, @($jeux | Where-Object { $_.MajEnAttente -eq $true }).Count)
+}
+
+# Fiche de chaque jeu détecté (60 au plus) et d'un exemple dans chaque priorité : aucune exception attendue
+function Test-AutoFichesJeux {
+    param($AutoR, $AutoC, $AutoEtape)
+    $priorite = [string]$script:PrioriteParDefaut
+    $exemple = @{ Nom = 'Cyberpunk 2077'; Plateforme = 'Steam'; Dossier = ''; AppId = '1091500'; Octets = 0; Lecteur = ''; MajEnAttente = $null; DerniereMaj = $null }
+    $exemple.Fiche = Find-FicheJeu -Jeu $exemple
+    foreach ($cle in @($script:Priorites.Keys)) {
+        $texte = [string](Get-TexteFiche -Jeu $exemple -Priorite ([string]$cle))
+        Add-AutoLigne $AutoR ('Exemple « Cyberpunk 2077 », priorité {0} : {1} caractères.' -f $cle, $texte.Length)
+    }
+    $jeux = @($script:JeuxDetectes | Where-Object { $_ } | Select-Object -First 60)
+    $ok = 0
+    $echecs = New-Object System.Collections.Generic.List[string]
+    foreach ($j in $jeux) {
+        try {
+            $texte = [string](Get-TexteFiche -Jeu $j -Priorite $priorite)
+            if ($texte.Length -gt 50) { $ok++ } else { $echecs.Add(([string]$j.Nom) + ' : fiche vide') }
+        } catch { $echecs.Add(([string]$j.Nom) + ' : ' + (Format-AutoErreur -Erreur $_ -Repere $AutoC.Repere -Court)) }
+    }
+    Add-AutoLigne $AutoR ('Jeux détectés : {0} fiche(s) produite(s) sans erreur sur {1}.' -f $ok, $jeux.Count)
+    if ($echecs.Count -gt 0) {
+        Set-AutoStatut $AutoR 'Échec'
+        foreach ($ligne in @($echecs | Select-Object -First 10)) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+    }
+}
+
+function Test-AutoRalRequetes {
+    param($AutoR, $AutoC, $AutoEtape)
+    $requetes = @(Get-RalRequetes -Nom ([string]$script:AutoJeuRal))
+    $AutoC.RalRequetes = $requetes
+    Add-AutoLigne $AutoR ('« {0} » : {1}' -f $script:AutoJeuRal, ($requetes -join ' | '))
+    $autres = @(Get-RalRequetes -Nom 'Cyberpunk 2077: Ultimate Edition')
+    Add-AutoLigne $AutoR ('« Cyberpunk 2077: Ultimate Edition » : ' + ($autres -join ' | '))
+    if ($requetes.Count -eq 0) { Set-AutoStatut $AutoR 'Échec'; $AutoC.RalRequetes = @([string]$script:AutoJeuRal) }
+}
+
+function Test-AutoMesReglages {
+    param($AutoR, $AutoC, $AutoEtape)
+    if (-not (Get-Command -Name 'Read-MesReglages' -CommandType Function -ErrorAction SilentlyContinue)) { Set-AutoStatut $AutoR 'Non applicable'; Add-AutoLigne $AutoR 'Fonction Read-MesReglages absente de cette version.'; return }
+    $reglages = Read-MesReglages
+    Add-AutoLigne $AutoR ('Option « Capteurs ASUS » : {0} ; lecture ASUS par l''autotest : {1}' -f (Format-AutoValeur ([bool]$reglages.AsusActif)), (Format-AutoValeur ([bool]$AutoC.AsusActif)))
+    $erreurs = @(@($script:MesErreursCompilation) | Where-Object { $_ })
+    if ($erreurs.Count -gt 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR ('Composants non compilés : ' + ($erreurs -join ' | ')) }
+}
+
+# Contrôle final : résultats des tâches mises en file par l'ouverture des onglets (bilan, Wi-Fi)
+function Test-AutoTachesOnglets {
+    param($AutoR, $AutoC, $AutoEtape)
+    if ($script:OngletsCharges.ContainsKey('OngletBilan')) {
+        $bilan = $script:BilResultat
+        if ($bilan -and ($bilan -is [System.Collections.IDictionary]) -and $bilan.Lignes) {
+            Add-AutoLigne $AutoR ('Console : bilan affiché ({0} ligne(s) de contrôle).' -f @($bilan.Lignes).Count)
+            foreach ($erreur in @($bilan.Donnees.Erreurs | Where-Object { $_ })) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR ('  lecture du bilan en erreur : ' + $erreur) }
+        } else { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Console : le bilan lancé par l''ouverture de l''onglet n''a rien produit (voir le journal).' }
+    }
+    if ($script:OngletsCharges.ContainsKey('OngletReseau')) {
+        $wifi = $script:WifiDernierEtat
+        if ($wifi) { Add-AutoLigne $AutoR ('Réseau : état du Wi-Fi affiché (code de l''API {0}, {1} carte(s)).' -f $wifi.ApiCode, @($wifi.Adaptateurs).Count) }
+        else { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Réseau : la lecture du Wi-Fi lancée par l''ouverture de l''onglet n''a rien produit (voir le journal).' }
+    }
+    Add-AutoLigne $AutoR ('Jeux : {0} jeu(x) issus de la détection lancée au démarrage.' -f @($script:JeuxDetectes | Where-Object { $_ }).Count)
+}
+
+# Contrôle final : erreurs et avertissements écrits dans le journal depuis le début de l'autotest (tâches des
+# onglets, erreurs d'affichage captées par la fenêtre). Les lignes de l'autotest lui-même sont exclues.
+function Test-AutoJournalPendant {
+    param($AutoR, $AutoC, $AutoEtape)
+    $lignes = @(Get-AutoLignesJournal -Depuis $script:AutoDebut -Motif '(?i)erreur|avertissement|impossible|échec|refus' -Exclure '^Autotest')
+    if ($lignes.Count -eq 0) { Add-AutoLigne $AutoR 'Aucune erreur ni avertissement écrit dans le journal pendant l''autotest.'; return }
+    Set-AutoStatut $AutoR 'Avertissement'
+    Add-AutoLigne $AutoR ('{0} ligne(s) d''erreur ou d''avertissement :' -f $lignes.Count)
+    foreach ($ligne in @($lignes | Select-Object -First 40)) { Add-AutoLigne $AutoR ('  ' + $ligne) }
+}
 
 # =============================================================================
 # 7. Construction de la fenêtre et gestion des événements
@@ -14268,6 +17992,20 @@ $Sync.Resultat = $r['__TOTAL__']
     $UI.BtnMesPmActualiser.Add_Click({ Invoke-Securise { Update-MesPresentMon; Update-MesListeProcessus } })
     $UI.BtnMesPmLancer.Add_Click({ Invoke-Securise { Start-MesPresentMon } })
     $UI.BtnMesPmOutils.Add_Click({ Invoke-Securise { Open-MesDossier -Dossier $script:MesDossierOutils; Update-MesPresentMon } })
+    $UI.BtnMesPmTelecharger.Add_Click({ Invoke-Securise { Start-MesTelechargementPresentMon } })
+
+    # Essai avant / après
+    $UI.BtnMesEssaiProcessus.Add_Click({ Invoke-Securise { Update-MesListeProcessus -Combo $script:UI.ComboMesEssaiProcessus } })
+    $UI.BtnMesEssaiPmTelecharger.Add_Click({ Invoke-Securise { Start-MesTelechargementPresentMon } })
+    $UI.BtnMesEssaiAvant.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Avant' } })
+    $UI.BtnMesEssaiApres.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Apres' } })
+    $UI.BtnMesEssaiArreter.Add_Click({ Invoke-Securise { Stop-MesEssaiPassage } })
+    $UI.BtnMesEssaiEcarter.Add_Click({ Invoke-Securise { Switch-MesEssaiExclusion } })
+    $UI.BtnMesEssaiCopier.Add_Click({ Invoke-Securise { Copy-MesEssaiResultat } })
+    $UI.BtnMesEssaiDossier.Add_Click({ Invoke-Securise { Open-MesEssaiDossier } })
+    $UI.BtnMesEssaiOuvrir.Add_Click({ Invoke-Securise { Open-MesEssaiChoisi } })
+    $UI.BtnMesEssaiListe.Add_Click({ Invoke-Securise { Update-MesEssaiListe } })
+    $UI.BtnMesEssaiNouveau.Add_Click({ Invoke-Securise { New-MesEssaiFormulaire } })
     $UI.BtnMesPassesEffacer.Add_Click({ Invoke-Securise { $script:MesPasses.Clear(); Update-MesPasses } })
     $UI.BtnMesPassesCopier.Add_Click({ Invoke-Securise { Set-PressePapiers $script:UI.TxtMesPasses.Text; Write-Journal 'Passes copiées dans le presse-papiers.' } })
 
@@ -14354,6 +18092,12 @@ $Sync.Resultat = $r['__TOTAL__']
             if ($typeWifi -and $typeWifi::ModeFluxActif) { [void]$typeWifi::DesactiverModeFlux() }
         } catch { }
     })
+# ===== module autotest : handlers =====
+    # ----- Module autotest : carte « Autotest de l'Optimiseur » (onglet Maintenance) -----
+    $UI.BtnAutoLancer.Add_Click({ Invoke-Securise { Start-Autotest } })
+    $UI.BtnAutoCopier.Add_Click({ Invoke-Securise { Copy-AutoRapport } })
+    $UI.BtnAutoDossier.Add_Click({ Invoke-Securise { Open-AutoDossier } })
+    $UI.GrilleAuto.Add_SelectionChanged({ Invoke-Securise { Show-AutoDetail } })
 
     # ----- Chargement différé des onglets de la base -----
     $script:InitOnglets['OngletConsole']     = { Update-GrilleReglages }

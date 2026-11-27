@@ -15,6 +15,20 @@
     $UI.BtnMesPmActualiser.Add_Click({ Invoke-Securise { Update-MesPresentMon; Update-MesListeProcessus } })
     $UI.BtnMesPmLancer.Add_Click({ Invoke-Securise { Start-MesPresentMon } })
     $UI.BtnMesPmOutils.Add_Click({ Invoke-Securise { Open-MesDossier -Dossier $script:MesDossierOutils; Update-MesPresentMon } })
+    $UI.BtnMesPmTelecharger.Add_Click({ Invoke-Securise { Start-MesTelechargementPresentMon } })
+
+    # Essai avant / après
+    $UI.BtnMesEssaiProcessus.Add_Click({ Invoke-Securise { Update-MesListeProcessus -Combo $script:UI.ComboMesEssaiProcessus } })
+    $UI.BtnMesEssaiPmTelecharger.Add_Click({ Invoke-Securise { Start-MesTelechargementPresentMon } })
+    $UI.BtnMesEssaiAvant.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Avant' } })
+    $UI.BtnMesEssaiApres.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Apres' } })
+    $UI.BtnMesEssaiArreter.Add_Click({ Invoke-Securise { Stop-MesEssaiPassage } })
+    $UI.BtnMesEssaiEcarter.Add_Click({ Invoke-Securise { Switch-MesEssaiExclusion } })
+    $UI.BtnMesEssaiCopier.Add_Click({ Invoke-Securise { Copy-MesEssaiResultat } })
+    $UI.BtnMesEssaiDossier.Add_Click({ Invoke-Securise { Open-MesEssaiDossier } })
+    $UI.BtnMesEssaiOuvrir.Add_Click({ Invoke-Securise { Open-MesEssaiChoisi } })
+    $UI.BtnMesEssaiListe.Add_Click({ Invoke-Securise { Update-MesEssaiListe } })
+    $UI.BtnMesEssaiNouveau.Add_Click({ Invoke-Securise { New-MesEssaiFormulaire } })
     $UI.BtnMesPassesEffacer.Add_Click({ Invoke-Securise { $script:MesPasses.Clear(); Update-MesPasses } })
     $UI.BtnMesPassesCopier.Add_Click({ Invoke-Securise { Set-PressePapiers $script:UI.TxtMesPasses.Text; Write-Journal 'Passes copiées dans le presse-papiers.' } })
 

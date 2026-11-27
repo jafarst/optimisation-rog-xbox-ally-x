@@ -15,7 +15,7 @@ import sys
 
 DEPOT = Path(__file__).resolve().parent.parent
 RACINE = str(DEPOT / "src")
-ORDRE = ["jeux", "console", "mesure", "reseau"]
+ORDRE = ["jeux", "console", "mesure", "reseau", "autotest"]
 # Régions insérées à l'intérieur d'une here-string à guillemets simples de la base
 DANS_HERE_STRING = {"codecommun"}
 

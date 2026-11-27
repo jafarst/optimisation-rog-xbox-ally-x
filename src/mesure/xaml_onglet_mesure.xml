@@ -4,7 +4,7 @@
 
                         <!-- Relevé technique -->
                         <TabItem Header="Relevé technique">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -26,13 +26,13 @@
 
                         <!-- Session de jeu -->
                         <TabItem Header="Session">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="Mesurer une session de jeu"/>
                                             <TextBlock Style="{StaticResource Note}" Text="Un relevé toutes les 2 secondes : occupation 3D du circuit graphique (tous processus), mémoire graphique dédiée et partagée, zones thermiques (température et limitation), charge et performance du processeur, mémoire disponible, puissance de charge ou de décharge de la batterie, et capteurs ASUS si l’option est active. Démarrez, lancez le jeu, jouez, puis revenez appuyer sur « Terminer ». Arrêt automatique au bout de 4 heures. Fichier CSV dans C:\ProgramData\OptimiseurPC\mesures."/>
-                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Pendant la mesure, les autres fonctions qui travaillent en arrière-plan (relevé technique, rapports, vérification du chargeur, test de débit, capture PresentMon, lecture des capteurs ASUS) attendent sa fin : l’application n’exécute qu’une tâche de fond à la fois."/>
+                                            <TextBlock Style="{StaticResource Note}" Foreground="#B54708" Text="Pendant la mesure, les autres fonctions qui travaillent en arrière-plan (relevé technique, rapports, vérification du chargeur, test de débit, capture PresentMon, passage d’un essai avant / après, téléchargement de PresentMon, lecture des capteurs ASUS) attendent sa fin : l’application n’exécute qu’une tâche de fond à la fois."/>
                                             <TextBlock Style="{StaticResource Note}" Text="Les « zones thermiques » sont des capteurs choisis par le constructeur, pas forcément le processeur : leurs températures sont affichées « à valider ». Comparez-les au moniteur du Command Center."/>
                                             <TextBlock x:Name="TxtMesEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Text="Aucune mesure en cours."/>
                                             <TextBlock x:Name="TxtMesDirect" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,0,0,10" Foreground="#111827"/>
@@ -78,9 +78,115 @@
                             </ScrollViewer>
                         </TabItem>
 
+                        <!-- Essai avant / après -->
+                        <TabItem Header="Avant / après">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
+                                <StackPanel Margin="12,12,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Essai avant / après : votre changement fait-il une différence ?"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Comparez n’importe quel changement de votre choix : puissance 25 W puis 30 W dans Armoury Crate, FSR activé ou non, un réglage du jeu, une optimisation de Windows. L’Optimiseur ne modifie rien lui-même : c’est vous qui appliquez le changement entre les passages. Chaque passage relève, pendant la durée choisie, les capteurs (températures, processeur, mémoire, circuit graphique, batterie) et, si PresentMon est présent, les images par seconde du jeu."/>
+                                            <TextBlock x:Name="TxtMesEssaiEtape" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="#1A5FCC"/>
+                                            <TextBlock x:Name="TxtMesEssaiResume" Style="{StaticResource Note}" Margin="0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="1. Le jeu et le changement testé"/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Nom de l’essai :" VerticalAlignment="Center" Width="150" Margin="0,0,8,8"/>
+                                                <TextBox x:Name="TxtMesEssaiNom" Width="460" MinHeight="36" Margin="0,0,8,8" VerticalContentAlignment="Center" Padding="6,2"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <TextBlock Text="Processus du jeu :" VerticalAlignment="Center" Width="150" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiProcessus" IsEditable="True" Width="320" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiProcessus" Content="Actualiser la liste" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,4" Text="Avant : l’état de départ, par exemple « 25 W dans Armoury Crate » ou « FSR désactivé »."/>
+                                            <TextBox x:Name="TxtMesEssaiAvant" MinHeight="36" Margin="0,0,0,10" VerticalContentAlignment="Center" Padding="6,2" MaxWidth="900" HorizontalAlignment="Left" Width="620"/>
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,4" Text="Après : le changement que vous appliquerez vous-même, par exemple « 30 W dans Armoury Crate » ou « FSR Qualité »."/>
+                                            <TextBox x:Name="TxtMesEssaiApres" MinHeight="36" Margin="0,0,0,10" VerticalContentAlignment="Center" Padding="6,2" MaxWidth="900" HorizontalAlignment="Left" Width="620"/>
+                                            <WrapPanel>
+                                                <TextBlock Text="Durée d’un passage :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiDuree" Width="170" Margin="0,0,16,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <TextBlock Text="Chauffe exclue au début :" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                                <ComboBox x:Name="ComboMesEssaiChauffe" Width="120" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Durée et chauffe sont fixées au premier passage : tous les passages d’un essai doivent être comparables. La chauffe (non comptée) vous laisse le temps de revenir dans le jeu et de rejoindre le point de départ de la scène."/>
+                                            <TextBlock x:Name="TxtMesEssaiPm" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiPmTelecharger" Content="Télécharger PresentMon (Intel)"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="2. Protocole, à respecter à chaque passage"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Text="1. Console déjà chaude : jouez quelques minutes avant le premier passage.&#x0a;2. Même passage du jeu à chaque fois (même scène, même trajet ou banc d’essai intégré), même durée.&#x0a;3. Ne branchez ni ne débranchez le chargeur entre les passages. Sur secteur, la consommation n’est pas mesurable : pour la comparer, faites tout l’essai sur batterie.&#x0a;4. Même luminosité, même mode d’Armoury Crate et mêmes réglages, sauf le changement testé.&#x0a;5. Après avoir lancé un passage, revenez tout de suite dans le jeu : la période de chauffe n’est pas comptée. Un son système signale la fin du passage.&#x0a;6. Au moins deux passages par état si possible, en alternant : Avant, Après, Avant, Après. L’écart entre passages d’un même état mesure le bruit."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="3. Passages : Avant, puis votre changement, puis Après"/>
+                                            <TextBlock x:Name="TxtMesEssaiEtat" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <TextBlock x:Name="TxtMesEssaiDirect" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,0,0,10" Foreground="#111827"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiAvant" Style="{StaticResource BoutonPrincipal}" Content="Mesurer un passage Avant" MinHeight="44"/>
+                                                <Button x:Name="BtnMesEssaiApres" Style="{StaticResource BoutonPrincipal}" Content="Mesurer un passage Après" MinHeight="44"/>
+                                                <Button x:Name="BtnMesEssaiArreter" Content="Arrêter le passage" IsEnabled="False" MinHeight="44"/>
+                                            </WrapPanel>
+                                            <DataGrid x:Name="GrilleMesEssaiPassages" Height="230">
+                                                <DataGrid.Columns>
+                                                    <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
+                                                    <DataGridTextColumn Header="N°" Binding="{Binding Id}" IsReadOnly="True" Width="40"/>
+                                                    <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="60"/>
+                                                    <DataGridTextColumn Header="Début" Binding="{Binding Description}" IsReadOnly="True" Width="90"/>
+                                                    <DataGridTextColumn Header="Images/s" Binding="{Binding Info}" IsReadOnly="True" Width="75"/>
+                                                    <DataGridTextColumn Header="1 % / 0,1 % bas" Binding="{Binding Avis}" IsReadOnly="True" Width="110"/>
+                                                    <DataGridTextColumn Header="Consommation" Binding="{Binding Cle}" IsReadOnly="True" Width="120" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Temp. moy. / max" Binding="{Binding Chemin}" IsReadOnly="True" Width="110"/>
+                                                    <DataGridTextColumn Header="Proc. / graph." Binding="{Binding Source}" IsReadOnly="True" Width="100"/>
+                                                    <DataGridTextColumn Header="Remarques" Binding="{Binding Nom}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button x:Name="BtnMesEssaiEcarter" Content="Écarter ou réintégrer les passages cochés"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Un passage écarté (scène ratée, interruption) reste enregistré mais ne compte plus dans la comparaison. Cochez-le de nouveau puis appuyez sur le même bouton pour le réintégrer."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="4. Comparaison et verdict"/>
+                                            <TextBlock x:Name="TxtMesEssaiVerdict" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <TextBox x:Name="TxtMesEssaiDetail" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiCopier" Style="{StaticResource BoutonPrincipal}" Content="Copier le résultat"/>
+                                                <Button x:Name="BtnMesEssaiDossier" Content="Ouvrir le dossier de l’essai"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Essais enregistrés"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Chaque passage est enregistré dès sa fin dans C:\ProgramData\OptimiseurPC\essais : vous pouvez fermer l’application, redémarrer le jeu ou la console entre « Avant » et « Après ». Au retour dans cet onglet, le dernier essai est rouvert automatiquement."/>
+                                            <WrapPanel>
+                                                <ComboBox x:Name="ComboMesEssaiListe" Width="560" Margin="0,0,8,8" VerticalContentAlignment="Center" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiOuvrir" Content="Ouvrir cet essai" MinHeight="36"/>
+                                                <Button x:Name="BtnMesEssaiListe" Content="Actualiser" MinHeight="36"/>
+                                            </WrapPanel>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnMesEssaiNouveau" Content="Nouvel essai"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
                         <!-- Images par seconde -->
                         <TabItem Header="Images par seconde">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -104,7 +210,7 @@
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="PresentMon (outil tiers d’Intel, licence MIT, facultatif)"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="L’Optimiseur ne télécharge ni n’installe PresentMon. Cette carte ne s’active que si vous avez déposé vous-même l’exécutable console (fichier PresentMon-…-x64.exe, page des versions du dépôt officiel GameTechDev/PresentMon) dans C:\ProgramData\OptimiseurPC\outils. PresentMon observe les événements de présentation d’images de Windows sans s’injecter dans le jeu ; sa compatibilité avec chaque anti-triche n’est pas documentée."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="PresentMon n’est pas fourni avec l’Optimiseur. Sur votre demande seulement (bouton « Télécharger PresentMon (Intel) »), l’Optimiseur télécharge l’exécutable console officiel PresentMon 2.6.0 (environ 1 Mo, licence MIT) depuis la page des versions du dépôt GitHub GameTechDev/PresentMon, vérifie sa taille, son empreinte SHA-256 et la signature numérique d’Intel, puis le place dans C:\ProgramData\OptimiseurPC\outils. Rien n’est installé : pour le retirer, supprimez ce fichier. Vous pouvez aussi y déposer vous-même un autre PresentMon-…-x64.exe. PresentMon observe les événements de présentation d’images de Windows sans s’injecter dans le jeu ; sa compatibilité avec chaque anti-triche n’est pas documentée."/>
                                             <TextBlock x:Name="TxtMesPmEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                             <WrapPanel>
                                                 <TextBlock Text="Processus du jeu :" VerticalAlignment="Center" Margin="0,0,8,8"/>
@@ -117,6 +223,7 @@
                                             </WrapPanel>
                                             <WrapPanel>
                                                 <Button x:Name="BtnMesPmLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer la capture"/>
+                                                <Button x:Name="BtnMesPmTelecharger" Content="Télécharger PresentMon (Intel)"/>
                                                 <Button x:Name="BtnMesPmOutils" Content="Ouvrir le dossier outils"/>
                                             </WrapPanel>
                                             <TextBox x:Name="TxtMesPmResultat" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,4,0,0" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
@@ -139,7 +246,7 @@
 
                         <!-- Diagnostic -->
                         <TabItem Header="Diagnostic">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -209,7 +316,7 @@
 
                         <!-- Chargeur et stockage -->
                         <TabItem Header="Chargeur et stockage">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
@@ -260,7 +367,7 @@
 
                         <!-- Capteurs ASUS (expérimental) -->
                         <TabItem Header="Capteurs ASUS">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalFirst">
                                 <StackPanel Margin="12,12,0,0">
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>

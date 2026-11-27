@@ -185,6 +185,13 @@ function Get-MesAnalysePresentMon {
 # Tâche : lance PresentMon (déposé par l'utilisateur) pour une durée fixe, sans fenêtre, puis analyse le CSV
 function Invoke-MesPresentMon {
     param([hashtable]$Entree)
+    # Exécutable lancé en administrateur : signature d'Intel exigée (le dossier « outils » est inscriptible sans élévation)
+    $controle = Test-MesPresentMonSigne -Chemin ([string]$Entree.Exe)
+    if (-not $controle.Ok) {
+        Write-Log ('PresentMon non lancé : ' + $controle.Raison)
+        $Sync.Resultat = @{ Reconnu = $false; Texte = ('PresentMon n''a pas été lancé : {0}. Supprimez ce fichier du dossier « outils », puis utilisez « Télécharger PresentMon (Intel) ».' -f $controle.Raison) }
+        return
+    }
     [void](New-Item -ItemType Directory -Path (Split-Path -Path $Entree.Fichier -Parent) -Force)
     $duree = [int]$Entree.Duree
     $info = New-Object Diagnostics.ProcessStartInfo

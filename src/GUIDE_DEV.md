@@ -1,4 +1,4 @@
-# Guide des développeurs – Optimiseur PC, version 1.4
+# Guide des développeurs – Optimiseur PC, version 1.5
 
 À lire en entier avant d'écrire une ligne. Il décrit le cadre commun aux quatre modules.
 
@@ -8,7 +8,8 @@
   `OptimiseurXboxAllyX.exe` (section 8) ou, en secours, par un fichier .bat. Un seul script livré (`OptimiseurPC.ps1`),
   assemblé à partir de `src/`.
 - Aucune dépendance : pas de module à installer, pas d'exécutable tiers embarqué. Internet n'est requis que pour la
-  recherche de mise à jour du lanceur et la recherche ROG Ally Life (onglet Jeux), toutes deux facultatives.
+  recherche de mise à jour du lanceur, la recherche ROG Ally Life (onglet Jeux) et, sur demande explicite de
+  l'utilisateur, le téléchargement vérifié de PresentMon 2.6.0 (onglet Mesure) : tous facultatifs.
 - Appareil visé : console portable ASUS ROG Xbox Ally X (RC73XA), Windows 11 Famille, écran tactile 7 pouces
   1920x1080 à 150 % (environ 1280x720 points logiques). L'application doit aussi rester utilisable sur un PC ordinaire.
 - L'application n'a JAMAIS été exécutée sur la console, et il n'y a pas de PowerShell dans cet environnement :
@@ -35,6 +36,7 @@ src/
   console/            module Console et bilan
   mesure/             module Mesure et diagnostic
   reseau/             module Réseau et jeu en nuage
+  autotest/           autotest en lecture seule (carte de l'onglet Maintenance)
 ```
 
 Chaque module ne modifie QUE les fichiers de son dossier. Un fichier de module porte le nom d'une région ;
@@ -47,7 +49,7 @@ l'assembleur insère son contenu à l'emplacement du marqueur de même nom dans 
 | `codecommun.ps1` | À L'INTÉRIEUR de la here-string `$CodeCommun = @' ... '@` | fonctions utilisables dans l'interface ET dans les tâches de fond |
 | `donnees.ps1` | niveau script, après les données de la base | tables de données, textes longs |
 | `xaml_onglet_bilan.xml` (module console), `xaml_onglet_jeux.xml`, `xaml_onglet_mesure.xml`, `xaml_onglet_reseau.xml` | dans le `TabControl` principal | un `<TabItem x:Name="Onglet…" Header="…">` complet |
-| `xaml_cartes_maintenance.xml` | en bas de l'onglet Maintenance | une ou plusieurs cartes `<Border Style="{StaticResource Carte}">` |
+| `xaml_cartes_maintenance.xml` | en bas de l'onglet Maintenance (modules console et autotest) | une ou plusieurs cartes `<Border Style="{StaticResource Carte}">` |
 | `ui.ps1` | niveau script, fin de la section 6 | fonctions d'interface (fil de l'interface) |
 | `handlers.ps1` | dans le bloc `try { … }` de la section 7, avant l'ouverture de la fenêtre | gestionnaires d'événements et enregistrements (indentation : 4 espaces) |
 
@@ -110,7 +112,8 @@ sur la console, les lignes à ajouter au LISEZMOI.
 ### Points d'extension
 
 ```powershell
-# Chargement d'un onglet principal à sa première ouverture (clé = x:Name du TabItem)
+# Chargement d'un onglet principal à sa première ouverture (clé = x:Name du TabItem).
+# Ce bloc doit rester en LECTURE SEULE : l'autotest (onglet Maintenance) l'exécute pour vérifier chaque onglet.
 $script:InitOnglets['OngletMesure'] = { Update-MesAffichage }
 # Bloc léger exécuté une fois à l'ouverture de la fenêtre (rien de long ici)
 [void]$script:InitDemarrage.Add({ Initialize-MonModule })
@@ -185,6 +188,7 @@ Préfixes de noms obligatoires pour TOUS les contrôles et TOUTES les fonctions 
 | console | `…Bil…` (bilan), `…Xbm…` (mode Xbox), `…Bat…`, `…Vei…`, `…Ecr…`, `…Sys…` | noms contenant le même radical |
 | mesure | `…Mes…`, `…Diag…`, `…Sto…`, `…Asus…`, `…Rel…` | idem |
 | reseau | `…Res…`, `…Wifi…`, `…Nuage…` | idem |
+| autotest | `…Auto…` | idem |
 
 Exemples : `BtnMesDemarrer`, `TxtBatEtat`, `GrilleStoLecteurs`, `Get-MesEchantillon`, `$script:BatSauvegarde`.
 

@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
     Optimiseur PC pour Windows 11
-    Version 1.4 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
+    Version 1.5 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
     en nuage, ventilation, batterie, AMD)
 
     Interface graphique WPF en Windows PowerShell 5.1 (fourni avec Windows 11, aucune installation).
@@ -197,7 +197,7 @@ if (-not ('OptimiseurPC.Item' -as [type])) {
 # =============================================================================
 # 2. Variables globales
 # =============================================================================
-$script:AppVersion = '1.4'
+$script:AppVersion = '1.5'
 $script:DossierDonnees = Join-Path $env:ProgramData 'OptimiseurPC'
 if (-not (Test-Path -LiteralPath $script:DossierDonnees)) {
     New-Item -ItemType Directory -Path $script:DossierDonnees -Force | Out-Null
@@ -1470,6 +1470,7 @@ $Xaml = @'
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Titre}" Text="À savoir"/>
                                     <TextBlock Style="{StaticResource Note}" Text="Windows utilise la mémoire inoccupée comme cache : une RAM bien remplie n’est pas un défaut. Ce cache (mémoire « en attente ») compte dans la mémoire disponible et Windows le rend aussitôt à un jeu qui en a besoin ; le purger n’apporte rien de démontré. Sur cette console, le moyen officiel de rendre de la mémoire aux jeux est le mode Xbox (voir l’onglet Bilan). Le nettoyage du registre n’est volontairement pas proposé : Microsoft ne le prend pas en charge. Les mesures les plus efficaces restent un redémarrage complet régulier (Redémarrer, et non Arrêter), les mises à jour Windows et la limitation des programmes au démarrage."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="En cas de problème : onglet Maintenance, carte « Autotest de l’Optimiseur » : « Lancer l’autotest », puis « Copier le rapport » pour l’envoyer. Aucun réglage n’est modifié pendant l’autotest."/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

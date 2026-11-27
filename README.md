@@ -2,9 +2,9 @@
 
 Optimiseur PC : application Windows PowerShell 5.1 + WPF d'optimisation de Windows 11, adaptée à la console **ASUS ROG Xbox Ally X** (référence RC73XA, Ryzen Z2 Extreme, mode Xbox). Elle fonctionne aussi sur un PC Windows 11 ordinaire (profil console désactivé).
 
-Version : **1.4** (novembre 2026) ; lanceur **OptimiseurXboxAllyX.exe 1.0**.
+Version : **1.5** (novembre 2026) ; lanceur **OptimiseurXboxAllyX.exe 1.0**.
 
-> L'application a été vérifiée par analyse statique du code (syntaxe PowerShell et C#, XAML, cohérence de l'interface) mais **n'a encore jamais été exécutée sur la console**. Premier lancement conseillé : Maintenance > Créer un point de restauration, puis Mesure > Relevé technique.
+> L'application a été vérifiée par analyse statique du code (syntaxe PowerShell et C#, XAML, cohérence de l'interface) mais **n'a encore jamais été exécutée sur la console**. Premier lancement conseillé : Maintenance > Créer un point de restauration, puis Maintenance > Autotest de l'Optimiseur (rapport à transmettre), puis Mesure > Relevé technique.
 
 ## Utilisation
 
@@ -31,10 +31,10 @@ Sécurité : les fichiers sont contrôlés mais non signés ; le compte GitHub e
 | Bilan | Avant de jouer, mode Xbox, batterie et veille, système, écran et téléviseur |
 | Console | Réglages Windows adaptés à la console, ventilation et puissance (profils Armoury Crate SE à saisir), réglages AMD guidés |
 | Jeux | 40 fiches de jeux (réglages conseillés), détection des jeux installés, notes personnelles, recherche de la page de réglages du jeu sur [ROG Ally Life](https://rogallylife.com/rog-xbox-ally-x-game-settings/) (site tiers, ouverte dans le navigateur) |
-| Mesure | Relevé technique, mesure d'une session (températures, processeur, circuit graphique, batterie), images par seconde via PresentMon (optionnel) |
+| Mesure | Relevé technique, mesure d'une session (températures, processeur, circuit graphique, batterie), essai avant / après guidé avec verdict, images par seconde via PresentMon (Intel, téléchargé sur demande et vérifié) |
 | Réseau | Wi-Fi (bande, signal, mode flux), test de connexion, jeu en nuage (Xbox Cloud Gaming) et lecture à distance depuis une Xbox Series |
 | Nettoyage, Mémoire, Démarrage, Logiciels | Nettoyage ciblé, cache mémoire, programmes au démarrage, programmes en cours et désinstallation |
-| Maintenance | Point de restauration, « Tout rétablir », réparations |
+| Maintenance | Point de restauration, « Tout rétablir », réparations, autotest en lecture seule avec rapport à transmettre |
 
 ## Principes de sécurité
 
@@ -48,7 +48,7 @@ Sécurité : les fichiers sont contrôlés mais non signés ; le compte GitHub e
 
 ```
 OptimiseurPC/        Fichiers publiés : script, lanceur .exe, version.json (lu par le lanceur), LISEZMOI, .bat
-src/                 Sources : base.ps1 et modules jeux, console, mesure, reseau ; nouveautes.txt
+src/                 Sources : base.ps1 et modules jeux, console, mesure, reseau, autotest ; nouveautes.txt
   GUIDE_DEV.md       Guide du développeur (régions, API interne, pièges PowerShell 5.1, publication)
 outils/              Assemblage, contrôle statique, empaquetage (Python 3)
   lanceur/           Sources C# du lanceur (.NET Framework 4.8), manifeste, icône, tests
