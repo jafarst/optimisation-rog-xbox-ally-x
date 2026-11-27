@@ -1,21 +1,22 @@
 {
-  "version": "1.5",
+  "version": "1.6",
   "date": "2026-11-27",
   "nouveautes": [
-    "Maintenance : autotest en lecture seule de toutes les fonctions de lecture, avec rapport à envoyer (bouton « Copier le rapport »).",
-    "Mesure : essai « Avant / après » pour comparer un réglage (images par seconde, 1 % bas, consommation, températures) avec un verdict qui tient compte de la variation entre passages.",
-    "Mesure : PresentMon (Intel) téléchargeable sur demande, vérifié (taille, SHA-256, signature d'Intel)."
+    "Nouvelle interface sombre, plus lisible au doigt, avec un écran d'accueil à 6 grandes tuiles en mots simples.",
+    "Mode simple par défaut ; « Mode avancé » pour retrouver tous les onglets et le journal technique.",
+    "Page Aide : vérifier que tout fonctionne, annuler toutes les modifications, point de restauration, questions fréquentes.",
+    "Chaque page commence par « En bref » ; textes simplifiés, détails repliés. Aucune fonction retirée."
   ],
   "fichiers": [
     {
       "nom": "OptimiseurPC.ps1",
-      "sha256": "e7806458ba16de394d7e6a7c1ad8e03aae82adb0c44c4103d2d9a3cb5f18a641",
-      "taille": 1182220
+      "sha256": "937a1a88f9486afa4702bf584d35a4d98edfe13b1dba2277929274c6aa6c6191",
+      "taille": 1419338
     },
     {
       "nom": "LISEZMOI.txt",
-      "sha256": "cd17aaf5657b2921dfdf766ae89dad44b552eda034ae7d0592a3cf3d04496f21",
-      "taille": 20867
+      "sha256": "3bf6e7d78b13a0edab9b7299042e620a0d637714b22bea47146c874d93badd21",
+      "taille": 23452
     },
     {
       "nom": "Lancer_OptimiseurPC.bat",

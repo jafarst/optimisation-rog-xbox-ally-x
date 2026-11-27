@@ -1,12 +1,13 @@
 # ---------- Module Réseau : fonctions d'interface (fil de l'interface uniquement) ----------
 
-# Voyant : 0 = bon (vert), 1 = à voir (orange), 2 = à corriger (rouge), 3 = information (gris)
+# Voyant : 0 = bon (vert), 1 = à voir (orange), 2 = à corriger (rouge), 3 = information (gris).
+# Couleurs nommées du thème sombre ($script:Couleurs de la base, pinceau par Get-Pinceau).
 function Set-ResVoyant {
     param($Controle, [string]$Texte, [int]$Niveau = 3)
-    $couleurs = @('#067647', '#B54708', '#B42318', '#4B5563')
+    $couleurs = @('Ok', 'Attention', 'Alerte', 'TexteSecondaire')
     if (($Niveau -lt 0) -or ($Niveau -gt 3)) { $Niveau = 3 }
     $Controle.Text = $Texte
-    $Controle.Foreground = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($couleurs[$Niveau])
+    $Controle.Foreground = Get-Pinceau $couleurs[$Niveau]
 }
 
 function New-ResDossier {
@@ -114,7 +115,7 @@ function Get-WifiInterfacePrincipale {
 function Show-WifiEtat {
     param($Etat)
     if (-not $Etat) {
-        Set-ResVoyant -Controle $script:UI.TxtWifiVerdict -Texte 'Lecture impossible : voir le journal.' -Niveau 3
+        Set-ResVoyant -Controle $script:UI.TxtWifiVerdict -Texte 'Lecture impossible. Appuyez sur « Relire l’’état du Wi-Fi » ; si cela recommence, lancez l’’autotest (onglet Maintenance) et envoyez son rapport.' -Niveau 3
         return
     }
     $script:WifiDernierEtat = $Etat
@@ -154,7 +155,7 @@ function Show-WifiEtat {
             [void]$lignes.Add(('Réseau : {0} (profil « {1} »)' -f $w.Ssid, $w.Profil))
         } elseif ($w.CodeConnexion -eq 5) {
             $localisation = $true
-            [void]$lignes.Add('Réseau, norme et débits de la connexion : non lus. Windows exige l''autorisation de localisation : bouton « Paramètres de localisation » (Paramètres > Confidentialité et sécurité > Localisation), puis « Lire / actualiser ».')
+            [void]$lignes.Add('Réseau, norme et débits de la connexion : non lus. Windows exige l''autorisation de localisation : bouton « Autoriser la localisation » (Paramètres > Confidentialité et sécurité > Localisation), puis « Relire l''état du Wi-Fi ».')
         } else {
             [void]$lignes.Add('Réseau : non lu (' + (Get-WifiTexteCode $w.CodeConnexion) + ').')
         }
@@ -225,35 +226,38 @@ function Show-WifiEtat {
     # Verdict
     $niveau = 3
     $verdict = ''
+    # Verdict en mots simples : « Votre Wi-Fi : bon / moyen / faible », puis pourquoi et que faire (règles et niveaux inchangés)
     if ($routeEthernet) {
-        $niveau = 0; $verdict = 'Bon : Ethernet actif, la connexion passe par le câble.'
+        $niveau = 0; $verdict = 'Votre connexion : bonne. Elle passe par le câble Ethernet, conseillé par Microsoft.'
     } elseif ((-not $w) -and (-not $adapt)) {
         $verdict = 'Aucune carte Wi-Fi détectée sur cet appareil.'
     } elseif (-not $connecte) {
-        $verdict = 'Wi-Fi non connecté.'
+        $verdict = 'Votre Wi-Fi : non connecté. Connectez-vous à votre box, puis appuyez sur « Relire l’’état du Wi-Fi ».'
     } else {
         $signalFaible = ((($qualite -ge 0) -and ($qualite -lt $script:WifiSeuilsSignal.QualiteFaible)) -or (($qualite -lt 0) -and ($null -ne $rssi) -and ($rssi -lt $script:WifiSeuilsSignal.RssiFaible)))
         $texteQualite = 'non lu'
         if ($qualite -ge 0) { $texteQualite = [string]$qualite + ' %' } elseif ($null -ne $rssi) { $texteQualite = [string]$rssi + ' dBm' }
+        $texteSignal = 'signal non lu'
+        if ($texteQualite -ne 'non lu') { $texteSignal = 'signal de ' + $texteQualite }
         if ($bande -and ($bande.Bande -eq '2,4')) {
-            $niveau = 2; $verdict = 'À corriger : connexion en 2,4 GHz. Connectez la console au réseau 5 GHz ou 6 GHz de la box (guide dans « Optimiser le Wi-Fi »).'
+            $niveau = 2; $verdict = 'Votre Wi-Fi : faible pour jouer en ligne. Pourquoi : la console est en 2,4 GHz ; Microsoft conseille le 5 GHz pour le jeu en nuage. Que faire : connectez-la au réseau 5 GHz ou 6 GHz de la box (guide : « Optimiser le Wi-Fi »).'
         } elseif ($signalFaible) {
-            $niveau = 1; $verdict = ('À voir : signal faible ({0}). Rapprochez-vous de la box ou du point d''accès principal.' -f $texteQualite)
+            $niveau = 1; $verdict = ('Votre Wi-Fi : moyen. Pourquoi : le signal est faible ({0}). Que faire : rapprochez-vous de la box ou du point d’’accès principal.' -f $texteQualite)
         } elseif ($bande -and (@('5', '6') -contains $bande.Bande)) {
-            $niveau = 0; $verdict = ('Bon : {0} GHz, signal {1}.' -f $bande.Bande, $texteQualite)
+            $niveau = 0; $verdict = ('Votre Wi-Fi : bon. Bande {0} GHz (conseillée) et {1}.' -f $bande.Bande, $texteSignal)
         } else {
-            $niveau = 1; $verdict = 'À voir : bande non déterminée (détail ci-dessous).'
+            $niveau = 1; $verdict = 'Votre Wi-Fi : à vérifier. La bande utilisée (2,4, 5 ou 6 GHz) n’’a pas pu être lue : voir « Pour aller plus loin » ci-dessous.'
         }
     }
-    if ($localisation) { $verdict += ' Certaines valeurs manquent : autorisation de localisation requise.' }
+    if ($localisation) { $verdict += ' Certaines informations manquent : appuyez sur « Autoriser la localisation ».' }
     Set-ResVoyant -Controle $script:UI.TxtWifiVerdict -Texte $verdict -Niveau $niveau
     $script:UI.TxtWifiDetails.Text = ($lignes -join $nl)
     Write-Journal ('Wi-Fi : ' + $verdict)
 
     # Liaison utilisée, rappelée dans l'onglet Lecture à distance (P4-13)
-    if ($routeEthernet) { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Ethernet actif : la route par défaut passe par le câble (priorité au câble).' -Niveau 0 }
-    elseif ($ethernet.Count -gt 0) { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Ethernet connecté, mais la route par défaut ne passe pas par lui : vérifiez la station d''accueil.' -Niveau 1 }
-    else { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Aucune liaison Ethernet : connexion en Wi-Fi.' -Niveau 3 }
+    if ($routeEthernet) { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Câble Ethernet actif : la connexion passe par le câble (route par défaut).' -Niveau 0 }
+    elseif ($ethernet.Count -gt 0) { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Câble Ethernet branché, mais la connexion ne passe pas par lui (route par défaut) : vérifiez la station d’’accueil.' -Niveau 1 }
+    else { Set-ResVoyant -Controle $script:UI.TxtResEthernet -Texte 'Aucun câble Ethernet : la connexion passe par le Wi-Fi.' -Niveau 3 }
 
     # Pilotes MediaTek
     $p = New-Object System.Collections.ArrayList
@@ -380,7 +384,7 @@ function Update-WifiModeFlux {
             }
         } catch { }
         if ($perdu) {
-            Set-ResVoyant -Controle $script:UI.TxtWifiModeFlux -Texte 'Mode flux : demandé, mais l''état relu montre que Windows l''a rétabli (déconnexion ou reconnexion du Wi-Fi). Cliquez sur « Activer le mode flux » pour le réappliquer.' -Niveau 1
+            Set-ResVoyant -Controle $script:UI.TxtWifiModeFlux -Texte 'Mode flux : demandé, mais l''état relu montre que Windows l''a rétabli (déconnexion ou reconnexion du Wi-Fi). Appuyez sur « Activer le mode flux » pour le réappliquer.' -Niveau 1
         } else {
             Set-ResVoyant -Controle $script:UI.TxtWifiModeFlux -Texte ('Mode flux : actif{0}. Il le reste tant que l''Optimiseur est ouvert et que le Wi-Fi reste connecté ; Windows le rétablit seul à la déconnexion.' -f $depuis) -Niveau 0
         }
@@ -393,10 +397,10 @@ function Enable-WifiModeFlux {
     $type = 'OptimiseurPC.WifiNatif' -as [type]
     if (-not $type) { Show-Message ('Mode flux non disponible sur cet appareil (lecture native du Wi-Fi non compilée).' + [Environment]::NewLine + $script:WifiErreurCompilation) -Avertissement; return }
     $lecture = $type::Lire()
-    if ($lecture.Code -ne 0) { Show-Message ('API Wi-Fi de Windows indisponible : {0}.' -f (Get-WifiTexteCode $lecture.Code)) -Avertissement; return }
+    if ($lecture.Code -ne 0) { Show-Message ('Le Wi-Fi de Windows ne répond pas ({0}). Vérifiez que le Wi-Fi est activé, puis réessayez.' -f (Get-WifiTexteCode $lecture.Code)) -Avertissement; return }
     $cible = @($lecture.Interfaces | Where-Object { $_.EtatInterface -eq 1 }) | Select-Object -First 1
-    if (-not $cible) { Show-Message 'Aucune connexion Wi-Fi active : le mode flux ne s''applique qu''à une connexion en cours.'; return }
-    $texte = "Activer le mode flux sur « {0} » ?`n`n- balayage Wi-Fi en arrière-plan coupé ;`n- mode « diffusion multimédia » du pilote activé.`n`nRéglages temporaires : Windows les rétablit à la déconnexion du Wi-Fi ; l'Optimiseur les rétablit avec « Désactiver le mode flux », avec « Tout rétablir » et à sa fermeture. Gain non mesuré sur la console : comparez un test de connexion avant et après." -f $cible.Description
+    if (-not $cible) { Show-Message 'Aucune connexion Wi-Fi active : le mode flux ne s''applique qu''à une connexion en cours. Connectez-vous d''abord au Wi-Fi.'; return }
+    $texte = "Activer le mode flux sur « {0} » ?`n`n- balayage Wi-Fi en arrière-plan coupé ;`n- mode « diffusion multimédia » du pilote activé.`n`nRéglages temporaires : Windows les rétablit à la déconnexion du Wi-Fi ; l'Optimiseur les rétablit avec « Désactiver le mode flux », avec « Tout rétablir » et à sa fermeture. Gain non mesuré sur la console : vérifiez la connexion avant et après (« Vérifier ma connexion »)." -f $cible.Description
     if (-not (Confirm-Action $texte)) { return }
     # Sauvegarde : état relu avant l'activation, noté dans le journal (réglage temporaire, rien n'est écrit sur le disque)
     Write-Journal ('Mode flux : état avant activation sur « {0} » : balayage en arrière-plan {1}, mode diffusion {2}.' -f $cible.Description, (Format-WifiBooleen $cible.BalayageActif 'actif' 'coupé'), (Format-WifiBooleen $cible.ModeDiffusion 'actif' 'inactif'))
@@ -404,7 +408,7 @@ function Enable-WifiModeFlux {
     $r = $type::ActiverModeFlux([string]$cible.Guid)
     if ($r.CodeOuverture -ne 0) {
         Write-Journal ('Mode flux : ouverture de l''API Wi-Fi impossible ({0}) {1}' -f (Get-WifiTexteCode $r.CodeOuverture), $r.Message)
-        Show-Message ('Le mode flux n''a pas pu être activé : {0}.' -f (Get-WifiTexteCode $r.CodeOuverture)) -Avertissement
+        Show-Message ('Le mode flux n''a pas pu être activé ({0}). Vérifiez que le Wi-Fi est connecté, puis réessayez.' -f (Get-WifiTexteCode $r.CodeOuverture)) -Avertissement
         Update-WifiModeFlux
         return
     }
@@ -487,7 +491,7 @@ function Set-WifiAlimentationSecteur {
     $sortie = & powercfg.exe /setacvalueindex SCHEME_CURRENT $script:WifiGuidSousGroupe $script:WifiGuidEconomie 0 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Journal ('Carte Wi-Fi : échec du réglage sur secteur (powercfg, code {0}) : {1}' -f $LASTEXITCODE, (($sortie | Out-String).Trim()))
-        Show-Message 'Le réglage n''a pas pu être appliqué : voir le journal.' -Avertissement
+        Show-Message 'Le réglage n''a pas pu être appliqué : la valeur n''a pas changé. Réessayez ; le détail est écrit dans le journal.' -Avertissement
         Update-WifiAlimentation
         return
     }
@@ -519,7 +523,7 @@ function Restore-WifiAlimentation {
     $sortie = & powercfg.exe /setacvalueindex $schema $script:WifiGuidSousGroupe $script:WifiGuidEconomie $valeur 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Journal ('Carte Wi-Fi : rétablissement impossible (powercfg, code {0}) : {1}. La sauvegarde est conservée.' -f $LASTEXITCODE, (($sortie | Out-String).Trim()))
-        if (-not $SansConfirmation) { Show-Message 'Rétablissement impossible : voir le journal. La sauvegarde est conservée.' -Avertissement }
+        if (-not $SansConfirmation) { Show-Message 'Rétablissement impossible pour l''instant. La sauvegarde est conservée : réessayez plus tard, ou avec « Tout rétablir ». Le détail est écrit dans le journal.' -Avertissement }
         return
     }
     $sortie = & powercfg.exe /setactive SCHEME_CURRENT 2>&1
@@ -533,7 +537,10 @@ function Start-ResTest {
     $Sync.ResArretTest = $false
     $entree = @{ Duree = $script:ResTestDureeS; Periode = $script:ResTestPeriodeMs; Delai = $script:ResTestDelaiMaxMs; Cibles = $script:ResCiblesInternet; Seuils = $script:ResSeuils }
     $lance = [bool](Start-Tache -Nom $script:ResNomTacheTest -Entree $entree -Code '$Sync.Resultat = Measure-ResConnexion -DureeSecondes $Entree.Duree -PeriodeMs $Entree.Periode -DelaiMaxMs $Entree.Delai -CiblesInternet $Entree.Cibles -Seuils $Entree.Seuils' -ALaFin { Show-ResTest -Resultat $Sync.Resultat })
-    if ($lance) { Set-ResVoyant -Controle $script:UI.TxtResVerdict -Texte ('Test en cours ({0} s) : gardez la console immobile, dans les conditions de jeu.' -f $script:ResTestDureeS) -Niveau 3 }
+    if ($lance) {
+        Set-ResVoyant -Controle $script:UI.TxtResVerdict -Texte ('Vérification en cours ({0} s) : gardez la console immobile, là où vous jouez.' -f $script:ResTestDureeS) -Niveau 3
+        $script:UI.TxtResPourquoi.Text = ''
+    }
 }
 
 function Stop-ResTest {
@@ -541,13 +548,13 @@ function Stop-ResTest {
         $Sync.ResArretTest = $true
         Write-Journal 'Test de connexion : arrêt demandé (résultat partiel affiché).'
     } else {
-        Show-Message 'Aucun test de connexion en cours.'
+        Show-Message 'Aucune vérification de la connexion en cours.'
     }
 }
 
 function Show-ResTest {
     param($Resultat)
-    if (-not $Resultat) { Set-ResVoyant -Controle $script:UI.TxtResVerdict -Texte 'Test sans résultat : voir le journal.' -Niveau 3; return }
+    if (-not $Resultat) { Set-ResVoyant -Controle $script:UI.TxtResVerdict -Texte 'Vérification sans résultat. Relancez-la ; si cela recommence, lancez l’’autotest (onglet Maintenance) et envoyez son rapport.' -Niveau 3; return }
     $nl = [Environment]::NewLine
     $texte = (@($Resultat.Lignes) -join $nl)
     # Résultat courant, puis les trois tests précédents de la séance (comparaison avant / après un réglage)
@@ -559,12 +566,18 @@ function Show-ResTest {
     $script:UI.TxtResResultat.Text = $affiche
     $script:ResTestsPrecedents.Insert(0, $texte)
     while ($script:ResTestsPrecedents.Count -gt 3) { $script:ResTestsPrecedents.RemoveAt(3) }
-    $libelles = @('Bon : aucun seuil indicatif dépassé.', 'À voir : un ou plusieurs repères dépassés (détail ci-dessous).', 'À corriger : pertes ou absence de réponse (détail ci-dessous).')
+    # Mêmes niveaux qu'avant (0 bon, 1 à voir, 2 à corriger), libellés en mots simples
+    $libelles = @('Connexion bonne pour jouer en ligne : aucun repère dépassé.', 'Connexion moyenne : un ou plusieurs repères dépassés.', 'Connexion à corriger : des réponses se perdent, ou Internet ne répond pas.')
     $niveau = [int]$Resultat.Niveau
     if (($niveau -lt 0) -or ($niveau -gt 2)) { $niveau = 1 }
     $verdict = $libelles[$niveau]
-    if ($Resultat.Interrompu) { $verdict += ' Test interrompu avant la fin.' }
+    if ($Resultat.Interrompu) { $verdict += ' Vérification interrompue avant la fin.' }
     Set-ResVoyant -Controle $script:UI.TxtResVerdict -Texte $verdict -Niveau $niveau
+    # Pourquoi : les avis de Measure-ResConnexion (champ Avis), un par ligne
+    $avis = @($Resultat.Avis | Where-Object { $_ })
+    if ($avis.Count -gt 0) { $script:UI.TxtResPourquoi.Text = 'Pourquoi :' + $nl + ((@($avis | ForEach-Object { '•  ' + [string]$_ })) -join $nl) }
+    elseif ($niveau -eq 0) { $script:UI.TxtResPourquoi.Text = 'Temps de réponse rapides et réguliers, sans perte notable.' }
+    else { $script:UI.TxtResPourquoi.Text = 'Détail dans « Pour aller plus loin » ci-dessous.' }
     try {
         New-ResDossier
         [IO.File]::AppendAllText($script:ResFichierTests, $texte + $nl + $nl, [Text.Encoding]::UTF8)
@@ -574,7 +587,7 @@ function Show-ResTest {
 # ---------- Avant une session de streaming (P4-11) ----------
 function Start-ResAvantSession {
     $lance = [bool](Start-Tache -Nom 'Contrôle du trafic de fond' -Entree @{ Duree = $script:ResDureeTraficS } -Code '$Sync.Resultat = Get-ResTraficFond -DureeSecondes $Entree.Duree' -ALaFin { Show-ResAvantSession -Resultat $Sync.Resultat })
-    if ($lance) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Contrôle en cours (quelques secondes)...' -Niveau 3 }
+    if ($lance) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Vérification en cours (quelques secondes)...' -Niveau 3 }
 }
 
 # Jeux détectés par le module Jeux dont une mise à jour est en attente (clé MajEnAttente, si elle existe)
@@ -591,7 +604,7 @@ function Get-ResJeuxMajEnAttente {
 
 function Show-ResAvantSession {
     param($Resultat)
-    if (-not $Resultat) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Contrôle sans résultat : voir le journal.' -Niveau 3; return }
+    if (-not $Resultat) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Vérification sans résultat. Relancez-la ; si cela recommence, lancez l’’autotest (onglet Maintenance) et envoyez son rapport.' -Niveau 3; return }
     $nl = [Environment]::NewLine
     $niveau = 0
     $l = New-Object System.Collections.ArrayList
@@ -625,10 +638,10 @@ function Show-ResAvantSession {
     [void]$l.Add('À faire aussi :')
     [void]$l.Add('- Application Xbox : ses téléchargements de jeux passent en principe par l''optimisation de la distribution (ligne 1, à valider) ; vérifiez sa file de téléchargements.')
     [void]$l.Add('- Console Xbox : suspendez ses téléchargements (une option Insider permet de les poursuivre pendant un flux).')
-    [void]$l.Add('- Puis « Préparer une session de jeu » et un test de connexion (onglet Test de connexion).')
+    [void]$l.Add('- Puis « Préparer une partie » et « Vérifier ma connexion » (sous-onglet Ma connexion).')
     $script:UI.TxtResAvantSession.Text = ($l -join $nl)
-    if ($niveau -eq 0) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Bon : aucun trafic de fond notable détecté.' -Niveau 0 }
-    else { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'À voir : du trafic de fond peut gêner le flux (détail ci-dessous).' -Niveau 1 }
+    if ($niveau -eq 0) { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'Bon : aucun téléchargement notable en cours.' -Niveau 0 }
+    else { Set-ResVoyant -Controle $script:UI.TxtResAvantVerdict -Texte 'À voir : un téléchargement peut gêner le jeu en ligne. Détail et conseils ci-dessous.' -Niveau 1 }
     Write-Journal ('Avant une session de streaming : ' + $script:UI.TxtResAvantVerdict.Text)
 }
 

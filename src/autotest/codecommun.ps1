@@ -579,7 +579,7 @@ function Get-AutoTests {
         $s = Get-EtatSession
         Add-AutoLigne $AutoR ('Mémoire disponible {0} ; processus {1} ; charge du processeur {2} %' -f (Format-AutoMo $s.DisponibleMo), $s.Processus, (Format-AutoValeur $s.ChargeCpu))
         if ([int]$s.Processus -le 0) { Set-AutoStatut $AutoR 'Échec'; Add-AutoLigne $AutoR 'Liste des processus non lue.' }
-        if ($null -eq $s.ChargeCpu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Charge du processeur non lue (Win32_PerfFormattedData_PerfOS_Processor) : bilan de « Préparer une session de jeu » incomplet.' }
+        if ($null -eq $s.ChargeCpu) { Set-AutoStatut $AutoR 'Avertissement'; Add-AutoLigne $AutoR 'Charge du processeur non lue (Win32_PerfFormattedData_PerfOS_Processor) : bilan de « Préparer une partie » incomplet.' }
     }
 
     Add-AutoTest $liste 'B3' 'Base' 'Sécurité : VBS, intégrité de la mémoire, Secure Boot, TPM (Get-EtatSecuriteJeu)' 150 $false {

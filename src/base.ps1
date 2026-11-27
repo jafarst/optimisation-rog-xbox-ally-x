@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
     Optimiseur PC pour Windows 11
-    Version 1.5 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
+    Version 1.6 - novembre 2026 (profil console ROG Xbox Ally X : bilan, mode Xbox, jeux, mesure, réseau et jeu
     en nuage, ventilation, batterie, AMD)
 
     Interface graphique WPF en Windows PowerShell 5.1 (fourni avec Windows 11, aucune installation).
@@ -185,6 +185,18 @@ namespace OptimiseurPC
             IntPtr h = GetConsoleWindow();
             if (h != IntPtr.Zero) { ShowWindow(h, 0); }
         }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribut, ref int valeur, int taille);
+
+        // Barre de titre sombre : attribut DWMWA_USE_IMMERSIVE_DARK_MODE (20), valeur BOOL TRUE
+        // (documentation Microsoft « Support Dark and Light themes in Win32 apps »). Renvoie le code HRESULT (0 = reussi).
+        public static int BarreTitreSombre(IntPtr hwnd)
+        {
+            int vrai = 1;
+            try { return DwmSetWindowAttribute(hwnd, 20, ref vrai, 4); }
+            catch (Exception) { return -1; }
+        }
     }
 }
 '@
@@ -197,11 +209,77 @@ if (-not ('OptimiseurPC.Item' -as [type])) {
 # =============================================================================
 # 2. Variables globales
 # =============================================================================
-$script:AppVersion = '1.5'
+$script:AppVersion = '1.6'
+
+# ---------- Thème sombre : couleurs nommées ----------
+# Contrat commun à tous les modules : aucune couleur écrite en dur. En XAML : {StaticResource Pinceau<Nom>} ;
+# dans le code : Get-Pinceau '<Nom>' (pinceau) ou $script:Couleurs.<Nom> (texte « #RRGGBB »).
+# Les mêmes valeurs sont déclarées en tête de Window.Resources (Pinceau<Nom>) : les garder identiques.
+$script:Couleurs = @{
+    Fond            = '#15171C'
+    Panneau         = '#101216'
+    Carte           = '#1F232B'
+    CarteSurvol     = '#272C36'
+    Bordure         = '#303644'
+    Saisie          = '#12151A'
+    Texte           = '#E8EAED'
+    TexteSecondaire = '#A7AFBD'
+    TexteDiscret    = '#7D8594'
+    Accent          = '#2BD67B'
+    AccentSurvol    = '#4BE393'
+    AccentPresse    = '#1FA463'
+    TexteSurAccent  = '#0B140F'
+    Ok              = '#3DDC84'
+    Attention       = '#F5B041'
+    Alerte          = '#FF6B6B'
+    Info            = '#60A5FA'
+    # Teintes transparentes (14 %) de l'accent et de l'alerte (#AARRGGBB) : sélection, survol des actions risquées
+    AccentDoux      = '#242BD67B'
+    AlerteDoux      = '#24FF6B6B'
+}
 $script:DossierDonnees = Join-Path $env:ProgramData 'OptimiseurPC'
 if (-not (Test-Path -LiteralPath $script:DossierDonnees)) {
     New-Item -ItemType Directory -Path $script:DossierDonnees -Force | Out-Null
 }
+
+# ---------- Navigation (version 1.6) : mode simple / avancé, accueil, aide ----------
+# Choix d'affichage mémorisé (mode simple ou avancé), relu au démarrage
+$script:FichierPreferences = Join-Path $script:DossierDonnees 'preferences_affichage.json'
+$script:ModeAffichage = 'Simple'
+# Guide de l'utilisateur, livré à côté du script (OptimiseurPC.ps1 et LISEZMOI.txt dans le même dossier)
+$script:CheminGuide = ''
+if ($PSCommandPath) { $script:CheminGuide = Join-Path (Split-Path -Parent $PSCommandPath) 'LISEZMOI.txt' }
+# Icônes du menu latéral : glyphes Segoe Fluent Icons (repli Segoe MDL2 Assets), codes relevés sur Microsoft Learn
+# (« Segoe Fluent Icons font ») ; posés dans le Tag de chaque onglet principal au démarrage (voir src/NOTES_THEME.md)
+$script:IconesOnglets = [ordered]@{
+    OngletAccueil     = 0xE80F   # Home
+    OngletTableau     = 0xECA5   # Tiles
+    OngletBilan       = 0xE95E   # Health
+    OngletConsole     = 0xE967   # GameConsole
+    OngletJeux        = 0xE7FC   # Game
+    OngletMesure      = 0xEC4A   # SpeedHigh
+    OngletReseau      = 0xE701   # Wifi
+    OngletNettoyage   = 0xEA99   # Broom
+    OngletMemoire     = 0xEEA1   # CPU (pas de glyphe « mémoire » dans la police)
+    OngletDemarrage   = 0xE7E8   # PowerButton
+    OngletLogiciels   = 0xE71D   # AllApps
+    OngletMaintenance = 0xE90F   # Repair
+    OngletAide        = 0xE897   # Help
+}
+$script:IconeOngletParDefaut = 0xE7C3   # Page : onglet principal ajouté par un module sans icône déclarée
+# Écran d'accueil : seuils des « points à regarder » [déduction, non publiés ; à valider sur la console]
+$script:AccueilSeuils = @{
+    BatterieFaiblePct    = 20    # batterie sur secteur non branché, en dessous : point à regarder
+    DisqueLibreMinGo     = 15    # place libre minimale sur le disque système
+    JoursSansRedemarrage = 7     # même conseil que le tableau de bord
+    WifiQualiteBonne     = 80    # qualité du signal (0-100 %, échelle Microsoft) : « très bon » au-delà
+    WifiQualiteCorrecte  = 80    # « bon » au-delà (mêmes seuils que la page Réseau : $script:WifiSeuilsSignal)
+    WifiQualiteFaible    = 60    # « moyen » au-delà, « faible » en dessous (point à regarder)
+    RelectureSecondes    = 60    # retour sur l'accueil : relecture si la dernière a plus de 60 s
+}
+$script:AccueilDerniereLecture = [datetime]::MinValue
+$script:AccueilLectureEnAttente = $false
+$script:CleDemarrageSeance = ''
 $script:FichierJournal = Join-Path $script:DossierDonnees ('journal_{0:yyyy-MM}.log' -f (Get-Date))
 $script:FichierSauvegardeServices = Join-Path $script:DossierDonnees 'sauvegarde_services.json'
 $script:CleConfidentialite = 'HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
@@ -940,6 +1018,87 @@ function Set-SecuriteJeu {
     Write-Log 'Redémarrez la console pour appliquer le changement.'
 }
 
+# État simple de la console pour l'écran d'accueil (lecture seule, tâche de fond) : batterie, Wi-Fi, place libre,
+# durée depuis le dernier démarrage, redémarrage en attente. Données simples uniquement (transmises par $Sync).
+function Get-EtatAccueil {
+    $e = @{ Batterie = $null; Wifi = $null; AutreReseau = $false; Disque = $null; JoursAllume = $null; RedemarrageEnAttente = $false }
+    # Batterie : fonction du module console si elle existe, sinon état d'alimentation de Windows
+    try {
+        if (Get-Command -Name 'Get-BatEtat' -CommandType Function -ErrorAction SilentlyContinue) {
+            $b = Get-BatEtat
+            $e.Batterie = @{ Presente = $b.Presente; Secteur = $b.Secteur; EnCharge = $b.EnCharge; Pourcentage = $b.Pourcentage }
+        } else {
+            Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+            $alim = [System.Windows.Forms.SystemInformation]::PowerStatus
+            $b = @{ Presente = $null; Secteur = $null; EnCharge = $null; Pourcentage = $null }
+            $indicateurs = [int]$alim.BatteryChargeStatus
+            # 255 = inconnu ; 128 = aucune batterie ; 8 = en charge
+            if ($indicateurs -ne 255) {
+                $b.Presente = (($indicateurs -band 128) -eq 0)
+                if ($b.Presente) { $b.EnCharge = (($indicateurs -band 8) -ne 0) }
+            }
+            if ([string]$alim.PowerLineStatus -eq 'Online') { $b.Secteur = $true } elseif ([string]$alim.PowerLineStatus -eq 'Offline') { $b.Secteur = $false }
+            $part = [double]$alim.BatteryLifePercent
+            if ($b.Presente -and ($part -ge 0) -and ($part -le 1)) { $b.Pourcentage = [int][math]::Round($part * 100) }
+            $e.Batterie = $b
+        }
+    } catch { Write-Log ('Accueil : batterie non lue (' + $_.Exception.Message + ').') }
+    # Wi-Fi : API Wi-Fi native du module réseau si elle est compilée, sinon cartes réseau vues par .NET (sans qualité)
+    $w = @{ Carte = $false; Connecte = $null; Qualite = -1; Reseau = ''; Source = '' }
+    $type = 'OptimiseurPC.WifiNatif' -as [type]
+    if ($type) {
+        try {
+            $l = $type::Lire()
+            if ([int]$l.Code -eq 0) {
+                $w.Source = 'API Wi-Fi'
+                $interfaces = @($l.Interfaces)
+                if ($interfaces.Count -gt 0) { $w.Carte = $true; $w.Connecte = $false }
+                foreach ($i in $interfaces) {
+                    # EtatInterface 1 = connectée (wlan_interface_state_connected)
+                    if ([int]$i.EtatInterface -ne 1) { continue }
+                    $w.Connecte = $true
+                    if ([int]$i.CodeConnexion -eq 0) { $w.Qualite = [int]$i.QualiteSignal; $w.Reseau = [string]$i.Ssid }
+                    elseif ([int]$i.CodeTempsReel -eq 0) { $w.Qualite = [int]$i.TempsReelQualite }
+                    break
+                }
+            }
+        } catch { Write-Log ('Accueil : lecture native du Wi-Fi impossible (' + $_.Exception.Message + ').') }
+    }
+    if (-not $w.Source) {
+        try {
+            foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+                if ($ni.NetworkInterfaceType -ne [System.Net.NetworkInformation.NetworkInterfaceType]::Wireless80211) { continue }
+                $w.Carte = $true
+                if ($ni.OperationalStatus -eq [System.Net.NetworkInformation.OperationalStatus]::Up) { $w.Connecte = $true }
+                elseif ($null -eq $w.Connecte) { $w.Connecte = $false }
+            }
+            $w.Source = '.NET'
+        } catch { }
+    }
+    $e.Wifi = $w
+    # Autre connexion active (câble sur une station d'accueil, par exemple) : évite une fausse alerte « pas de Wi-Fi »
+    try {
+        $e.AutreReseau = $false
+        foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+            if ($ni.OperationalStatus -ne [System.Net.NetworkInformation.OperationalStatus]::Up) { continue }
+            if (@([System.Net.NetworkInformation.NetworkInterfaceType]::Ethernet, [System.Net.NetworkInformation.NetworkInterfaceType]::GigabitEthernet, [System.Net.NetworkInformation.NetworkInterfaceType]::FastEthernetT) -notcontains $ni.NetworkInterfaceType) { continue }
+            if (([string]$ni.Description + ' ' + [string]$ni.Name) -match '(?i)virtual|hyper-v|vpn|tap-|wintun|wireguard|vethernet|loopback|bluetooth') { continue }
+            $e.AutreReseau = $true
+            break
+        }
+    } catch { }
+    # Place libre sur le disque système
+    try {
+        $d = New-Object System.IO.DriveInfo ($env:SystemDrive)
+        if ($d.IsReady) { $e.Disque = @{ Lecteur = [string]$env:SystemDrive; Libre = [double]$d.AvailableFreeSpace; Total = [double]$d.TotalSize } }
+    } catch { }
+    # Durée depuis le dernier démarrage et redémarrage demandé par une mise à jour
+    try { $e.JoursAllume = [double]((Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime).TotalDays } catch { }
+    if ((Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
+        (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) { $e.RedemarrageEnAttente = $true }
+    return $e
+}
+
 #@@CODECOMMUN@@
 '@
 
@@ -1337,140 +1496,1190 @@ $script:ProcessusProteges = @(
 $Xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Optimiseur PC - Windows 11" Height="800" Width="1140" MinHeight="620" MinWidth="960"
-        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="#F3F4F6">
+        Title="Optimiseur Xbox Ally X" Height="800" Width="1200" MinHeight="620" MinWidth="960"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+        Background="{DynamicResource PinceauFond}" Foreground="{DynamicResource PinceauTexte}">
     <Window.Resources>
+        <!-- ===== Thème sombre : couleurs nommées (mêmes valeurs que $script:Couleurs) ===== -->
+        <SolidColorBrush x:Key="PinceauFond" Color="#15171C"/>
+        <SolidColorBrush x:Key="PinceauPanneau" Color="#101216"/>
+        <SolidColorBrush x:Key="PinceauCarte" Color="#1F232B"/>
+        <SolidColorBrush x:Key="PinceauCarteSurvol" Color="#272C36"/>
+        <SolidColorBrush x:Key="PinceauBordure" Color="#303644"/>
+        <SolidColorBrush x:Key="PinceauSaisie" Color="#12151A"/>
+        <SolidColorBrush x:Key="PinceauTexte" Color="#E8EAED"/>
+        <SolidColorBrush x:Key="PinceauTexteSecondaire" Color="#A7AFBD"/>
+        <SolidColorBrush x:Key="PinceauTexteDiscret" Color="#7D8594"/>
+        <SolidColorBrush x:Key="PinceauAccent" Color="#2BD67B"/>
+        <SolidColorBrush x:Key="PinceauAccentSurvol" Color="#4BE393"/>
+        <SolidColorBrush x:Key="PinceauAccentPresse" Color="#1FA463"/>
+        <SolidColorBrush x:Key="PinceauTexteSurAccent" Color="#0B140F"/>
+        <SolidColorBrush x:Key="PinceauOk" Color="#3DDC84"/>
+        <SolidColorBrush x:Key="PinceauAttention" Color="#F5B041"/>
+        <SolidColorBrush x:Key="PinceauAlerte" Color="#FF6B6B"/>
+        <SolidColorBrush x:Key="PinceauInfo" Color="#60A5FA"/>
+        <!-- Teintes transparentes (14 %) de l'accent et de l'alerte : sélection, survol des actions risquées -->
+        <SolidColorBrush x:Key="PinceauAccentDoux" Color="#242BD67B"/>
+        <SolidColorBrush x:Key="PinceauAlerteDoux" Color="#24FF6B6B"/>
+
+        <!-- ===== Repère de focus : affiché par Windows seulement à la navigation au clavier ou à la manette ===== -->
+        <Style x:Key="FocusClavier">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-3" RadiusX="10" RadiusY="10" StrokeThickness="2" Stroke="{StaticResource PinceauAccentSurvol}" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Boutons : arrondis, 40 points de haut au moins (doigt) ===== -->
         <Style TargetType="Button">
-            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,8"/>
             <Setter Property="Margin" Value="0,0,8,8"/>
             <Setter Property="MinWidth" Value="110"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#C7CBD1"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BoutonCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
+                            <ContentPresenter x:Name="BoutonContenu" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
+        <!-- Action principale : une seule par carte, vert et texte sombre -->
         <Style x:Key="BoutonPrincipal" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#1F6FEB"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#1A5FCC"/>
+            <Setter Property="Background" Value="{StaticResource PinceauAccent}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteSurAccent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauAccentSurvol}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource PinceauAccentSurvol}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauAccentPresse}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource PinceauAccentPresse}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
+        <!-- Action secondaire : contour discret -->
+        <Style x:Key="BoutonSecondaire" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource PinceauTexteDiscret}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Action risquée : contour et texte rouge doux -->
         <Style x:Key="BoutonAttention" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Foreground" Value="#B42318"/>
-            <Setter Property="BorderBrush" Value="#F1AEA9"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauAlerte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauAlerte}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauAlerteDoux}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauAlerteDoux}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
-        <Style TargetType="TabItem">
+        <!-- Bascule « Mode simple / Mode avancé » : le segment actif porte Tag="Actif" (posé par le code) -->
+        <Style x:Key="BoutonSegment" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteSecondaire}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="14,6"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                    <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="Actif">
+                    <Setter Property="Background" Value="{StaticResource PinceauAccent}"/>
+                    <Setter Property="Foreground" Value="{StaticResource PinceauTexteSurAccent}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
+        <!-- Bouton rond du bandeau (aide « ? ») -->
+        <Style x:Key="BoutonRond" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RondCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="20" SnapsToDevicePixels="True">
+                            <ContentPresenter x:Name="RondContenu" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Grande tuile de l'accueil et de l'aide (icône, titre court, une phrase) -->
+        <Style x:Key="Tuile" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+            <Setter Property="MinHeight" Value="112"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="TuileCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" SnapsToDevicePixels="True">
+                            <ContentPresenter x:Name="TuileContenu" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== Textes ===== -->
         <Style x:Key="Titre" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+        </Style>
+        <Style x:Key="SousTitre" TargetType="TextBlock">
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-            <Setter Property="Foreground" Value="#111827"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,4,0,6"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
         </Style>
         <Style x:Key="Note" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#4B5563"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteSecondaire}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="21"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="TexteDiscret" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteDiscret}"/>
         </Style>
         <Style x:Key="TexteRetour" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="2,3"/>
         </Style>
+        <!-- Police d'icônes : Segoe Fluent Icons (Windows 11), repli Segoe MDL2 Assets -->
+        <Style x:Key="Icone" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="TuileIcone" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauAccent}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="TuileTitre" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="TuileTexte" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteSecondaire}"/>
+        </Style>
+
+        <!-- ===== Cartes et encadrés ===== -->
         <Style x:Key="Carte" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#E5E7EB"/>
+            <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="16"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18,16"/>
             <Setter Property="Margin" Value="0,0,12,12"/>
         </Style>
+        <!-- Encadré « En bref » en tête de chaque page : 1 à 2 phrases simples et l'action principale -->
+        <Style x:Key="EnBref" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+            <Setter Property="BorderThickness" Value="4,0,0,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+        </Style>
+
+        <!-- ===== Cases à cocher et boutons radio ===== -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="CaseCadre" Width="22" Height="22" CornerRadius="5" BorderThickness="2" Background="{StaticResource PinceauSaisie}" BorderBrush="{StaticResource PinceauTexteDiscret}" VerticalAlignment="Center">
+                                <Grid>
+                                    <Path x:Name="CaseCoche" Data="M 3.5 9 L 7.5 13 L 14.5 5" Stroke="{StaticResource PinceauTexteSurAccent}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+                                    <Border x:Name="CaseIndeterminee" Width="10" Height="3" CornerRadius="1" Background="{StaticResource PinceauTexteSurAccent}" Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+                            <ContentPresenter x:Name="CaseTexte" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="HasContent" Value="False">
+                                <Setter TargetName="CaseTexte" Property="Margin" Value="0"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CaseCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CaseCadre" Property="Background" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="CaseCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="CaseCoche" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="{x:Null}">
+                                <Setter TargetName="CaseCadre" Property="Background" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="CaseCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="CaseIndeterminee" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="22" Height="22" VerticalAlignment="Center">
+                                <Ellipse x:Name="RadioCercle" StrokeThickness="2" Fill="{StaticResource PinceauSaisie}" Stroke="{StaticResource PinceauTexteDiscret}"/>
+                                <Ellipse x:Name="RadioPoint" Width="10" Height="10" Fill="{StaticResource PinceauAccent}" Visibility="Collapsed"/>
+                            </Grid>
+                            <ContentPresenter x:Name="RadioTexte" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RadioCercle" Property="Stroke" Value="{StaticResource PinceauAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="RadioCercle" Property="Stroke" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="RadioPoint" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Zones de saisie ===== -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource PinceauSaisie}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CaretBrush" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource PinceauAccent}"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="None"/>
+            <Setter Property="AllowDrop" Value="True"/>
+            <Setter Property="ScrollViewer.PanningMode" Value="VerticalFirst"/>
+            <Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="SaisieCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SaisieCadre" Property="BorderBrush" Value="{StaticResource PinceauTexteDiscret}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="SaisieCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="SaisieCadre" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Barres de défilement fines et défilement au doigt ===== -->
+        <Style x:Key="ZoneDefilement" TargetType="RepeatButton">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PouceDefilement" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="3" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauTexteDiscret}"/>
+                </Trigger>
+                <Trigger Property="IsDragging" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauTexteSecondaire}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Un seul modèle pour les deux orientations (le nom PART_Track ne peut figurer qu'une fois dans la fenêtre) -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="MinWidth" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border x:Name="BarreFond" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                            <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton x:Name="BarreAvant" Style="{StaticResource ZoneDefilement}" Command="{x:Static ScrollBar.PageLeftCommand}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb x:Name="BarrePouce" Style="{StaticResource PouceDefilement}" Margin="2,3"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton x:Name="BarreApres" Style="{StaticResource ZoneDefilement}" Command="{x:Static ScrollBar.PageRightCommand}"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Vertical">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="True"/>
+                                <Setter TargetName="BarreAvant" Property="Command" Value="{x:Static ScrollBar.PageUpCommand}"/>
+                                <Setter TargetName="BarreApres" Property="Command" Value="{x:Static ScrollBar.PageDownCommand}"/>
+                                <Setter TargetName="BarrePouce" Property="Margin" Value="3,2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="12"/>
+                    <Setter Property="MinHeight" Value="12"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Défilement au doigt (PanningMode) ; coin entre les deux barres transparent -->
+        <Style TargetType="ScrollViewer">
+            <Setter Property="PanningMode" Value="VerticalFirst"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid x:Name="DefilementGrille" Background="{TemplateBinding Background}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Column="0" Grid.Row="0" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Grid.Row="0" Cursor="Arrow" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                            <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="0" Grid.Row="1" Cursor="Arrow" Orientation="Horizontal" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}" Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Listes déroulantes ===== -->
+        <ControlTemplate x:Key="ModeleBoutonListe" TargetType="ToggleButton">
+            <Border x:Name="ListeBoutonCadre" Background="{StaticResource PinceauSaisie}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="36"/>
+                    </Grid.ColumnDefinitions>
+                    <Path x:Name="ListeFleche" Grid.Column="1" Data="M 0 0 L 5 5 L 10 0" Stroke="{StaticResource PinceauTexteSecondaire}" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="ListeBoutonCadre" Property="BorderBrush" Value="{StaticResource PinceauTexteDiscret}"/>
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="ListeBoutonCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                    <Setter TargetName="ListeFleche" Property="Stroke" Value="{StaticResource PinceauAccent}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="Background" Value="{StaticResource PinceauSaisie}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="12,6,40,6"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ListeBouton" Template="{StaticResource ModeleBoutonListe}" Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+                            <TextBox x:Name="PART_EditableTextBox" Style="{x:Null}" Visibility="Hidden" Margin="8,4,38,4" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="{TemplateBinding Foreground}" CaretBrush="{StaticResource PinceauTexte}" SelectionBrush="{StaticResource PinceauAccent}" Focusable="True" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border x:Name="ListeDeroulante" Margin="0,4,0,0" Padding="4" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="{StaticResource PinceauCarteSurvol}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
+                                    <ScrollViewer SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="ListeDeroulante" Property="MinHeight" Value="60"/>
+                            </Trigger>
+                            <Trigger Property="IsGrouping" Value="True">
+                                <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+                            </Trigger>
+                            <Trigger Property="IsEditable" Value="True">
+                                <Setter Property="IsTabStop" Value="False"/>
+                                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ElementListeFond" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ElementListeFond" Property="Background" Value="{StaticResource PinceauAccentDoux}"/>
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ElementListeFond" Property="Background" Value="{StaticResource PinceauBordure}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Onglets =====
+             Un seul modèle de TabControl : en haut (sous-onglets en pastilles, style implicite) ou à gauche (menu latéral,
+             style MenuLateral du TabControl principal). Tag="Simple" sur le TabControl masque le menu (mode simple).
+             Les couleurs des en-têtes sont posées sur le ContentPresenter de l'en-tête (TextElement), jamais sur le TabItem :
+             une couleur posée sur le TabItem serait héritée par tout le contenu de la page. -->
+        <Style TargetType="TabItem">
+            <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="PastilleCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="20" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}" SnapsToDevicePixels="True">
+                            <ContentPresenter x:Name="PastilleTexte" ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" TextElement.FontSize="14" TextElement.Foreground="{StaticResource PinceauTexteSecondaire}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PastilleCadre" Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                                <Setter TargetName="PastilleTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexte}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="PastilleCadre" Property="Background" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="PastilleCadre" Property="BorderBrush" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="PastilleTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexteSurAccent}"/>
+                                <Setter TargetName="PastilleTexte" Property="TextElement.FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="PastilleCadre" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid x:Name="OngletsRacine" KeyboardNavigation.TabNavigation="Local" SnapsToDevicePixels="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="OngletsColonne0" Width="*"/>
+                                <ColumnDefinition x:Name="OngletsColonne1" Width="0"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition x:Name="OngletsLigne0" Height="Auto"/>
+                                <RowDefinition x:Name="OngletsLigne1" Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border x:Name="OngletsMenu" Grid.Column="0" Grid.Row="0" Background="Transparent" Margin="0,0,0,6">
+                                <ScrollViewer x:Name="OngletsDefilement" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                                    <WrapPanel x:Name="OngletsEntetes" IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.TabIndex="1"/>
+                                </ScrollViewer>
+                            </Border>
+                            <Border x:Name="OngletsContenu" Grid.Column="0" Grid.Row="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabIndex="2">
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="TabStripPlacement" Value="Left">
+                                <Setter TargetName="OngletsMenu" Property="Grid.Row" Value="0"/>
+                                <Setter TargetName="OngletsMenu" Property="Grid.Column" Value="0"/>
+                                <Setter TargetName="OngletsContenu" Property="Grid.Row" Value="0"/>
+                                <Setter TargetName="OngletsContenu" Property="Grid.Column" Value="1"/>
+                                <Setter TargetName="OngletsColonne0" Property="Width" Value="Auto"/>
+                                <Setter TargetName="OngletsColonne1" Property="Width" Value="*"/>
+                                <Setter TargetName="OngletsLigne0" Property="Height" Value="*"/>
+                                <Setter TargetName="OngletsLigne1" Property="Height" Value="0"/>
+                                <Setter TargetName="OngletsMenu" Property="Width" Value="232"/>
+                                <Setter TargetName="OngletsMenu" Property="Margin" Value="0"/>
+                                <Setter TargetName="OngletsMenu" Property="Padding" Value="8,8,4,8"/>
+                                <Setter TargetName="OngletsMenu" Property="Background" Value="{StaticResource PinceauPanneau}"/>
+                                <Setter TargetName="OngletsMenu" Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+                                <Setter TargetName="OngletsMenu" Property="BorderThickness" Value="0,0,1,0"/>
+                                <Setter TargetName="OngletsDefilement" Property="VerticalScrollBarVisibility" Value="Auto"/>
+                                <Setter TargetName="OngletsEntetes" Property="Orientation" Value="Vertical"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Simple">
+                                <Setter TargetName="OngletsMenu" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Entrée du menu latéral : icône (Tag du TabItem, glyphe Segoe Fluent Icons) + libellé -->
+        <Style x:Key="EntreeMenu" TargetType="TabItem">
+            <!-- 13 entrées de 44 points tiennent dans les 720 points de hauteur de la console (sinon le menu défile) -->
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinWidth" Value="204"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusClavier}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="MenuCadre" Background="Transparent" CornerRadius="8" MinHeight="{TemplateBinding MinHeight}" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="42"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="MenuLisere" Grid.Column="0" Width="4" Height="20" CornerRadius="2" Background="{StaticResource PinceauAccent}" VerticalAlignment="Center" Visibility="Hidden"/>
+                                <TextBlock x:Name="MenuIcone" Grid.Column="1" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource PinceauTexteSecondaire}"/>
+                                <ContentPresenter x:Name="MenuTexte" Grid.Column="2" ContentSource="Header" VerticalAlignment="Center" Margin="2,0,10,0" RecognizesAccessKey="True" TextElement.FontSize="14" TextElement.Foreground="{StaticResource PinceauTexteSecondaire}"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="MenuCadre" Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                                <Setter TargetName="MenuIcone" Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+                                <Setter TargetName="MenuTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexte}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="MenuCadre" Property="Background" Value="{StaticResource PinceauAccentDoux}"/>
+                                <Setter TargetName="MenuLisere" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="MenuIcone" Property="Foreground" Value="{StaticResource PinceauAccent}"/>
+                                <Setter TargetName="MenuTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexte}"/>
+                                <Setter TargetName="MenuTexte" Property="TextElement.FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="MenuCadre" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- TabControl principal (x:Name="Onglets") : menu latéral sombre -->
+        <Style x:Key="MenuLateral" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+            <Setter Property="TabStripPlacement" Value="Left"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource EntreeMenu}"/>
+            <Setter Property="Padding" Value="8,8,4,0"/>
+        </Style>
+
+        <!-- ===== Grilles (DataGrid) ===== -->
         <Style TargetType="DataGrid">
             <Setter Property="AutoGenerateColumns" Value="False"/>
             <Setter Property="CanUserAddRows" Value="False"/>
             <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
             <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
             <Setter Property="SelectionMode" Value="Extended"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="HorizontalGridLinesBrush" Value="#EEF0F3"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="RowBackground" Value="White"/>
-            <Setter Property="AlternatingRowBackground" Value="#F9FAFB"/>
-            <Setter Property="BorderBrush" Value="#E5E7EB"/>
-            <Setter Property="MinRowHeight" Value="26"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="VerticalGridLinesBrush" Value="Transparent"/>
+            <Setter Property="Background" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PinceauCarte}"/>
+            <Setter Property="AlternatingRowBackground" Value="{StaticResource PinceauCarteSurvol}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="MinRowHeight" Value="40"/>
         </Style>
+        <Style x:Key="PoigneeColonne" TargetType="Thumb">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="SizeWE"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PinceauPanneau}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexteSecondaire}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Grid>
+                            <Border x:Name="EnteteColonneCadre" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                    <Path x:Name="EnteteTriHaut" Grid.Column="1" Data="M 0 5 L 4 0 L 8 5" Stroke="{StaticResource PinceauAccent}" StrokeThickness="1.5" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                    <Path x:Name="EnteteTriBas" Grid.Column="1" Data="M 0 0 L 4 5 L 8 0" Stroke="{StaticResource PinceauAccent}" StrokeThickness="1.5" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </Grid>
+                            </Border>
+                            <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Style="{StaticResource PoigneeColonne}"/>
+                            <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Style="{StaticResource PoigneeColonne}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="EnteteColonneCadre" Property="Background" Value="{StaticResource PinceauCarte}"/>
+                            </Trigger>
+                            <Trigger Property="SortDirection" Value="Ascending">
+                                <Setter TargetName="EnteteTriHaut" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="SortDirection" Value="Descending">
+                                <Setter TargetName="EnteteTriBas" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauAccentDoux}"/>
+                    <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== Divers : progression, séparateur, info-bulle ===== -->
+        <!-- Modèle Windows conservé (il relie déjà fond, bordure et couleur de remplissage) : seules les couleurs changent -->
+        <Style TargetType="ProgressBar">
+            <Setter Property="Foreground" Value="{StaticResource PinceauAccent}"/>
+            <Setter Property="Background" Value="{StaticResource PinceauSaisie}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style TargetType="GridSplitter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PinceauBordure}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="MaxWidth" Value="420"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter>
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Détails techniques, sources et options expertes : repliés sous « Pour aller plus loin » ===== -->
+        <Style x:Key="Details" TargetType="Expander">
+            <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+            <Setter Property="Margin" Value="0,4,0,8"/>
+            <Setter Property="Padding" Value="4,6,4,4"/>
+            <Setter Property="IsExpanded" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton x:Name="DetailsEntete" DockPanel.Dock="Top" MinHeight="44" Cursor="Hand" FocusVisualStyle="{StaticResource FocusClavier}" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="DetailsEnteteFond" Background="Transparent" CornerRadius="8" Padding="8,4" SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="24"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="DetailsFlecheDroite" Data="M 0 0 L 5 5 L 0 10" Stroke="{StaticResource PinceauAccent}" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                                                <Path x:Name="DetailsFlecheBas" Data="M 0 0 L 5 5 L 10 0" Stroke="{StaticResource PinceauAccent}" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                <ContentPresenter x:Name="DetailsEnteteTexte" Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True" TextElement.FontWeight="SemiBold" TextElement.Foreground="{StaticResource PinceauTexteSecondaire}">
+                                                    <ContentPresenter.Resources>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                                        </Style>
+                                                    </ContentPresenter.Resources>
+                                                </ContentPresenter>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="DetailsEnteteFond" Property="Background" Value="{StaticResource PinceauCarteSurvol}"/>
+                                                <Setter TargetName="DetailsEnteteTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexte}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="DetailsFlecheDroite" Property="Visibility" Value="Collapsed"/>
+                                                <Setter TargetName="DetailsFlecheBas" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="DetailsEnteteTexte" Property="TextElement.Foreground" Value="{StaticResource PinceauTexte}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="DetailsContenu" Margin="{TemplateBinding Padding}" Focusable="False" Visibility="Collapsed"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="DetailsContenu" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Expander" BasedOn="{StaticResource Details}"/>
         <DataTemplate x:Key="ModeleCase">
-            <CheckBox IsChecked="{Binding Selection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <!-- Case étirée sur toute la cellule : zone d'appui plus large au doigt, ligne de 40 points -->
+            <CheckBox IsChecked="{Binding Selection, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinHeight="32"/>
         </DataTemplate>
     </Window.Resources>
-
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#111827" Padding="20,12">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Optimiseur PC" Foreground="White" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtEntete" Foreground="#9CA3AF" Margin="18,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
-        </Border>
-
-        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="14,6">
+        <!-- ===================== BANDEAU SUPÉRIEUR ===================== -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PinceauPanneau}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="0,0,0,1" Padding="16,6">
             <DockPanel>
-                <Button x:Name="BtnAnnuler" DockPanel.Dock="Right" Content="Annuler la tâche" Margin="8,0,0,0" MinWidth="0" Visibility="Collapsed"/>
-                <ProgressBar x:Name="BarProgression" DockPanel.Dock="Right" Width="200" Height="12" Visibility="Hidden"/>
-                <TextBlock x:Name="TxtStatut" Text="Prêt." VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnAccueil" Style="{StaticResource BoutonPrincipal}" MinWidth="0" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Revenir à l’écran d’accueil">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icone}" FontSize="16" Text="&#xE72B;" Margin="0,0,8,0"/>
+                            <TextBlock Text="Accueil" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Background="{StaticResource PinceauSaisie}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="1" CornerRadius="11" Padding="3" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnModeSimple" Style="{StaticResource BoutonSegment}" Content="Mode simple" ToolTip="L’essentiel : l’accueil et ses grandes tuiles"/>
+                            <Button x:Name="BtnModeAvance" Style="{StaticResource BoutonSegment}" Content="Mode avancé" ToolTip="Toutes les pages dans un menu à gauche, et le journal technique"/>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="BtnAideRapide" Style="{StaticResource BoutonRond}" Content="?" Margin="12,0,0,0" ToolTip="Aide"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Icone}" FontSize="24" Text="&#xE990;" Foreground="{StaticResource PinceauAccent}" Margin="0,0,12,0"/>
+                    <TextBlock Text="Optimiseur Xbox Ally X" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtEntete" Style="{StaticResource TexteDiscret}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="14,3,0,0"/>
+                </StackPanel>
             </DockPanel>
         </Border>
 
-        <Grid Margin="12,12,12,8">
+        <!-- ===================== BARRE D'ÉTAT (progression des tâches) ===================== -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource PinceauPanneau}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="0,1,0,0" Padding="14,4">
+            <DockPanel MinHeight="40">
+                <Button x:Name="BtnJournal" DockPanel.Dock="Right" Style="{StaticResource BoutonSecondaire}" Content="Afficher le journal" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Journal technique : le détail de chaque opération"/>
+                <Button x:Name="BtnAnnuler" DockPanel.Dock="Right" Style="{StaticResource BoutonAttention}" Content="Annuler la tâche" Margin="8,0,0,0" MinWidth="0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <ProgressBar x:Name="BarProgression" DockPanel.Dock="Right" Width="200" Height="8" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Hidden"/>
+                <TextBlock x:Name="TxtStatut" Text="Prêt." VerticalAlignment="Center" Foreground="{StaticResource PinceauTexteSecondaire}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="GrillePrincipale">
+            <!-- Lignes 1 et 2 (séparateur et journal technique) : hauteur 0 tant que le journal est masqué -->
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="6"/>
-                <RowDefinition Height="160" MinHeight="60"/>
+                <RowDefinition Height="0"/>
+                <RowDefinition Height="0"/>
             </Grid.RowDefinitions>
 
-            <TabControl x:Name="Onglets" Grid.Row="0" Background="#F3F4F6">
+            <TabControl x:Name="Onglets" Grid.Row="0" Style="{StaticResource MenuLateral}">
+
+                <!-- ===================== ACCUEIL ===================== -->
+                <TabItem x:Name="OngletAccueil" Header="Accueil">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,12,0,12" MaxWidth="1120">
+                            <!-- État de la console en mots simples -->
+                            <Border x:Name="BrdAccueilEtat" Style="{StaticResource EnBref}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="TxtAccueilIcone" Style="{StaticResource Icone}" FontSize="34" Text="&#xE946;" Foreground="{StaticResource PinceauInfo}" VerticalAlignment="Top" Margin="0,2,16,0"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAccueilEtat" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Text="Lecture de l’état de la console…"/>
+                                        <TextBlock x:Name="TxtAccueilConseil" Style="{StaticResource Note}" Margin="0,4,0,0" Text="Quelques secondes : batterie, Wi-Fi et place libre."/>
+                                    </StackPanel>
+                                    <Button x:Name="BtnAccueilActualiser" Grid.Column="2" Style="{StaticResource BoutonSecondaire}" VerticalAlignment="Top" MinWidth="0" Margin="12,0,0,0" ToolTip="Relire l’état de la console">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icone}" FontSize="16" Text="&#xE72C;" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Actualiser" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <UniformGrid Grid.Row="1" Grid.ColumnSpan="3" Columns="3" Margin="0,14,0,0">
+                                        <Border Background="{StaticResource PinceauSaisie}" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TxtAccueilBatterieIcone" Style="{StaticResource Icone}" FontSize="22" Text="&#xE83F;" Foreground="{StaticResource PinceauAccent}" Margin="0,0,12,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Style="{StaticResource TexteDiscret}" Text="Batterie"/>
+                                                    <TextBlock x:Name="TxtAccueilBatterie" FontWeight="SemiBold" TextWrapping="Wrap" Text="…"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <Border Background="{StaticResource PinceauSaisie}" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TxtAccueilWifiIcone" Style="{StaticResource Icone}" FontSize="22" Text="&#xE701;" Foreground="{StaticResource PinceauAccent}" Margin="0,0,12,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Style="{StaticResource TexteDiscret}" Text="Wi-Fi"/>
+                                                    <TextBlock x:Name="TxtAccueilWifi" FontWeight="SemiBold" TextWrapping="Wrap" Text="…"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <Border Background="{StaticResource PinceauSaisie}" CornerRadius="10" Padding="14,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TxtAccueilDisqueIcone" Style="{StaticResource Icone}" FontSize="22" Text="&#xEDA2;" Foreground="{StaticResource PinceauAccent}" Margin="0,0,12,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Style="{StaticResource TexteDiscret}" Text="Place libre (disque système)"/>
+                                                    <TextBlock x:Name="TxtAccueilDisque" FontWeight="SemiBold" TextWrapping="Wrap" Text="…"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </UniformGrid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Six grandes tuiles (3 x 2, ou 2 x 3 si la fenêtre est étroite : voir Update-DispositionTuiles) -->
+                            <TextBlock Style="{StaticResource SousTitre}" Margin="2,2,0,10" Text="Que voulez-vous faire ?"/>
+                            <UniformGrid x:Name="GrilleTuiles" Columns="3" Rows="2">
+                                <Button x:Name="BtnTuileOptimiser" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE945;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Optimiser en un geste"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Supprime les fichiers inutiles et vide les caches. Rien n’est désinstallé."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnTuilePartie" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE768;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Préparer une partie"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Ferme ce qui tourne pour rien en arrière-plan avant de jouer."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnTuileJeux" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE7FC;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Mes jeux"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Vos jeux installés et les bons réglages pour chacun."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnTuileVerifier" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE95E;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Vérifier ma console"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Un bilan clair : ce qui va bien, ce qui est à corriger."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnTuileReseau" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE701;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Wi-Fi et jeu en nuage"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Votre connexion est-elle prête pour jouer en ligne ou en nuage ?"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnTuileAide" Style="{StaticResource Tuile}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE897;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Un souci ? Aide"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Vérifier que tout fonctionne, annuler vos changements, lire le guide."/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+
+                            <!-- Proposé quand « Préparer une partie » a fermé des programmes -->
+                            <Border x:Name="BrdAccueilFinPartie" Style="{StaticResource Carte}" Visibility="Collapsed">
+                                <DockPanel>
+                                    <Button x:Name="BtnAccueilFinPartie" DockPanel.Dock="Right" Content="Fin de partie" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0" VerticalAlignment="Center" Text="Partie terminée ? « Fin de partie » relance les programmes fermés avant de jouer. Sinon, ils reviendront au prochain démarrage."/>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
 
                 <!-- ===================== TABLEAU DE BORD ===================== -->
                 <TabItem x:Name="OngletTableau" Header="Tableau de bord">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="12,12,0,0">
+                        <StackPanel Margin="12,12,0,12">
+                            <Border Style="{StaticResource EnBref}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Tableau de bord"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="L’état de la console en chiffres : système, mémoire et disque. Pour faire le ménage en un geste, lancez l’optimisation rapide."/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnOptimisationRapide" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’optimisation rapide"/>
+                                        <Button x:Name="BtnPreparerSessionTB" Content="Préparer une partie"/>
+                                        <Button x:Name="BtnFinSessionTB" Content="Fin de partie"/>
+                                        <Button x:Name="BtnActualiserTableau" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
+                                    </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin : ce que fait l’optimisation rapide">
+                                        <TextBlock Style="{StaticResource Note}" Text="Elle enchaîne, sans rien désinstaller ni désactiver : point de restauration, suppression des fichiers temporaires et des caches système (Windows Update, optimisation de la distribution, rapports d’erreurs, miniatures), vidage du cache DNS (adresses Internet). La mémoire n’est plus purgée : aucun gain n’est démontré pour les jeux. Les services Windows Update et BITS sont arrêtés puis relancés quelques secondes, sauf si une mise à jour est en cours (le cache est alors ignoré). La corbeille, les caches des navigateurs, le démarrage et les applications ne sont pas modifiés. Le point de restauration ne protège pas les fichiers supprimés."/>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
                             <UniformGrid Columns="3">
                                 <Border Style="{StaticResource Carte}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Titre}" Text="Système"/>
-                                        <TextBlock x:Name="TxtSysteme" TextWrapping="Wrap" LineHeight="20"/>
+                                        <TextBlock x:Name="TxtSysteme" TextWrapping="Wrap" LineHeight="21"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Carte}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Titre}" Text="Mémoire vive (RAM)"/>
-                                        <ProgressBar x:Name="BarRam" Height="14" Maximum="100" Margin="0,0,0,8"/>
-                                        <TextBlock x:Name="TxtRam" TextWrapping="Wrap" LineHeight="20"/>
+                                        <ProgressBar x:Name="BarRam" Height="12" Maximum="100" Margin="0,0,0,10"/>
+                                        <TextBlock x:Name="TxtRam" TextWrapping="Wrap" LineHeight="21"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource Carte}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource Titre}" Text="Disque système"/>
-                                        <ProgressBar x:Name="BarDisque" Height="14" Maximum="100" Margin="0,0,0,8"/>
-                                        <TextBlock x:Name="TxtDisque" TextWrapping="Wrap" LineHeight="20"/>
+                                        <ProgressBar x:Name="BarDisque" Height="12" Maximum="100" Margin="0,0,0,10"/>
+                                        <TextBlock x:Name="TxtDisque" TextWrapping="Wrap" LineHeight="21"/>
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Optimisation rapide"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Enchaîne, sans rien désinstaller ni désactiver : point de restauration, suppression des fichiers temporaires et des caches système (Windows Update, optimisation de la distribution, rapports d’erreurs, miniatures), vidage du cache DNS. La mémoire n’est plus purgée : aucun gain n’est démontré pour les jeux. Les services Windows Update et BITS sont arrêtés puis relancés quelques secondes, sauf si une mise à jour est en cours (le cache est alors ignoré). La corbeille, les caches des navigateurs, le démarrage et les applications ne sont pas modifiés. Le point de restauration ne protège pas les fichiers supprimés."/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnOptimisationRapide" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’optimisation rapide"/>
-                                        <Button x:Name="BtnPreparerSessionTB" Content="Préparer une session de jeu"/>
-                                        <Button x:Name="BtnFinSessionTB" Content="Fin de session"/>
-                                        <Button x:Name="BtnActualiserTableau" Content="Actualiser"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="À savoir"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Windows utilise la mémoire inoccupée comme cache : une RAM bien remplie n’est pas un défaut. Ce cache (mémoire « en attente ») compte dans la mémoire disponible et Windows le rend aussitôt à un jeu qui en a besoin ; le purger n’apporte rien de démontré. Sur cette console, le moyen officiel de rendre de la mémoire aux jeux est le mode Xbox (voir l’onglet Bilan). Le nettoyage du registre n’est volontairement pas proposé : Microsoft ne le prend pas en charge. Les mesures les plus efficaces restent un redémarrage complet régulier (Redémarrer, et non Arrêter), les mises à jour Windows et la limitation des programmes au démarrage."/>
-                                    <TextBlock Style="{StaticResource Note}" Text="En cas de problème : onglet Maintenance, carte « Autotest de l’Optimiseur » : « Lancer l’autotest », puis « Copier le rapport » pour l’envoyer. Aucun réglage n’est modifié pendant l’autotest."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Bon à savoir"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Le plus efficace reste simple : redémarrer régulièrement la console (Redémarrer, pas Arrêter) et installer les mises à jour de Windows."/>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Windows utilise la mémoire inoccupée comme cache : une RAM bien remplie n’est pas un défaut. Ce cache (mémoire « en attente ») compte dans la mémoire disponible et Windows le rend aussitôt à un jeu qui en a besoin ; le purger n’apporte rien de démontré. Sur cette console, le moyen officiel de rendre de la mémoire aux jeux est le mode Xbox (voir la page Bilan). Le nettoyage du registre n’est volontairement pas proposé : Microsoft ne le prend pas en charge. Les mesures les plus efficaces restent un redémarrage complet régulier (Redémarrer, et non Arrêter), les mises à jour Windows et la limitation des programmes au démarrage."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="En cas de problème : page Aide, « Vérifier que tout fonctionne », puis « Copier le rapport » pour l’envoyer. Aucun réglage n’est modifié pendant cette vérification."/>
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1482,54 +2691,25 @@ $Xaml = @'
                 <!-- ===================== CONSOLE ===================== -->
                 <TabItem x:Name="OngletConsole" Header="Console">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="12,12,0,0">
-                            <Border Style="{StaticResource Carte}">
+                        <StackPanel Margin="12,12,0,12">
+                            <Border Style="{StaticResource EnBref}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Appareil"/>
-                                    <TextBlock x:Name="TxtAppareil" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                    <CheckBox x:Name="ChkModeConsole" Content="Profil console ROG Xbox Ally : protège Xbox, Game Bar, Armoury Crate, AMD et vos lanceurs (Steam, Epic, EA, Ubisoft, Battle.net)" Margin="0,0,0,4"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Sur la ROG Xbox Ally, le Command Center d’Armoury Crate est intégré à la Game Bar : la Game Bar, l’application Xbox et Armoury Crate SE ne sont jamais proposés à la suppression dans ce profil."/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Avant de jouer"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Ferme les programmes qui tournent en arrière-plan sans fenêtre ouverte (hors composants protégés, lanceurs de jeux et programmes que vous avez choisi de conserver), puis affiche un bilan avant / après : mémoire disponible, nombre de processus, charge du processeur. La liste est affichée pour confirmation. La mémoire n’est plus purgée : aucun gain n’est démontré pour les jeux. « Fin de session » relance ce qui a été fermé ; sinon tout revient au prochain démarrage. Pour ne jamais fermer un programme : onglet Logiciels, Programmes en cours, « Conserver en session »."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Réglages de la console"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Les réglages propres à la ROG Xbox Ally X. Le plus utile : appliquer les réglages recommandés, qui coupent des tâches de fond inutiles. Chacun peut être annulé."/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnPreparerSession" Style="{StaticResource BoutonPrincipal}" Content="Préparer une session de jeu"/>
-                                        <Button x:Name="BtnFinSession" Content="Fin de session"/>
+                                        <Button x:Name="BtnConsoleRecommandes" Style="{StaticResource BoutonPrincipal}" Content="Appliquer les réglages recommandés"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Ventilation et puissance (mode Manuel d’Armoury Crate)"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Profils pour de longues sessions de jeux AAA, à saisir dans Armoury Crate SE (Paramètres, Mode de fonctionnement, Manuel). Chaque valeur indique sa fiabilité (mesurée, source secondaire ou déduction). Armoury Crate reste maître des réglages : rien n’est écrit dans le matériel par l’Optimiseur."/>
-                                    <TextBox x:Name="TxtProfilsVentilation" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnCopierProfils" Content="Copier les profils"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="AMD Software : réglages graphiques globaux"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Réglages pour la meilleure qualité d’image avec 30 fps minimum, à appliquer dans AMD Software: Adrenalin Edition. Les réglages propres à chaque jeu figurent dans l’onglet Jeux."/>
-                                    <TextBox x:Name="TxtAmdGlobal" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnCopierAmd" Content="Copier les réglages AMD"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Réglages console"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Chaque valeur d’origine est sauvegardée avant modification (C:\ProgramData\OptimiseurPC) et peut être restaurée. Les réglages recommandés sont cochés."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Réglages recommandés, un par un"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Les réglages conseillés sont cochés. La valeur d’origine est gardée avant chaque changement : « Restaurer la sélection » la remet."/>
                                     <DataGrid x:Name="GrilleReglages" Height="260">
                                         <DataGrid.Columns>
-                                            <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
+                                            <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
                                             <DataGridTextColumn Header="Réglage" Binding="{Binding Nom}" IsReadOnly="True" Width="250" ElementStyle="{StaticResource TexteRetour}"/>
-                                            <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="100"/>
+                                            <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="110" ElementStyle="{StaticResource TexteRetour}"/>
                                             <DataGridTextColumn Header="Effet" Binding="{Binding Description}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                             <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" IsReadOnly="True" Width="200" ElementStyle="{StaticResource TexteRetour}"/>
                                         </DataGrid.Columns>
@@ -1537,32 +2717,90 @@ $Xaml = @'
                                     <WrapPanel Margin="0,10,0,0">
                                         <Button x:Name="BtnReglagesAppliquer" Style="{StaticResource BoutonPrincipal}" Content="Appliquer la sélection"/>
                                         <Button x:Name="BtnReglagesRestaurer" Content="Restaurer la sélection"/>
-                                        <Button x:Name="BtnReglagesActualiser" Content="Actualiser"/>
+                                        <Button x:Name="BtnReglagesActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
                                     </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <TextBlock Style="{StaticResource Note}" Text="Chaque valeur d’origine est sauvegardée avant modification (dossier C:\ProgramData\OptimiseurPC) et peut être restaurée ici ou avec « Annuler toutes mes modifications » (page Aide). Certains réglages prennent effet après le redémarrage de l’application concernée ou de la console."/>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Sécurité contre performances (option, avec garde-fous)"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Microsoft indique que « Intégrité de la mémoire » et « Plateforme de machine virtuelle » peuvent réduire les performances en jeu sur certaines configurations, et que les désactiver rend l’appareil plus vulnérable à certaines menaces. Le gain n’est pas mesuré sur cette console : les 8 % souvent cités sont une estimation de presse sur un PC de bureau limité par le processeur ; dans un jeu plafonné à 30 images par seconde, attendez-vous à moins. Réversible ; redémarrage nécessaire dans les deux sens. Conseil : mesurez avant et après sur deux jeux (onglet Mesure), et réactivez la protection hors jeu."/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Anti-triche (état des pages officielles au 26/11/2026) : Battlefield 6 et les Call of Duty récents exigent Secure Boot et le TPM 2.0, que l’Optimiseur ne modifie jamais ; leurs pages ne mentionnent pas l’intégrité de la mémoire. Riot Vanguard (Valorant, League of Legends) peut l’exiger : Riot documente une erreur de restriction quand elle est inactive. Les tournois Fortnite exigent la sécurité basée sur la virtualisation (source secondaire). Si vous jouez à ces titres, laissez la protection activée."/>
-                                    <TextBlock x:Name="TxtEtatSecurite" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="État non vérifié."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Avant de jouer"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Ferme les programmes qui tournent en arrière-plan sans fenêtre, puis affiche un bilan avant / après. « Fin de partie » les relance."/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnVerifierSecurite" Content="Vérifier l’état"/>
-                                        <Button x:Name="BtnDesactiverSecurite" Style="{StaticResource BoutonAttention}" Content="Désactiver pour le jeu"/>
-                                        <Button x:Name="BtnReactiverSecurite" Content="Réactiver la protection"/>
+                                        <Button x:Name="BtnPreparerSession" Style="{StaticResource BoutonPrincipal}" Content="Préparer une partie"/>
+                                        <Button x:Name="BtnFinSession" Content="Fin de partie"/>
                                     </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <TextBlock Style="{StaticResource Note}" Text="Les composants protégés, les lanceurs de jeux et les programmes que vous avez choisi de garder ne sont jamais fermés. La liste est affichée pour confirmation, puis un bilan avant / après : mémoire disponible, nombre de processus, charge du processeur. La mémoire n’est plus purgée : aucun gain n’est démontré pour les jeux. « Fin de partie » relance ce qui a été fermé ; sinon tout revient au prochain démarrage. Pour ne jamais fermer un programme : page Logiciels, Programmes en cours, « Garder pendant les parties »."/>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Ventilation et puissance (mode Manuel d’Armoury Crate)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Les profils de puissance et de ventilation conseillés, à saisir vous-même dans Armoury Crate SE. L’Optimiseur n’écrit rien dans le matériel."/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnCopierProfils" Style="{StaticResource BoutonSecondaire}" Content="Copier les profils"/>
+                                    </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Afficher les profils détaillés">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Profils pour de longues sessions de jeux AAA, à saisir dans Armoury Crate SE (Paramètres, Mode de fonctionnement, Manuel). Chaque valeur indique sa fiabilité (mesurée, source secondaire ou déduction). Armoury Crate reste maître des réglages."/>
+                                            <TextBox x:Name="TxtProfilsVentilation" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,6" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="AMD Software : réglages graphiques globaux"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Les réglages conseillés pour une belle image à 30 images par seconde au moins, à faire dans AMD Software. Les réglages de chaque jeu sont dans la page Jeux."/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnCopierAmd" Style="{StaticResource BoutonSecondaire}" Content="Copier les réglages AMD"/>
+                                    </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Afficher les réglages AMD détaillés">
+                                        <TextBox x:Name="TxtAmdGlobal" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,6" MaxHeight="460" VerticalScrollBarVisibility="Auto"/>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Titre}" Text="Réglages à faire dans Armoury Crate et Windows"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Ces réglages relèvent d’ASUS ou de Windows et ne sont pas modifiés par l’Optimiseur :"/>
-                                    <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="1. Mode Xbox (ex-expérience plein écran) : réduit les processus d’arrière-plan de Windows ; ASUS annonce jusqu’à 2 Go de mémoire rendue aux jeux. Après un passage par le bureau, redémarrer pour retrouver ces optimisations (onglet Bilan).&#x0a;2. Profil 1 (35 W) branché sur secteur, saisi en mode Manuel (carte Ventilation et puissance ci-dessus).&#x0a;3. Mémoire vidéo (Armoury Crate SE, Paramètres, Performance, Paramètres GPU) : 8 Go conseillés pour les jeux AAA (valeur par défaut selon Microsoft, modifiable) ; jamais 16 Go ni Auto.&#x0a;4. Mise à l’échelle du jeu (FSR 3 Qualité, FSR 4.1 en option) ; Auto SR pour un jeu DirectX 11/12 sans bonne mise à l’échelle ; RSR en dernier recours.&#x0a;5. Profils de jeu par défaut Xbox : ils n’agissent que sur batterie ; sur secteur, c’est votre profil manuel qui compte.&#x0a;6. Limiteur d’images par seconde du Command Center : un seul limiteur actif ; à régler avant de lancer le jeu ; plein écran exclusif en cas de doute.&#x0a;7. Sur station d’accueil : l’écran intégré s’éteint seul ; résolution et fréquence dans le widget Affichage de la Game Bar ; appairer la manette avant de brancher la station.&#x0a;8. Gaming Copilot est un widget de la Game Bar : supprimer l’application Copilot ne le retire pas.&#x0a;9. Mises à jour : Armoury Crate SE (Centre de mise à jour), Windows Update, application Xbox, Microsoft Store. Ne bloquez jamais Windows Update : les nouveautés de la console passent par ces quatre voies."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Ces réglages se font dans Armoury Crate SE ou dans Windows : l’Optimiseur ne les modifie pas."/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnParamModeJeu" Content="Paramètres Windows : Mode Jeu"/>
-                                        <Button x:Name="BtnParamGraphiques" Content="Paramètres Windows : Graphiques"/>
+                                        <Button x:Name="BtnParamModeJeu" Style="{StaticResource BoutonSecondaire}" Content="Paramètres Windows : Mode Jeu"/>
+                                        <Button x:Name="BtnParamGraphiques" Style="{StaticResource BoutonSecondaire}" Content="Paramètres Windows : Graphiques"/>
                                     </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Afficher la liste des réglages">
+                                        <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,6" Text="1. Mode Xbox (ex-expérience plein écran) : réduit les processus d’arrière-plan de Windows ; ASUS annonce jusqu’à 2 Go de mémoire rendue aux jeux. Après un passage par le bureau, redémarrer pour retrouver ces optimisations (page Bilan).&#x0a;2. Profil 1 (35 W) branché sur secteur, saisi en mode Manuel (carte Ventilation et puissance ci-dessus).&#x0a;3. Mémoire vidéo (Armoury Crate SE, Paramètres, Performance, Paramètres GPU) : 8 Go conseillés pour les jeux AAA (valeur par défaut selon Microsoft, modifiable) ; jamais 16 Go ni Auto.&#x0a;4. Mise à l’échelle du jeu (FSR 3 Qualité, FSR 4.1 en option) ; Auto SR pour un jeu DirectX 11/12 sans bonne mise à l’échelle ; RSR en dernier recours.&#x0a;5. Profils de jeu par défaut Xbox : ils n’agissent que sur batterie ; sur secteur, c’est votre profil manuel qui compte.&#x0a;6. Limiteur d’images par seconde du Command Center : un seul limiteur actif ; à régler avant de lancer le jeu ; plein écran exclusif en cas de doute.&#x0a;7. Sur station d’accueil : l’écran intégré s’éteint seul ; résolution et fréquence dans le widget Affichage de la Game Bar ; appairer la manette avant de brancher la station.&#x0a;8. Gaming Copilot est un widget de la Game Bar : supprimer l’application Copilot ne le retire pas.&#x0a;9. Mises à jour : Armoury Crate SE (Centre de mise à jour), Windows Update, application Xbox, Microsoft Store. Ne bloquez jamais Windows Update : les nouveautés de la console passent par ces quatre voies."/>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Sécurité contre performances (option avancée)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Pour joueurs avertis : couper deux protections de Windows peut faire gagner un peu en jeu, au prix de la sécurité. À éviter si vous jouez à Valorant, League of Legends ou en tournoi Fortnite."/>
+                                    <TextBlock x:Name="TxtEtatSecurite" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="État non vérifié."/>
+                                    <WrapPanel>
+                                        <Button x:Name="BtnVerifierSecurite" Style="{StaticResource BoutonSecondaire}" Content="Vérifier l’état"/>
+                                        <Button x:Name="BtnDesactiverSecurite" Style="{StaticResource BoutonAttention}" Content="Désactiver pour le jeu"/>
+                                        <Button x:Name="BtnReactiverSecurite" Content="Réactiver la protection"/>
+                                    </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Microsoft indique que « Intégrité de la mémoire » et « Plateforme de machine virtuelle » peuvent réduire les performances en jeu sur certaines configurations, et que les désactiver rend l’appareil plus vulnérable à certaines menaces. Le gain n’est pas mesuré sur cette console : les 8 % souvent cités sont une estimation de presse sur un PC de bureau limité par le processeur ; dans un jeu plafonné à 30 images par seconde, attendez-vous à moins. Réversible ; redémarrage nécessaire dans les deux sens. Conseil : mesurez avant et après sur deux jeux (page Mesure), et réactivez la protection hors jeu."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Anti-triche (état des pages officielles au 26/11/2026) : Battlefield 6 et les Call of Duty récents exigent Secure Boot et le TPM 2.0, que l’Optimiseur ne modifie jamais ; leurs pages ne mentionnent pas l’intégrité de la mémoire. Riot Vanguard (Valorant, League of Legends) peut l’exiger : Riot documente une erreur de restriction quand elle est inactive. Les tournois Fortnite exigent la sécurité basée sur la virtualisation (source secondaire). Si vous jouez à ces titres, laissez la protection activée."/>
+                                        </StackPanel>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Appareil"/>
+                                    <TextBlock x:Name="TxtAppareil" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="ChkModeConsole" Margin="0,0,0,4" Content="Profil console ROG Xbox Ally : protège Xbox, Game Bar, Armoury Crate, AMD et vos lanceurs (Steam, Epic, EA, Ubisoft, Battle.net)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Sur la ROG Xbox Ally, le Command Center d’Armoury Crate est intégré à la Game Bar : la Game Bar, l’application Xbox et Armoury Crate SE ne sont jamais proposés à la suppression dans ce profil."/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1577,20 +2815,30 @@ $Xaml = @'
 
                 <!-- ===================== NETTOYAGE ===================== -->
                 <TabItem x:Name="OngletNettoyage" Header="Nettoyage">
-                    <DockPanel Margin="12">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Cochez les éléments, lancez l’analyse pour estimer l’espace récupérable, puis nettoyez. Les fichiers temporaires de moins de 7 jours et les fichiers en cours d’utilisation sont conservés. Fermez les navigateurs avant de vider leur cache. Les éléments « À la demande » ne sont jamais cochés par défaut ni inclus dans l’optimisation rapide : vider les caches de shaders oblige les jeux à recompiler (saccades), et Microsoft livre désormais des shaders précompilés pour certains jeux. Le dossier Windows.old (ancienne version de Windows) se supprime avec le Nettoyage de disque Windows."/>
+                    <DockPanel Margin="12,12,12,12">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Titre}" Text="Libérer de la place"/>
+                                <TextBlock Style="{StaticResource Note}" Text="Supprime des fichiers temporaires dont Windows et vos jeux n’ont plus besoin. Les éléments courants sont déjà cochés : appuyez sur « Nettoyer la sélection »."/>
+                                <WrapPanel>
+                                    <Button x:Name="BtnNettoyer" Style="{StaticResource BoutonPrincipal}" Content="Nettoyer la sélection"/>
+                                    <Button x:Name="BtnAnalyser" Content="Estimer la place gagnée"/>
+                                    <TextBlock x:Name="TxtTotalNettoyage" VerticalAlignment="Center" Margin="8,0,0,8" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </WrapPanel>
+                                <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                    <TextBlock Style="{StaticResource Note}" Text="« Estimer la place gagnée » calcule l’espace récupérable sans rien supprimer. Les fichiers temporaires de moins de 7 jours et les fichiers en cours d’utilisation sont conservés. Fermez les navigateurs avant de vider leur cache. Les éléments « À la demande » ne sont jamais cochés par défaut ni inclus dans l’optimisation rapide : vider les caches de shaders oblige les jeux à recompiler (saccades), et Microsoft livre désormais des shaders précompilés pour certains jeux. Le dossier Windows.old (ancienne version de Windows) se supprime avec le Nettoyage de disque Windows."/>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                            <Button x:Name="BtnAnalyser" Content="Analyser"/>
-                            <Button x:Name="BtnNettoyer" Style="{StaticResource BoutonPrincipal}" Content="Nettoyer la sélection"/>
-                            <Button x:Name="BtnCocherNettoyage" Content="Tout cocher / décocher"/>
-                            <Button x:Name="BtnNettoyageWindows" Content="Nettoyage de disque Windows"/>
-                            <TextBlock x:Name="TxtTotalNettoyage" VerticalAlignment="Center" Margin="8,0,0,8" FontWeight="SemiBold"/>
+                            <Button x:Name="BtnCocherNettoyage" Style="{StaticResource BoutonSecondaire}" Content="Tout cocher / décocher"/>
+                            <Button x:Name="BtnNettoyageWindows" Style="{StaticResource BoutonSecondaire}" Content="Nettoyage de disque Windows"/>
                         </WrapPanel>
                         <DataGrid x:Name="GrilleNettoyage">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
+                                <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
                                 <DataGridTextColumn Header="Élément" Binding="{Binding Nom}" IsReadOnly="True" Width="230" ElementStyle="{StaticResource TexteRetour}"/>
-                                <DataGridTextColumn Header="Usage" Binding="{Binding Source}" IsReadOnly="True" Width="105"/>
+                                <DataGridTextColumn Header="Usage" Binding="{Binding Source}" IsReadOnly="True" Width="110"/>
                                 <DataGridTextColumn Header="Description" Binding="{Binding Description}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                 <DataGridTextColumn Header="Taille" Binding="{Binding Info}" IsReadOnly="True" Width="130"/>
                             </DataGrid.Columns>
@@ -1601,31 +2849,46 @@ $Xaml = @'
                 <!-- ===================== MEMOIRE ===================== -->
                 <TabItem x:Name="OngletMemoire" Header="Mémoire">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="12,12,0,0">
-                            <Border Style="{StaticResource Carte}">
+                        <StackPanel Margin="12,12,0,12">
+                            <Border Style="{StaticResource EnBref}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="État de la mémoire"/>
-                                    <ProgressBar x:Name="BarRamDetail" Height="16" Maximum="100" Margin="0,0,0,10"/>
-                                    <TextBlock x:Name="TxtRamDetail" TextWrapping="Wrap" LineHeight="21"/>
-                                    <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="Comment lire ces chiffres : la mémoire « en attente » est un cache de fichiers que Windows rend immédiatement à un programme qui en a besoin ; elle fait partie de la mémoire disponible (documentation Microsoft). Une mémoire « libre » faible est donc normale. Le chiffre à surveiller est la mémoire engagée : au-delà de 90 % de sa limite, des blocages ou des plantages sont possibles."/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Vider le cache mémoire (diagnostic)"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Depuis la version 1.3, la mémoire n’est plus purgée automatiquement : la recherche n’a trouvé aucun gain mesuré pour les jeux, et la purge oblige Windows à relire des fichiers sur le SSD. Ces deux boutons restent disponibles pour un diagnostic ; l’avant et l’après s’affichent dans le journal. « Basse priorité » ne vide que les pages les moins utiles ; « tout le cache » vide toute la mémoire en attente."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Mémoire vive"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Windows gère seul sa mémoire : une mémoire bien remplie est normale. En général, il n’y a rien à faire ici."/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnViderCacheBasse" Content="Vider le cache de basse priorité"/>
-                                        <Button x:Name="BtnViderCache" Content="Vider tout le cache"/>
-                                        <Button x:Name="BtnActualiserRam" Content="Actualiser"/>
+                                        <Button x:Name="BtnActualiserRam" Style="{StaticResource BoutonPrincipal}" Content="Actualiser"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="État de la mémoire"/>
+                                    <ProgressBar x:Name="BarRamDetail" Height="14" Maximum="100" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="TxtRamDetail" TextWrapping="Wrap" LineHeight="21"/>
+                                    <Expander Style="{StaticResource Details}" Margin="0,8,0,0" Header="Comment lire ces chiffres">
+                                        <TextBlock Style="{StaticResource Note}" Text="La mémoire « en attente » est un cache de fichiers que Windows rend immédiatement à un programme qui en a besoin ; elle fait partie de la mémoire disponible (documentation Microsoft). Une mémoire « libre » faible est donc normale. Le chiffre à surveiller est la mémoire engagée : au-delà de 90 % de sa limite, des blocages ou des plantages sont possibles."/>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
                                     <TextBlock Style="{StaticResource Titre}" Text="Programmes les plus gourmands"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Pour fermer ou désinstaller un programme, utilisez l’onglet Logiciels et arrière-plan."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Pour fermer ou désinstaller un programme, utilisez la page Logiciels."/>
                                     <TextBlock x:Name="TxtTopProcessus" FontFamily="Consolas" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Vider le cache mémoire (diagnostic)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Réservé au diagnostic : aucun gain n’est démontré pour les jeux."/>
+                                    <Expander Style="{StaticResource Details}" Header="Afficher les outils de diagnostic">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Depuis la version 1.3, la mémoire n’est plus purgée automatiquement : la recherche n’a trouvé aucun gain mesuré pour les jeux, et la purge oblige Windows à relire des fichiers sur le SSD. Ces deux boutons restent disponibles pour un diagnostic ; l’avant et l’après s’affichent dans le journal technique. « Basse priorité » ne vide que les pages les moins utiles ; « tout le cache » vide toute la mémoire en attente."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnViderCacheBasse" Content="Vider le cache de basse priorité"/>
+                                                <Button x:Name="BtnViderCache" Content="Vider tout le cache"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1634,43 +2897,62 @@ $Xaml = @'
 
                 <!-- ===================== DEMARRAGE ===================== -->
                 <TabItem x:Name="OngletDemarrage" Header="Démarrage">
-                    <DockPanel Margin="12">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Programmes lancés à l’ouverture de session. La désactivation utilise le même réglage que le Gestionnaire des tâches : rien n’est supprimé, l’élément peut être réactivé ici ou dans Paramètres, Applications, Démarrage. Sur la console en mode Xbox, Windows propose trois états par application : démarrer à l’ouverture de session (donc aussi en mode Xbox), démarrer seulement à la sortie vers le bureau, ou désactivée ; avec l’entrée au démarrage du mode Xbox, les applications ne démarrent qu’au premier passage par le bureau. Cet état intermédiaire se règle uniquement dans Paramètres : un élément affiché « Géré par Windows » n’est jamais modifié ici. Conseil : lanceurs de jeux à la sortie vers le bureau ou désactivés. Les applications du Microsoft Store se gèrent dans Paramètres. Effet à la prochaine ouverture de session."/>
+                    <DockPanel Margin="12,12,12,12">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Titre}" Text="Programmes au démarrage"/>
+                                <TextBlock Style="{StaticResource Note}" Text="Les programmes qui se lancent seuls avec Windows. Moins il y en a, plus la console démarre vite. Cochez ceux dont vous n’avez pas besoin, puis « Désactiver la sélection »."/>
+                                <WrapPanel>
+                                    <Button x:Name="BtnDemarrageDesactiver" Style="{StaticResource BoutonPrincipal}" Content="Désactiver la sélection"/>
+                                    <Button x:Name="BtnDemarrageActiver" Content="Réactiver la sélection"/>
+                                </WrapPanel>
+                                <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                    <TextBlock Style="{StaticResource Note}" Text="La désactivation utilise le même réglage que le Gestionnaire des tâches : rien n’est supprimé, l’élément peut être réactivé ici ou dans Paramètres, Applications, Démarrage. Sur la console en mode Xbox, Windows propose trois états par application : démarrer à l’ouverture de session (donc aussi en mode Xbox), démarrer seulement à la sortie vers le bureau, ou désactivée ; avec l’entrée au démarrage du mode Xbox, les applications ne démarrent qu’au premier passage par le bureau. Cet état intermédiaire se règle uniquement dans Paramètres : un élément affiché « Géré par Windows » n’est jamais modifié ici. Conseil : lanceurs de jeux à la sortie vers le bureau ou désactivés. Les applications du Microsoft Store se gèrent dans Paramètres. Effet à la prochaine ouverture de session."/>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                            <Button x:Name="BtnDemarrageDesactiver" Style="{StaticResource BoutonPrincipal}" Content="Désactiver la sélection"/>
-                            <Button x:Name="BtnDemarrageActiver" Content="Réactiver la sélection"/>
-                            <Button x:Name="BtnDemarrageActualiser" Content="Actualiser"/>
-                            <Button x:Name="BtnDemarrageParametres" Content="Paramètres de démarrage Windows"/>
+                            <Button x:Name="BtnDemarrageActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
+                            <Button x:Name="BtnDemarrageParametres" Style="{StaticResource BoutonSecondaire}" Content="Paramètres de démarrage Windows"/>
                         </WrapPanel>
                         <DataGrid x:Name="GrilleDemarrage">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
-                                <DataGridTextColumn Header="Programme" Binding="{Binding Nom}" IsReadOnly="True" Width="220"/>
-                                <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="90"/>
-                                <DataGridTextColumn Header="Emplacement" Binding="{Binding Source}" IsReadOnly="True" Width="230"/>
-                                <DataGridTextColumn Header="Remarque" Binding="{Binding Avis}" IsReadOnly="True" Width="150"/>
+                                <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
+                                <DataGridTextColumn Header="Programme" Binding="{Binding Nom}" IsReadOnly="True" Width="220" ElementStyle="{StaticResource TexteRetour}"/>
+                                <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="100"/>
+                                <DataGridTextColumn Header="Emplacement" Binding="{Binding Source}" IsReadOnly="True" Width="230" ElementStyle="{StaticResource TexteRetour}"/>
+                                <DataGridTextColumn Header="Remarque" Binding="{Binding Avis}" IsReadOnly="True" Width="150" ElementStyle="{StaticResource TexteRetour}"/>
                                 <DataGridTextColumn Header="Commande" Binding="{Binding Chemin}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
                 </TabItem>
 
-                <!-- ===================== ARRIERE-PLAN ===================== -->
+                <!-- ===================== LOGICIELS ET ARRIERE-PLAN ===================== -->
                 <TabItem x:Name="OngletLogiciels" Header="Logiciels">
-                    <TabControl Margin="12">
+                    <TabControl Margin="12,12,12,8">
                         <TabItem Header="Logiciels installés">
-                            <DockPanel Margin="10">
-                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Logiciels classiques installés, avec la mémoire utilisée en ce moment par leurs programmes. La désinstallation lance le désinstalleur de l’éditeur, un logiciel après l’autre : suivez chaque fenêtre. Les composants nécessaires (Xbox, ASUS / Armoury Crate, AMD, pilotes, bibliothèques Visual C++ et .NET, anti-triche) et vos lanceurs de jeux sont protégés et ne peuvent pas être désinstallés d’ici."/>
+                            <DockPanel Margin="0,4,0,0">
+                                <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Note}" Text="Les logiciels installés et la mémoire qu’ils utilisent. Les composants nécessaires et vos lanceurs de jeux sont protégés : ils ne peuvent pas être désinstallés d’ici."/>
+                                        <WrapPanel>
+                                            <Button x:Name="BtnLogicielsDesinstaller" Style="{StaticResource BoutonAttention}" Content="Désinstaller la sélection"/>
+                                        </WrapPanel>
+                                        <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                            <TextBlock Style="{StaticResource Note}" Text="Logiciels classiques installés, avec la mémoire utilisée en ce moment par leurs programmes. La désinstallation lance le désinstalleur de l’éditeur, un logiciel après l’autre : suivez chaque fenêtre. Les composants nécessaires (Xbox, ASUS / Armoury Crate, AMD, pilotes, bibliothèques Visual C++ et .NET, anti-triche) et vos lanceurs de jeux sont protégés."/>
+                                        </Expander>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                    <Button x:Name="BtnLogicielsDesinstaller" Style="{StaticResource BoutonAttention}" Content="Désinstaller la sélection"/>
-                                    <Button x:Name="BtnLogicielsActualiser" Content="Actualiser"/>
+                                    <Button x:Name="BtnLogicielsActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
                                 </WrapPanel>
                                 <DataGrid x:Name="GrilleLogiciels">
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
+                                        <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
                                         <DataGridTextColumn Header="Logiciel" Binding="{Binding Nom}" IsReadOnly="True" Width="260" ElementStyle="{StaticResource TexteRetour}"/>
                                         <DataGridTextColumn Header="Éditeur" Binding="{Binding Description}" IsReadOnly="True" Width="180" ElementStyle="{StaticResource TexteRetour}"/>
-                                        <DataGridTextColumn Header="Mémoire utilisée" Binding="{Binding Info}" IsReadOnly="True" Width="130"/>
+                                        <DataGridTextColumn Header="Mémoire utilisée" Binding="{Binding Info}" IsReadOnly="True" Width="140"/>
                                         <DataGridTextColumn Header="Taille" Binding="{Binding Etat}" IsReadOnly="True" Width="90"/>
                                         <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                     </DataGrid.Columns>
@@ -1678,74 +2960,110 @@ $Xaml = @'
                             </DockPanel>
                         </TabItem>
                         <TabItem Header="Programmes en cours">
-                            <DockPanel Margin="10">
-                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Programmes de votre session, ouverts ou tournant en arrière-plan, hors composants de Windows et hors services. Arrêter un programme ferme aussi ses fenêtres : enregistrez votre travail avant. L’effet dure jusqu’à la prochaine ouverture du programme ; pour un effet durable, désactivez-le dans l’onglet Démarrage."/>
+                            <DockPanel Margin="0,4,0,0">
+                                <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Note}" Text="Les programmes ouverts ou cachés en arrière-plan. Avant de jouer, le plus simple est « Préparer une partie » sur l’accueil."/>
+                                        <WrapPanel>
+                                            <Button x:Name="BtnProcArreter" Style="{StaticResource BoutonAttention}" Content="Arrêter la sélection"/>
+                                            <Button x:Name="BtnProcConserver" Content="Garder pendant les parties (bascule)"/>
+                                        </WrapPanel>
+                                        <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                            <TextBlock Style="{StaticResource Note}" Text="Programmes de votre session, hors composants de Windows et hors services. Arrêter un programme ferme aussi ses fenêtres : enregistrez votre travail avant. L’effet dure jusqu’à la prochaine ouverture du programme ; pour un effet durable, désactivez-le dans la page Démarrage. « Garder pendant les parties » : le programme coché n’est jamais fermé par « Préparer une partie » ; un second appui le retire de cette liste."/>
+                                        </Expander>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                    <Button x:Name="BtnProcArreter" Style="{StaticResource BoutonAttention}" Content="Arrêter la sélection"/>
-                                    <Button x:Name="BtnProcConserver" Content="Conserver en session (bascule)"/>
-                                    <Button x:Name="BtnProcActualiser" Content="Actualiser"/>
+                                    <Button x:Name="BtnProcActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
                                 </WrapPanel>
                                 <DataGrid x:Name="GrilleProcessus">
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
-                                        <DataGridTextColumn Header="Programme" Binding="{Binding Nom}" IsReadOnly="True" Width="170"/>
-                                        <DataGridTextColumn Header="Description" Binding="{Binding Description}" IsReadOnly="True" Width="200"/>
+                                        <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
+                                        <DataGridTextColumn Header="Programme" Binding="{Binding Nom}" IsReadOnly="True" Width="170" ElementStyle="{StaticResource TexteRetour}"/>
+                                        <DataGridTextColumn Header="Description" Binding="{Binding Description}" IsReadOnly="True" Width="200" ElementStyle="{StaticResource TexteRetour}"/>
                                         <DataGridTextColumn Header="Mémoire" Binding="{Binding Info}" IsReadOnly="True" Width="150"/>
-                                        <DataGridTextColumn Header="Fenêtre" Binding="{Binding Etat}" IsReadOnly="True" Width="100"/>
-                                        <DataGridTextColumn Header="Remarque" Binding="{Binding Avis}" IsReadOnly="True" Width="130"/>
+                                        <DataGridTextColumn Header="Fenêtre" Binding="{Binding Etat}" IsReadOnly="True" Width="110"/>
+                                        <DataGridTextColumn Header="Remarque" Binding="{Binding Avis}" IsReadOnly="True" Width="140" ElementStyle="{StaticResource TexteRetour}"/>
                                         <DataGridTextColumn Header="Emplacement" Binding="{Binding Chemin}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>
                         </TabItem>
                         <TabItem Header="Services facultatifs">
-                            <DockPanel Margin="10">
-                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Seuls des services Windows facultatifs sont proposés. La recherche n’a trouvé aucun gain mesuré (images par seconde, mémoire, autonomie) à désactiver des services sur une console portable : le gain attendu est de quelques Mo au mieux, et un service à démarrage manuel déjà arrêté ne rapporte rien. Les services Xbox, du Store, du compte Microsoft, du réseau et du son ne sont jamais proposés. Avant toute désactivation, la configuration d’origine est sauvegardée dans C:\ProgramData\OptimiseurPC et peut être restaurée avec le bouton Restaurer. Créez un point de restauration avant (onglet Maintenance)."/>
+                            <DockPanel Margin="0,4,0,0">
+                                <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Note}" Text="Des services de Windows que l’on peut couper. Le gain est minime : à réserver aux utilisateurs avertis. Tout se restaure."/>
+                                        <WrapPanel>
+                                            <Button x:Name="BtnSvcDesactiver" Content="Désactiver la sélection"/>
+                                            <Button x:Name="BtnSvcRestaurer" Content="Restaurer la sélection"/>
+                                        </WrapPanel>
+                                        <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                            <TextBlock Style="{StaticResource Note}" Text="Seuls des services Windows facultatifs sont proposés. La recherche n’a trouvé aucun gain mesuré (images par seconde, mémoire, autonomie) à désactiver des services sur une console portable : le gain attendu est de quelques Mo au mieux, et un service à démarrage manuel déjà arrêté ne rapporte rien. Les services Xbox, du Store, du compte Microsoft, du réseau et du son ne sont jamais proposés. Avant toute désactivation, la configuration d’origine est sauvegardée dans C:\ProgramData\OptimiseurPC et peut être restaurée avec le bouton Restaurer. Créez un point de restauration avant (page Aide ou Maintenance)."/>
+                                        </Expander>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                    <Button x:Name="BtnSvcDesactiver" Style="{StaticResource BoutonPrincipal}" Content="Désactiver la sélection"/>
-                                    <Button x:Name="BtnSvcRestaurer" Content="Restaurer la sélection"/>
-                                    <Button x:Name="BtnSvcActualiser" Content="Actualiser"/>
+                                    <Button x:Name="BtnSvcActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
                                 </WrapPanel>
                                 <DataGrid x:Name="GrilleServices">
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
-                                        <DataGridTextColumn Header="Service" Binding="{Binding Nom}" IsReadOnly="True" Width="260"/>
-                                        <DataGridTextColumn Header="Nom interne" Binding="{Binding Id}" IsReadOnly="True" Width="120"/>
-                                        <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="80"/>
-                                        <DataGridTextColumn Header="Démarrage" Binding="{Binding Info}" IsReadOnly="True" Width="150"/>
-                                        <DataGridTextColumn Header="Sauvegarde" Binding="{Binding Source}" IsReadOnly="True" Width="90"/>
+                                        <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
+                                        <DataGridTextColumn Header="Service" Binding="{Binding Nom}" IsReadOnly="True" Width="260" ElementStyle="{StaticResource TexteRetour}"/>
+                                        <DataGridTextColumn Header="Nom interne" Binding="{Binding Id}" IsReadOnly="True" Width="130"/>
+                                        <DataGridTextColumn Header="État" Binding="{Binding Etat}" IsReadOnly="True" Width="90"/>
+                                        <DataGridTextColumn Header="Démarrage" Binding="{Binding Info}" IsReadOnly="True" Width="160"/>
+                                        <DataGridTextColumn Header="Sauvegarde" Binding="{Binding Source}" IsReadOnly="True" Width="110"/>
                                         <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>
                         </TabItem>
                         <TabItem Header="Applications préinstallées">
-                            <DockPanel Margin="10">
-                                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Applications fournies avec Windows, installées sur ce compte. La suppression ne concerne que le compte actuel. La plupart se réinstallent depuis le Microsoft Store, sauf mention contraire dans la colonne Avis et sauf si l’entreprise bloque le Store. En profil console, votre choix « ne garder qu’Edge » vise les applications de bureautique : l’application Xbox, la Game Bar, Gaming Services, le Store, la Sécurité Windows, WebView2 et les composants ASUS, AMD, Dolby et Realtek ne sont jamais proposés, car le Game Pass, le mode Xbox et le Command Center en dépendent. Supprimer Copilot ne retire pas Gaming Copilot, qui est un widget de la Game Bar. Les logiciels classiques se désinstallent depuis Paramètres, Applications installées."/>
+                            <DockPanel Margin="0,4,0,0">
+                                <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Note}" Text="Des applications fournies avec Windows que vous pouvez retirer. La plupart se réinstallent depuis le Microsoft Store. Celles dont la console a besoin ne sont jamais proposées."/>
+                                        <WrapPanel>
+                                            <Button x:Name="BtnAppsSupprimer" Style="{StaticResource BoutonAttention}" Content="Supprimer la sélection"/>
+                                        </WrapPanel>
+                                        <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                            <TextBlock Style="{StaticResource Note}" Text="Applications installées sur ce compte ; la suppression ne concerne que le compte actuel. La plupart se réinstallent depuis le Microsoft Store, sauf mention contraire dans la colonne Avis et sauf si l’entreprise bloque le Store. En profil console, votre choix « ne garder qu’Edge » vise les applications de bureautique : l’application Xbox, la Game Bar, Gaming Services, le Store, la Sécurité Windows, WebView2 et les composants ASUS, AMD, Dolby et Realtek ne sont jamais proposés, car le Game Pass, le mode Xbox et le Command Center en dépendent. Supprimer Copilot ne retire pas Gaming Copilot, qui est un widget de la Game Bar. Les logiciels classiques se désinstallent depuis Paramètres, Applications installées."/>
+                                        </Expander>
+                                    </StackPanel>
+                                </Border>
                                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                    <Button x:Name="BtnAppsSupprimer" Style="{StaticResource BoutonAttention}" Content="Supprimer la sélection"/>
-                                    <Button x:Name="BtnAppsActualiser" Content="Actualiser"/>
-                                    <Button x:Name="BtnAppsParametres" Content="Applications installées (Paramètres)"/>
+                                    <Button x:Name="BtnAppsActualiser" Style="{StaticResource BoutonSecondaire}" Content="Actualiser"/>
+                                    <Button x:Name="BtnAppsParametres" Style="{StaticResource BoutonSecondaire}" Content="Applications installées (Paramètres)"/>
                                 </WrapPanel>
                                 <DataGrid x:Name="GrilleApps">
                                     <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="" Width="40" CellTemplate="{StaticResource ModeleCase}"/>
-                                        <DataGridTextColumn Header="Application" Binding="{Binding Nom}" IsReadOnly="True" Width="260"/>
-                                        <DataGridTextColumn Header="Paquet" Binding="{Binding Description}" IsReadOnly="True" Width="300"/>
+                                        <DataGridTemplateColumn Header="" Width="44" CellTemplate="{StaticResource ModeleCase}"/>
+                                        <DataGridTextColumn Header="Application" Binding="{Binding Nom}" IsReadOnly="True" Width="260" ElementStyle="{StaticResource TexteRetour}"/>
+                                        <DataGridTextColumn Header="Paquet" Binding="{Binding Description}" IsReadOnly="True" Width="300" ElementStyle="{StaticResource TexteRetour}"/>
                                         <DataGridTextColumn Header="Avis" Binding="{Binding Avis}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>
                         </TabItem>
                         <TabItem Header="Applications Store en arrière-plan">
-                            <StackPanel Margin="10">
-                                <TextBlock Style="{StaticResource Note}" Text="Empêche les applications Windows du Microsoft Store (Météo, Courrier, Xbox, etc.) de fonctionner en arrière-plan, pour tous les utilisateurs du PC, via la stratégie Windows « Laisser les applications Windows s’exécuter en arrière-plan ». Les logiciels classiques installés hors Store ne sont pas concernés. Les applications empaquetées récentes (nouvel Outlook, nouveau Teams, Mobile connecté) pourraient l’être : non vérifié. Contrepartie indiquée par Microsoft : notifications et synchronisation des mails peuvent cesser lorsque l’application est fermée. Effet après redémarrage des applications ou du PC. Microsoft documente cette stratégie pour les éditions Pro, Entreprise et Éducation : sous Windows 11 Famille (cas de la ROG Xbox Ally X), elle peut rester sans effet. Sur un PC géré par l’entreprise, une stratégie de domaine peut remplacer ce réglage."/>
-                                <TextBlock x:Name="TxtEtatArrierePlan" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap"/>
-                                <WrapPanel>
-                                    <Button x:Name="BtnBloquerArrierePlan" Style="{StaticResource BoutonPrincipal}" Content="Bloquer l’arrière-plan"/>
-                                    <Button x:Name="BtnRetablirArrierePlan" Content="Rétablir le réglage par défaut"/>
-                                </WrapPanel>
-                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,4,0,0">
+                                    <Border Style="{StaticResource EnBref}" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Empêche les applications du Microsoft Store de tourner en arrière-plan. Effet incertain sous Windows 11 Famille ; non proposé en profil console, pour protéger la Game Bar."/>
+                                            <TextBlock x:Name="TxtEtatArrierePlan" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnBloquerArrierePlan" Style="{StaticResource BoutonPrincipal}" Content="Bloquer l’arrière-plan"/>
+                                                <Button x:Name="BtnRetablirArrierePlan" Content="Rétablir le réglage par défaut"/>
+                                            </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <TextBlock Style="{StaticResource Note}" Text="Empêche les applications Windows du Microsoft Store (Météo, Courrier, Xbox, etc.) de fonctionner en arrière-plan, pour tous les utilisateurs du PC, via la stratégie Windows « Laisser les applications Windows s’exécuter en arrière-plan ». Les logiciels classiques installés hors Store ne sont pas concernés. Les applications empaquetées récentes (nouvel Outlook, nouveau Teams, Mobile connecté) pourraient l’être : non vérifié. Contrepartie indiquée par Microsoft : notifications et synchronisation des mails peuvent cesser lorsque l’application est fermée. Effet après redémarrage des applications ou du PC. Microsoft documente cette stratégie pour les éditions Pro, Entreprise et Éducation : sous Windows 11 Famille (cas de la ROG Xbox Ally X), elle peut rester sans effet. Sur un PC géré par l’entreprise, une stratégie de domaine peut remplacer ce réglage."/>
+                                            </Expander>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
                         </TabItem>
                     </TabControl>
                 </TabItem>
@@ -1753,80 +3071,160 @@ $Xaml = @'
                 <!-- ===================== MAINTENANCE ===================== -->
                 <TabItem x:Name="OngletMaintenance" Header="Maintenance">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="12,12,0,0">
-                            <Border Style="{StaticResource Carte}">
+                        <StackPanel Margin="12,12,0,12">
+                            <Border Style="{StaticResource EnBref}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Point de restauration"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="À créer avant de modifier les services, le démarrage ou les applications. Nécessite que la protection du système soit activée sur le disque système."/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Sauvegarder et réparer"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Avant un gros changement, créez un point de restauration : c’est une sauvegarde de Windows qui permet de revenir en arrière."/>
                                     <WrapPanel>
                                         <Button x:Name="BtnPointRestauration" Style="{StaticResource BoutonPrincipal}" Content="Créer un point de restauration"/>
-                                        <Button x:Name="BtnActiverProtection" Content="Activer la protection du système"/>
                                         <Button x:Name="BtnRestaurationSysteme" Content="Ouvrir la restauration du système"/>
+                                        <Button x:Name="BtnActiverProtection" Style="{StaticResource BoutonSecondaire}" Content="Activer la protection du système"/>
                                     </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Réparation de Windows"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Ordre conseillé : 1. Réparer l’image Windows (DISM), 2. Vérifier les fichiers système (SFC). Chaque commande s’ouvre dans une fenêtre séparée et peut être longue ; ne fermez pas la fenêtre avant la fin. Le nettoyage des composants supprime les anciennes versions des mises à jour installées."/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnDism" Content="1. Réparer l’image (DISM)"/>
-                                        <Button x:Name="BtnSfc" Content="2. Vérifier les fichiers (SFC)"/>
-                                        <Button x:Name="BtnDismNettoyage" Content="Nettoyer les composants (WinSxS)"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Disques"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Applique l’opération adaptée à chaque disque interne : TRIM pour un SSD, défragmentation pour un disque dur. Windows le fait déjà automatiquement chaque semaine par défaut ; une défragmentation de disque dur peut être longue."/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnOptimiserDisques" Content="Optimiser les disques"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Mode d’alimentation"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Le mode Performances élevées augmente la consommation ; sur un portable, il réduit l’autonomie. Certains PC récents ne proposent que le mode Utilisation normale."/>
-                                    <TextBlock x:Name="TxtNoteAlimentation" Foreground="#B42318" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed" Text="Profil console : la puissance de la ROG Xbox Ally se règle avec les modes Silencieux, Performances et Turbo d’Armoury Crate (bouton Command Center). Par précaution, les modes d’alimentation Windows ne sont pas modifiables ici."/>
-                                    <WrapPanel>
-                                        <ComboBox x:Name="ComboAlimentation" Width="340" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
-                                        <Button x:Name="BtnAppliquerAlimentation" Content="Appliquer"/>
-                                        <Button x:Name="BtnAjouterPerformances" Content="Ajouter le mode Performances élevées"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Carte}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Divers"/>
-                                    <WrapPanel>
-                                        <Button x:Name="BtnDns" Content="Vider le cache DNS"/>
-                                        <Button x:Name="BtnEffetsVisuels" Content="Effets visuels (options de performances)"/>
-                                        <Button x:Name="BtnOuvrirJournal" Content="Ouvrir le dossier du journal"/>
-                                    </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <TextBlock Style="{StaticResource Note}" Text="À créer avant de modifier les services, le démarrage ou les applications. Nécessite que la protection du système soit activée sur le disque système (bouton « Activer la protection du système »). « Ouvrir la restauration du système » permet de revenir à un point créé auparavant ; vos fichiers personnels ne sont pas touchés."/>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Titre}" Text="Tout rétablir comme avant l’Optimiseur"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Annule en une fois ce que l’Optimiseur a modifié et sait restaurer grâce à ses sauvegardes : réglages console, services, programmes au démarrage qu’il a désactivés, blocage des applications en arrière-plan, protection « Intégrité de la mémoire », et les réglages des autres onglets (bouton d’alimentation, etc.). La liste exacte est affichée avant confirmation. Ne sont pas concernés : fichiers supprimés, applications désinstallées, réglages faits à la main dans Armoury Crate ou AMD Software."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Annule en une fois les réglages modifiés par l’Optimiseur. La liste s’affiche avant votre accord."/>
                                     <WrapPanel>
                                         <Button x:Name="BtnToutRetablir" Style="{StaticResource BoutonAttention}" Content="Tout rétablir"/>
                                     </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <TextBlock Style="{StaticResource Note}" Text="Annule ce que l’Optimiseur a modifié et sait restaurer grâce à ses sauvegardes : réglages console, services, programmes au démarrage qu’il a désactivés, blocage des applications en arrière-plan, protection « Intégrité de la mémoire », et les réglages des autres pages (bouton d’alimentation, Wi-Fi, etc.). Ne sont pas concernés : fichiers supprimés, applications désinstallées, réglages faits à la main dans Armoury Crate ou AMD Software."/>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
+                            <Expander Style="{StaticResource Details}" Margin="0,0,12,12" Header="Outils avancés : réparation de Windows, disques, alimentation, divers">
+                                <StackPanel Margin="0,6,0,0">
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Réparation de Windows"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Si Windows se comporte mal : réparez d’abord l’image (1), puis vérifiez les fichiers (2). Chaque étape s’ouvre dans une fenêtre séparée et peut être longue ; ne la fermez pas avant la fin."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnDism" Content="1. Réparer l’image (DISM)"/>
+                                                <Button x:Name="BtnSfc" Content="2. Vérifier les fichiers (SFC)"/>
+                                                <Button x:Name="BtnDismNettoyage" Style="{StaticResource BoutonSecondaire}" Content="Nettoyer les composants (WinSxS)"/>
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource TexteDiscret}" Text="Le nettoyage des composants supprime les anciennes versions des mises à jour installées."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Disques"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Applique l’opération adaptée à chaque disque interne : TRIM pour un SSD, défragmentation pour un disque dur. Windows le fait déjà automatiquement chaque semaine par défaut ; une défragmentation de disque dur peut être longue."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnOptimiserDisques" Content="Optimiser les disques"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Mode d’alimentation"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le mode Performances élevées augmente la consommation ; sur un portable, il réduit l’autonomie. Certains PC récents ne proposent que le mode Utilisation normale."/>
+                                            <TextBlock x:Name="TxtNoteAlimentation" Foreground="{StaticResource PinceauAttention}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed" Text="Profil console : la puissance de la ROG Xbox Ally se règle avec les modes Silencieux, Performances et Turbo d’Armoury Crate (bouton Command Center). Par précaution, les modes d’alimentation Windows ne sont pas modifiables ici."/>
+                                            <WrapPanel>
+                                                <ComboBox x:Name="ComboAlimentation" Width="340" Margin="0,0,8,8"/>
+                                                <Button x:Name="BtnAppliquerAlimentation" Content="Appliquer"/>
+                                                <Button x:Name="BtnAjouterPerformances" Style="{StaticResource BoutonSecondaire}" Content="Ajouter le mode Performances élevées"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Carte}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Divers"/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnDns" Style="{StaticResource BoutonSecondaire}" Content="Vider le cache DNS (adresses Internet)"/>
+                                                <Button x:Name="BtnEffetsVisuels" Style="{StaticResource BoutonSecondaire}" Content="Effets visuels (options de performances)"/>
+                                                <Button x:Name="BtnOuvrirJournal" Style="{StaticResource BoutonSecondaire}" Content="Ouvrir le dossier du journal"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Expander>
                             <!--@@XAML_CARTES_MAINTENANCE@@-->
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ===================== AIDE ===================== -->
+                <TabItem x:Name="OngletAide" Header="Aide">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,12,0,12" MaxWidth="1120">
+                            <Border Style="{StaticResource EnBref}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Besoin d’aide ?"/>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0" Text="Choisissez ce que vous voulez faire. Les actions qui changent quelque chose vous demandent votre accord avant de commencer."/>
+                                    <TextBlock x:Name="TxtAideDerniereVerif" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                            <UniformGrid x:Name="GrilleAide" Columns="2">
+                                <Button x:Name="BtnAideVerifier" Style="{StaticResource Tuile}" MinHeight="116">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE9D9;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Vérifier que tout fonctionne"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Teste chaque page sans rien modifier, puis prépare un rapport à envoyer."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnAideAnnuler" Style="{StaticResource Tuile}" MinHeight="116">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE7A7;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Annuler toutes mes modifications"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Remet comme avant les réglages changés par l’Optimiseur."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnAideRestauration" Style="{StaticResource Tuile}" MinHeight="116">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE81C;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Créer un point de restauration"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Une sauvegarde de Windows pour revenir en arrière en cas de problème."/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnAideGuide" Style="{StaticResource Tuile}" MinHeight="116">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource TuileIcone}" Text="&#xE736;"/>
+                                        <TextBlock Style="{StaticResource TuileTitre}" Text="Lire le guide"/>
+                                        <TextBlock Style="{StaticResource TuileTexte}" Text="Le mode d’emploi complet (fichier LISEZMOI)."/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+                            <Border Style="{StaticResource Carte}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Questions fréquentes"/>
+                                    <Expander Style="{StaticResource Details}" Header="Est-ce risqué pour ma console ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Non, si vous suivez les boutons verts. L’Optimiseur vous demande votre accord avant chaque changement et garde une copie des réglages d’origine. Il ne touche jamais au matériel, ni à Secure Boot ni au TPM (les protections exigées par certains jeux en ligne). Le nettoyage supprime des fichiers temporaires et des caches ; la corbeille et les vidages de plantage seulement si vous les cochez."/>
+                                    </Expander>
+                                    <Expander Style="{StaticResource Details}" Header="Comment revenir en arrière ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Appuyez sur « Annuler toutes mes modifications » ci-dessus : les réglages changés par l’Optimiseur reviennent comme avant. Les fichiers supprimés par le nettoyage et les applications désinstallées ne reviennent pas. En dernier recours, un point de restauration remet Windows dans l’état d’une date passée (page Maintenance, « Ouvrir la restauration du système »)."/>
+                                    </Expander>
+                                    <Expander Style="{StaticResource Details}" Header="Pourquoi Windows demande-t-il l’autorisation administrateur ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Windows l’exige pour lire certains états du système, nettoyer ses dossiers et changer ses réglages. L’Optimiseur ne fait rien sans vous le demander et n’envoie pas vos données : seule la recherche de mise à jour consulte Internet, ainsi que les fonctions que vous lancez vous-même (par exemple la recherche de réglages ROG Ally Life)."/>
+                                    </Expander>
+                                    <Expander Style="{StaticResource Details}" Header="Comment mettre l’Optimiseur à jour ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Lancez-le avec OptimiseurXboxAllyX.exe : à chaque lancement, il cherche une nouvelle version et vous propose de l’installer. Répondez « Oui » pour l’installer, « Non » pour garder la version actuelle (elle vous sera proposée de nouveau la fois suivante)."/>
+                                    </Expander>
+                                    <Expander Style="{StaticResource Details}" Header="Quelque chose ne marche pas : à qui envoyer le rapport ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Appuyez sur « Vérifier que tout fonctionne ». À la fin, dans la page Maintenance, appuyez sur « Copier le rapport », puis collez-le dans un message à la personne qui vous a fourni l’Optimiseur. Les noms de compte y sont masqués."/>
+                                    </Expander>
+                                    <Expander Style="{StaticResource Details}" Header="Mode simple ou mode avancé ?">
+                                        <TextBlock Style="{StaticResource Note}" Text="Le mode simple affiche l’essentiel : l’accueil et ses grandes tuiles. Le mode avancé ajoute un menu à gauche avec toutes les pages, et le journal technique. Le choix se fait en haut à droite et il est gardé pour la prochaine fois."/>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="TxtAideVersion" Style="{StaticResource TexteDiscret}" Margin="4,0,12,0"/>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
             </TabControl>
 
-            <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows"/>
+            <GridSplitter x:Name="SeparateurJournal" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Visibility="Collapsed"/>
 
-            <DockPanel Grid.Row="2">
-                <TextBlock DockPanel.Dock="Top" Text="Journal" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="TxtJournal" IsReadOnly="True" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" Background="#0B1220" Foreground="#D1D5DB" BorderThickness="0" Padding="8"/>
+            <DockPanel x:Name="PanJournal" Grid.Row="2" Margin="12,0,12,8" Visibility="Collapsed">
+                <TextBlock DockPanel.Dock="Top" Text="Journal technique" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexteSecondaire}" Margin="0,4,0,4"/>
+                <TextBox x:Name="TxtJournal" IsReadOnly="True" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" Background="{StaticResource PinceauPanneau}" Foreground="{StaticResource PinceauTexteSecondaire}" BorderThickness="0" Padding="8"/>
             </DockPanel>
         </Grid>
     </DockPanel>
@@ -1851,6 +3249,18 @@ function Write-Journal {
 function Set-Statut {
     param([string]$Texte)
     $script:UI.TxtStatut.Text = $Texte
+}
+
+# Pinceau figé d'une couleur nommée du thème ($script:Couleurs) ou d'un code « #RRGGBB » ; couleur du texte par défaut
+function Get-Pinceau {
+    param([string]$Nom)
+    $code = $null
+    if ($Nom -and $script:Couleurs.ContainsKey($Nom)) { $code = [string]$script:Couleurs[$Nom] }
+    elseif ($Nom -match '^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$') { $code = $Nom }
+    else { $code = [string]$script:Couleurs['Texte'] }
+    $pinceau = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString($code))
+    $pinceau.Freeze()
+    return $pinceau
 }
 
 function Show-Message {
@@ -1962,6 +3372,8 @@ function Complete-Tache {
     if ($annulee) { Write-Journal ('Tâche annulée : {0} ({1} s)' -f $t.Nom, $duree) }
     else { Write-Journal ('Fin : {0} ({1} s)' -f $t.Nom, $duree) }
     Set-Occupe -Occupe $false
+    # Le journal est masqué par défaut : la barre d'état dit ce qui vient de se terminer
+    if ($annulee) { Set-Statut ('Tâche annulée : {0}.' -f $t.Nom) } else { Set-Statut ('Terminé : {0} ({1} s).' -f $t.Nom, $duree) }
     if ($t.ALaFin -and (-not $annulee)) {
         try { & $t.ALaFin } catch { Write-Journal ('Erreur : ' + $_.Exception.Message) }
     }
@@ -1984,6 +3396,398 @@ function Invoke-InitOnglet {
     $script:Fenetre.Cursor = [System.Windows.Input.Cursors]::Wait
     try { & $bloc } catch { Write-Journal ('Chargement de l’’onglet impossible ({0}) : {1}' -f $Nom, $_.Exception.Message) }
     finally { $script:Fenetre.Cursor = $null }
+}
+
+# ---------- Navigation : pages, mode simple / avancé, journal technique ----------
+# Ouvre un onglet principal (x:Name) et, si demandé, l'un de ses sous-onglets (x:Name). Le chargement à la demande
+# de l'onglet ($script:InitOnglets) est fait au passage. Message clair si la page n'existe pas (module absent).
+function Show-Page {
+    param([Parameter(Mandatory = $true)][string]$Onglet, [string]$SousOnglet = '')
+    $page = $script:UI[$Onglet]
+    if ((-not $page) -or (-not ($page -is [System.Windows.Controls.TabItem]))) {
+        Show-Message 'Cette page n’’est pas disponible dans cette version de l’’Optimiseur.' -Avertissement
+        return
+    }
+    Invoke-InitOnglet -Nom $Onglet
+    $script:UI.Onglets.SelectedItem = $page
+    if ($SousOnglet) {
+        $sous = $script:UI[$SousOnglet]
+        if ($sous -and ($sous -is [System.Windows.Controls.TabItem])) {
+            # Le parent logique d'un sous-onglet déclaré en XAML est son TabControl (valable avant tout affichage)
+            if ($sous.Parent -is [System.Windows.Controls.TabControl]) { $sous.Parent.SelectedItem = $sous } else { $sous.IsSelected = $true }
+        } else {
+            Write-Journal ('Navigation : sous-page introuvable (' + $SousOnglet + ').')
+        }
+    }
+}
+
+# Bouton « Accueil » du bandeau : visible dès que l'on quitte l'accueil
+function Update-BoutonAccueil {
+    $surAccueil = [object]::ReferenceEquals($script:UI.Onglets.SelectedItem, $script:UI.OngletAccueil)
+    if ($surAccueil) { $script:UI.BtnAccueil.Visibility = [System.Windows.Visibility]::Collapsed }
+    else { $script:UI.BtnAccueil.Visibility = [System.Windows.Visibility]::Visible }
+}
+
+function Read-PreferencesAffichage {
+    $p = @{ Mode = 'Simple' }
+    if (Test-Path -LiteralPath $script:FichierPreferences) {
+        try {
+            $o = (Get-Content -LiteralPath $script:FichierPreferences -Raw -Encoding UTF8) | ConvertFrom-Json
+            if ($o -and ([string]$o.Mode -eq 'Avance')) { $p.Mode = 'Avance' }
+        } catch { Write-Journal ('Préférences d’’affichage illisibles (mode simple par défaut) : ' + $_.Exception.Message) }
+    }
+    return $p
+}
+
+function Save-PreferencesAffichage {
+    $o = @{ Mode = [string]$script:ModeAffichage; Version = [string]$script:AppVersion }
+    [IO.File]::WriteAllText($script:FichierPreferences, (ConvertTo-Json -InputObject $o -Depth 3), [Text.Encoding]::UTF8)
+}
+
+# Journal technique (TxtJournal et son séparateur) : lignes 1 et 2 de GrillePrincipale, hauteur 0 quand il est masqué
+function Set-JournalVisible {
+    param([bool]$Visible)
+    $lignes = $script:UI.GrillePrincipale.RowDefinitions
+    if ($Visible) {
+        $lignes[1].Height = New-Object System.Windows.GridLength -ArgumentList 6
+        $lignes[2].Height = New-Object System.Windows.GridLength -ArgumentList 180
+        $lignes[2].MinHeight = 60
+        $script:UI.SeparateurJournal.Visibility = [System.Windows.Visibility]::Visible
+        $script:UI.PanJournal.Visibility = [System.Windows.Visibility]::Visible
+        $script:UI.BtnJournal.Content = 'Masquer le journal'
+        $script:UI.TxtJournal.ScrollToEnd()
+    } else {
+        $lignes[2].MinHeight = 0
+        $lignes[1].Height = New-Object System.Windows.GridLength -ArgumentList 0
+        $lignes[2].Height = New-Object System.Windows.GridLength -ArgumentList 0
+        $script:UI.SeparateurJournal.Visibility = [System.Windows.Visibility]::Collapsed
+        $script:UI.PanJournal.Visibility = [System.Windows.Visibility]::Collapsed
+        $script:UI.BtnJournal.Content = 'Afficher le journal'
+    }
+}
+
+# Mode simple : menu latéral masqué (Tag « Simple » du TabControl principal, voir le style MenuLateral).
+# Mode avancé : menu complet et bouton du journal technique. Le choix est mémorisé sauf avec -SansEnregistrer.
+function Set-ModeAffichage {
+    param([ValidateSet('Simple', 'Avance')][string]$Mode, [switch]$SansEnregistrer)
+    $script:ModeAffichage = $Mode
+    if ($Mode -eq 'Avance') {
+        $script:UI.Onglets.Tag = 'Avance'
+        $script:UI.BtnModeAvance.Tag = 'Actif'
+        $script:UI.BtnModeSimple.Tag = $null
+        $script:UI.BtnJournal.Visibility = [System.Windows.Visibility]::Visible
+    } else {
+        $script:UI.Onglets.Tag = 'Simple'
+        $script:UI.BtnModeSimple.Tag = 'Actif'
+        $script:UI.BtnModeAvance.Tag = $null
+        $script:UI.BtnJournal.Visibility = [System.Windows.Visibility]::Collapsed
+        Set-JournalVisible $false
+    }
+    Update-BoutonAccueil
+    if (-not $SansEnregistrer) {
+        try { Save-PreferencesAffichage } catch { Write-Journal ('Choix d’’affichage non enregistré : ' + $_.Exception.Message) }
+        if ($Mode -eq 'Avance') { Write-Journal 'Mode avancé : toutes les pages sont dans le menu de gauche.' }
+        else { Write-Journal 'Mode simple : accueil et grandes tuiles.' }
+    }
+}
+
+# Icônes du menu latéral (Tag de chaque onglet principal), mode mémorisé, journal masqué, ouverture sur l'accueil
+function Initialize-Navigation {
+    foreach ($onglet in @($script:UI.Onglets.Items)) {
+        if (-not ($onglet -is [System.Windows.Controls.TabItem])) { continue }
+        if ($onglet.Tag) { continue }
+        $code = $script:IconeOngletParDefaut
+        $nom = [string]$onglet.Name
+        if ($nom -and $script:IconesOnglets.Contains($nom)) { $code = [int]$script:IconesOnglets[$nom] }
+        $onglet.Tag = [string][char]$code
+    }
+    $preferences = Read-PreferencesAffichage
+    Set-ModeAffichage -Mode $preferences.Mode -SansEnregistrer
+    Set-JournalVisible $false
+    $script:UI.Onglets.SelectedItem = $script:UI.OngletAccueil
+    $script:OngletsCharges['OngletAccueil'] = $true
+    Update-BoutonAccueil
+}
+
+# Tuiles de l'accueil : 3 colonnes x 2 lignes, ou 2 x 3 si la place manque
+function Update-DispositionTuiles {
+    $grille = $script:UI.GrilleTuiles
+    if (-not $grille) { return }
+    if ($grille.ActualWidth -gt 0 -and $grille.ActualWidth -lt 720) {
+        if ($grille.Columns -ne 2) { $grille.Columns = 2; $grille.Rows = 3 }
+    } else {
+        if ($grille.Columns -ne 3) { $grille.Columns = 3; $grille.Rows = 2 }
+    }
+}
+
+# ---------- Accueil : état de la console en mots simples ----------
+# Met la lecture en file : elle démarre dès qu'aucune autre tâche n'est en cours (rien de lourd sur le fil de l'interface)
+function Request-EtatAccueil {
+    if ($script:Tache -and $script:UI.TxtAccueilConseil) { $script:UI.TxtAccueilConseil.Text = ('Lecture de l’’état en attente : elle démarrera à la fin de « {0} ».' -f $script:Tache.Nom) }
+    if ($script:AccueilLectureEnAttente) { return }
+    $script:AccueilLectureEnAttente = $true
+    Add-TacheEnAttente {
+        $script:AccueilLectureEnAttente = $false
+        [void](Start-Tache -Nom 'État de la console' -Code '$Sync.Resultat = Get-EtatAccueil' -ALaFin { Show-EtatAccueil -Etat $Sync.Resultat })
+    }
+}
+
+function Set-IconeAccueil {
+    param($Controle, [int]$Code, [string]$Couleur)
+    if (-not $Controle) { return }
+    $Controle.Text = [string][char]$Code
+    $Controle.Foreground = Get-Pinceau $Couleur
+}
+
+function Get-MotSignal {
+    param([int]$Qualite)
+    $s = $script:AccueilSeuils
+    if ($Qualite -ge $s.WifiQualiteBonne) { return 'très bon' }
+    if ($Qualite -ge $s.WifiQualiteCorrecte) { return 'bon' }
+    if ($Qualite -ge $s.WifiQualiteFaible) { return 'moyen' }
+    return 'faible'
+}
+
+function Format-TailleAccueil {
+    param([double]$Octets)
+    if ($Octets -ge 1GB) { return ('{0:N0} Go' -f ($Octets / 1GB)) }
+    return (Format-Taille $Octets)
+}
+
+function Show-EtatAccueil {
+    param($Etat)
+    $script:AccueilDerniereLecture = Get-Date
+    if ((-not $Etat) -or (-not ($Etat -is [System.Collections.IDictionary]))) {
+        $script:UI.TxtAccueilEtat.Text = 'État de la console non lu'
+        $script:UI.TxtAccueilConseil.Text = 'La lecture n’’a rien renvoyé. Appuyez sur « Actualiser » pour réessayer.'
+        Set-IconeAccueil -Controle $script:UI.TxtAccueilIcone -Code 0xE946 -Couleur 'Info'
+        return
+    }
+    $s = $script:AccueilSeuils
+    $points = New-Object System.Collections.ArrayList
+
+    # Batterie
+    $b = $Etat.Batterie
+    $texte = 'Non lue'
+    $code = 0xE83F
+    $couleur = 'Accent'
+    if ($b) {
+        if ($b.Presente -eq $false) {
+            $texte = 'Pas de batterie détectée'
+            $couleur = 'TexteDiscret'
+        } else {
+            $morceaux = @()
+            if ($null -ne $b.Pourcentage) { $morceaux += ('{0} %' -f [int]$b.Pourcentage) }
+            if ($b.Secteur -eq $true) {
+                if ($b.EnCharge -eq $true) { $morceaux += 'branchée et en charge' } else { $morceaux += 'branchée' }
+                $code = 0xE83E
+            } elseif ($b.Secteur -eq $false) {
+                $morceaux += 'sur batterie'
+                if ($null -ne $b.Pourcentage) {
+                    if ([int]$b.Pourcentage -le $s.BatterieFaiblePct) {
+                        $code = 0xE850
+                        $couleur = 'Attention'
+                        [void]$points.Add('Batterie faible : branchez la console sur son chargeur.')
+                    } elseif ([int]$b.Pourcentage -lt 60) { $code = 0xE855 }
+                }
+            }
+            if ($morceaux.Count -gt 0) { $texte = ($morceaux -join ', ') }
+        }
+    }
+    $script:UI.TxtAccueilBatterie.Text = $texte
+    Set-IconeAccueil -Controle $script:UI.TxtAccueilBatterieIcone -Code $code -Couleur $couleur
+
+    # Wi-Fi
+    $w = $Etat.Wifi
+    $texte = 'Non lu'
+    $couleur = 'Accent'
+    if ($w) {
+        if (-not $w.Carte) {
+            $texte = 'Aucune carte Wi-Fi détectée'
+            $couleur = 'TexteDiscret'
+        } elseif ($w.Connecte -eq $true) {
+            $texte = 'Connecté'
+            if ($w.Reseau) { $texte = ('Connecté à « {0} »' -f $w.Reseau) }
+            if ([int]$w.Qualite -ge 0) {
+                $texte += (', signal {0}' -f (Get-MotSignal -Qualite ([int]$w.Qualite)))
+                if ([int]$w.Qualite -lt $s.WifiQualiteFaible) {
+                    $couleur = 'Attention'
+                    [void]$points.Add('Signal Wi-Fi faible : rapprochez-vous de la box, ou ouvrez « Wi-Fi et jeu en nuage ».')
+                }
+            }
+        } else {
+            $texte = 'Non connecté'
+            $couleur = 'Attention'
+            if ($Etat.AutreReseau) { $texte += ' (une autre connexion réseau est active)'; $couleur = 'TexteDiscret' }
+            else { [void]$points.Add('Pas de connexion Wi-Fi : connectez-vous depuis les paramètres de Windows.') }
+        }
+    }
+    $script:UI.TxtAccueilWifi.Text = $texte
+    $script:UI.TxtAccueilWifiIcone.Foreground = Get-Pinceau $couleur
+
+    # Place libre
+    $d = $Etat.Disque
+    $texte = 'Non lue'
+    $couleur = 'Accent'
+    if ($d -and ([double]$d.Total -gt 0)) {
+        $texte = ('{0} libres sur {1}' -f (Format-TailleAccueil ([double]$d.Libre)), (Format-TailleAccueil ([double]$d.Total)))
+        if ([double]$d.Libre -lt ($s.DisqueLibreMinGo * 1GB)) {
+            $couleur = 'Attention'
+            [void]$points.Add(('Peu de place libre ({0}) : utilisez « Optimiser en un geste », ou désinstallez un jeu.' -f (Format-TailleAccueil ([double]$d.Libre))))
+        }
+    }
+    $script:UI.TxtAccueilDisque.Text = $texte
+    $script:UI.TxtAccueilDisqueIcone.Foreground = Get-Pinceau $couleur
+
+    # Redémarrage
+    if ($Etat.RedemarrageEnAttente) {
+        [void]$points.Add('Une mise à jour attend un redémarrage : redémarrez la console quand vous aurez fini de jouer.')
+    } elseif (($null -ne $Etat.JoursAllume) -and ([double]$Etat.JoursAllume -ge $s.JoursSansRedemarrage)) {
+        [void]$points.Add(('La console n’’a pas redémarré depuis {0} jours : redémarrez-la (Redémarrer, pas Arrêter).' -f [int][math]::Floor([double]$Etat.JoursAllume)))
+    }
+    # Dernière vérification de l'autotest (module autotest), si elle a trouvé un problème pendant cette séance
+    if ($script:AutoResultatSimple -and ([string]$script:AutoResultatSimple.Niveau -eq 'Alerte')) {
+        [void]$points.Add('La dernière vérification a trouvé un problème : page Aide, envoyez le rapport.')
+    }
+
+    if ($points.Count -eq 0) {
+        $script:UI.TxtAccueilEtat.Text = 'Votre console est prête'
+        $script:UI.TxtAccueilConseil.Text = 'Tout va bien. Choisissez une action ci-dessous.'
+        Set-IconeAccueil -Controle $script:UI.TxtAccueilIcone -Code 0xEC61 -Couleur 'Ok'
+        $script:UI.BrdAccueilEtat.BorderBrush = Get-Pinceau 'Accent'
+    } else {
+        if ($points.Count -eq 1) { $script:UI.TxtAccueilEtat.Text = '1 point à regarder' }
+        else { $script:UI.TxtAccueilEtat.Text = ('{0} points à regarder' -f $points.Count) }
+        $script:UI.TxtAccueilConseil.Text = (@($points | ForEach-Object { '• ' + $_ }) -join "`n")
+        Set-IconeAccueil -Controle $script:UI.TxtAccueilIcone -Code 0xE7BA -Couleur 'Attention'
+        $script:UI.BrdAccueilEtat.BorderBrush = Get-Pinceau 'Attention'
+    }
+}
+
+# Barre « Fin de partie » : proposée tant que des programmes fermés par « Préparer une partie » sont à relancer
+function Update-AccueilFinPartie {
+    $afficher = $false
+    try {
+        if (Test-Path -LiteralPath $script:FichierSessionFermes) {
+            $o = (Get-Content -LiteralPath $script:FichierSessionFermes -Raw -Encoding UTF8) | ConvertFrom-Json
+            # La liste ne vaut que pour le démarrage en cours (même règle que Read-SessionFermes) ; clé lue une fois par séance
+            if (-not $script:CleDemarrageSeance) { $script:CleDemarrageSeance = Get-CleDemarrage }
+            if ($o -and ([string]$o.Demarrage -eq [string]$script:CleDemarrageSeance)) {
+                $afficher = (@(@($o.Programmes) | Where-Object { $_ -and $_.Chemin }).Count -gt 0)
+            }
+        }
+    } catch { }
+    if ($afficher) { $script:UI.BrdAccueilFinPartie.Visibility = [System.Windows.Visibility]::Visible }
+    else { $script:UI.BrdAccueilFinPartie.Visibility = [System.Windows.Visibility]::Collapsed }
+}
+
+# Retour sur l'accueil : barre « Fin de partie » à jour, état relu s'il date de plus d'une minute
+function Update-AccueilAuRetour {
+    Update-AccueilFinPartie
+    if (((Get-Date) - $script:AccueilDerniereLecture).TotalSeconds -gt $script:AccueilSeuils.RelectureSecondes) { Request-EtatAccueil }
+}
+
+# ---------- Actions des tuiles et de la page Aide ----------
+# Optimisation rapide (tuile « Optimiser en un geste » et bouton du tableau de bord) : -Simple donne une confirmation
+# en mots simples. Les caches système et fichiers temporaires supprimés ne se restaurent pas : le message le dit.
+function Invoke-OptimisationRapide {
+    param([switch]$Simple)
+    if ($Simple) {
+        $texte = "Optimiser en un geste ?`n`nL’Optimiseur va :`n- créer un point de restauration (une sauvegarde de Windows) ;`n- supprimer les fichiers temporaires de plus de 7 jours et les caches de Windows ;`n- vider le cache des adresses Internet (DNS).`n`nAucun réglage n’est changé, rien n’est désinstallé ni désactivé : il n’y a rien à annuler ensuite. Les fichiers supprimés ne servent plus ; Windows les recrée au besoin.`n`nCela prend une à quelques minutes. Continuer ?"
+    } else {
+        $texte = "L’optimisation rapide va :`n`n- créer un point de restauration`n- supprimer les fichiers temporaires (plus de 7 jours) et les caches système`n- vider le cache DNS`n`nLes services Windows Update et BITS sont arrêtés puis relancés quelques secondes, sauf si une mise à jour est en cours (le cache est alors ignoré). Aucun programme n’est désinstallé ni désactivé. Continuer ?"
+    }
+    if (-not (Confirm-Action $texte)) { return }
+    $cles = @('TempUtilisateur', 'TempWindows', 'WindowsUpdate', 'Optimisation', 'Rapports', 'Miniatures')
+    if ($script:AutreCompte) { $cles = @($cles | Where-Object { $script:ClesProfil -notcontains $_ }) }
+    $code = @'
+New-PointRestauration | Out-Null
+$r = Invoke-Nettoyage -Cles $Entree.Cles -Simulation $false
+Clear-CacheDns
+$Sync.Resultat = $r['__TOTAL__']
+'@
+    [void](Start-Tache -Nom 'Optimisation rapide' -Entree @{ Cles = $cles } -Code $code -ALaFin {
+        $total = [double]0
+        if ($null -ne $Sync.Resultat) { $total = [double]$Sync.Resultat }
+        Write-Journal ('Optimisation rapide terminée. Espace libéré : ' + (Format-Taille $total))
+        try { Update-TableauDeBord } catch { Write-Journal ('Tableau de bord non actualisé : ' + $_.Exception.Message) }
+        Request-EtatAccueil
+        Show-Message ("C’est fait.`n`nEspace libéré : {0}.`nLe détail figure dans le journal technique (mode avancé)." -f (Format-Taille $total))
+    })
+}
+
+# Point de restauration (page Aide et page Maintenance), avec un message à la fin : le journal est masqué par défaut
+function Invoke-PointRestauration {
+    param([switch]$Confirmer)
+    if ($Confirmer) {
+        $texte = "Créer un point de restauration ?`n`nC’est une sauvegarde des réglages de Windows. En cas de problème, elle permet de revenir à l’état d’aujourd’hui (page Maintenance, « Ouvrir la restauration du système »). Vos fichiers personnels ne sont pas concernés.`n`nCela peut prendre une minute."
+        if (-not (Confirm-Action $texte)) { return }
+    }
+    [void](Start-Tache -Nom 'Point de restauration' -Code '$Sync.Resultat = [bool](New-PointRestauration)' -ALaFin {
+        if ($Sync.Resultat -eq $true) { Show-Message 'Point de restauration créé.' }
+        else { Show-Message "Le point de restauration n’a pas pu être créé.`n`nLa protection du système est peut-être désactivée : page Maintenance, « Activer la protection du système », puis réessayez. Le détail figure dans le journal technique (mode avancé)." -Avertissement }
+    })
+}
+
+# Réglages console recommandés (encadré « En bref » de la page Console) : ceux marqués Defaut et pas encore appliqués
+function Invoke-ReglagesRecommandes {
+    $aFaire = @($script:ReglagesConsole | Where-Object { $_.Defaut -and (-not (Test-ReglageApplique -Reglage $_)) })
+    if ($aFaire.Count -eq 0) { Show-Message 'Les réglages recommandés sont déjà appliqués.'; return }
+    $texte = "Appliquer les réglages recommandés ?`n`n" + (($aFaire | ForEach-Object { '- ' + $_.Nom }) -join "`n") + "`n`nLa valeur d’origine de chacun est gardée : « Restaurer la sélection » (page Console) ou « Annuler toutes mes modifications » (page Aide) la remet. Certains prennent effet après le redémarrage de l’application concernée ou de la console."
+    if (@($aFaire | Where-Object { $_.Id -eq 'EdgeArrierePlan' }).Count -gt 0) { $texte += "`n`nÀ savoir : Edge affichera ensuite « Géré par votre organisation » ; c’est normal (réglage posé par une stratégie de Windows)." }
+    if ($script:AutreCompte) { $texte += "`n`nLes réglages propres à un compte (suggestions, enregistrement vidéo…) s’appliquent au compte administrateur utilisé pour ouvrir l’Optimiseur, pas forcément au vôtre." }
+    if (-not (Confirm-Action $texte)) { return }
+    $echecs = 0
+    foreach ($r in $aFaire) {
+        try { Invoke-AppliquerReglage -Reglage $r } catch { $echecs++; Write-Journal ('{0} : échec ({1})' -f $r.Nom, $_.Exception.Message) }
+    }
+    if ($script:OngletsCharges.ContainsKey('OngletConsole')) { Update-GrilleReglages }
+    if ($echecs -gt 0) { Show-Message ('{0} réglage(s) n’’ont pas pu être appliqués. Le détail figure dans le journal technique (mode avancé).' -f $echecs) -Avertissement }
+    else { Show-Message 'Réglages recommandés appliqués.' }
+}
+
+# Page Aide : « Vérifier que tout fonctionne » (autotest du module autotest, sans rien modifier)
+function Invoke-AideVerification {
+    if (-not (Get-Command -Name 'Start-AutoTestDepuisAide' -CommandType Function -ErrorAction SilentlyContinue)) {
+        if (Get-Command -Name 'Start-Autotest' -CommandType Function -ErrorAction SilentlyContinue) {
+            Show-Page -Onglet 'OngletMaintenance'
+            Start-Autotest
+            return
+        }
+        Show-Message 'La vérification n’’est pas disponible dans cette version de l’’Optimiseur.' -Avertissement
+        return
+    }
+    $texte = "Vérifier que tout fonctionne ?`n`nL’Optimiseur ouvre chaque page un instant et teste ses lectures. Aucun réglage n’est modifié. Cela peut prendre quelques minutes.`n`nÀ la fin, le résultat s’affiche dans la page Maintenance : « Copier le rapport » permet de l’envoyer."
+    if (-not (Confirm-Action $texte)) { return }
+    Invoke-InitOnglet -Nom 'OngletMaintenance'
+    [void](Start-AutoTestDepuisAide)
+}
+
+# Page Aide : dernier résultat de l'autotest (module autotest) et version
+function Update-PageAide {
+    $r = $script:AutoResultatSimple
+    if ($r -and $r.Titre) {
+        $date = ''
+        try { if ($r.Date) { $date = (' (le {0:dd/MM/yyyy} à {0:HH:mm})' -f [datetime]$r.Date) } } catch { }
+        $script:UI.TxtAideDerniereVerif.Text = ('Dernière vérification{0} : {1}' -f $date, [string]$r.Titre)
+        $niveau = [string]$r.Niveau
+        if (-not $script:Couleurs.ContainsKey($niveau)) { $niveau = 'Info' }
+        $script:UI.TxtAideDerniereVerif.Foreground = Get-Pinceau $niveau
+        $script:UI.TxtAideDerniereVerif.Visibility = [System.Windows.Visibility]::Visible
+    } else {
+        $script:UI.TxtAideDerniereVerif.Visibility = [System.Windows.Visibility]::Collapsed
+    }
+}
+
+# Page Aide : « Lire le guide » (LISEZMOI.txt à côté du script)
+function Open-Guide {
+    if ((-not $script:CheminGuide) -or (-not (Test-Path -LiteralPath $script:CheminGuide))) {
+        Show-Message 'Le guide (fichier LISEZMOI.txt) est introuvable. Il se trouve normalement dans le dossier de l’’Optimiseur, à côté du fichier OptimiseurPC.ps1.' -Avertissement
+        return
+    }
+    # Ouvert par l'Explorateur : l'éditeur de texte démarre avec les droits normaux, pas en administrateur
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $script:CheminGuide)
+    Write-Journal ('Guide ouvert : ' + $script:CheminGuide)
 }
 
 function Start-Console {
@@ -2829,10 +4633,10 @@ function Invoke-PreparationSession {
 function Invoke-FinSession {
     $fermes = @(Read-SessionFermes)
     if ($fermes.Count -eq 0) {
-        Show-Message 'Aucun programme n’’a été fermé par « Préparer une session de jeu » depuis le dernier démarrage de Windows.'
+        Show-Message 'Aucun programme n’’a été fermé par « Préparer une partie » depuis le dernier démarrage de Windows : il n’’y a rien à relancer.'
         return
     }
-    $texte = "Programmes fermés pour la session de jeu :`n`n" + (($fermes | ForEach-Object { '- ' + $_.Nom }) -join "`n")
+    $texte = "Programmes fermés avant la partie :`n`n" + (($fermes | ForEach-Object { '- ' + $_.Nom }) -join "`n")
     $texte += "`n`nIls reviennent d'eux-mêmes au prochain redémarrage. Les relancer maintenant ?"
     if (-not (Confirm-Action $texte)) { return }
     $echecs = 0
@@ -2930,6 +4734,11 @@ function Invoke-ToutRetablir {
     if ($script:OngletsCharges.ContainsKey('OngletDemarrage')) { Update-GrilleDemarrage }
     if ($script:OngletsCharges.ContainsKey('OngletLogiciels')) { Update-EtatArrierePlan }
     Write-Journal 'Tout rétablir : terminé pour les réglages immédiats ; services et protection éventuels en cours (voir le journal).'
+    # Le journal est masqué par défaut : un message dit ce qui a été fait et ce qui se poursuit
+    $suite = ''
+    if (@($elements | Where-Object { ($_.Type -eq 'Services') -or ($_.Type -eq 'Securite') }).Count -gt 0) { $suite = "`n`nLes services et la protection de Windows se rétablissent en arrière-plan : la barre du bas indique la progression ; un redémarrage peut être demandé." }
+    Show-Message ("C’est fait : les réglages modifiés par l’Optimiseur sont revenus comme avant." + $suite)
+    if ($script:OngletsCharges.ContainsKey('OngletAccueil')) { Update-AccueilFinPartie }
 }
 
 # ---------- Console : textes des profils et des réglages AMD ----------
@@ -2994,32 +4803,122 @@ function Update-TextesConsole {
 # =============================================================================
 # 7. Construction de la fenêtre et gestion des événements
 # =============================================================================
+# Filet de sécurité du thème : le rendu n'a pas pu être vu avant livraison. Si un modèle graphique (ControlTemplate)
+# empêche l'ouverture, la fenêtre est rechargée avec les modèles standard de Windows : mêmes couleurs, mêmes styles
+# nommés, mêmes contrôles ; seule l'apparence fine change. L'erreur est gardée pour le journal et l'autotest.
+function Get-TexteErreurXaml {
+    param($Exception)
+    $parties = New-Object System.Collections.Generic.List[string]
+    $e = $Exception
+    while ($e) {
+        $texte = $e.GetType().Name + ' : ' + $e.Message
+        if ($e -is [System.Windows.Markup.XamlParseException]) { $texte += (' (ligne {0}, position {1})' -f $e.LineNumber, $e.LinePosition) }
+        $parties.Add($texte)
+        $e = $e.InnerException
+    }
+    return ($parties -join ' <- ')
+}
+
+function Remove-ModelesTheme {
+    param([xml]$Document)
+    $ns = New-Object System.Xml.XmlNamespaceManager $Document.NameTable
+    $ns.AddNamespace('p', 'http://schemas.microsoft.com/winfx/2006/xaml/presentation')
+    $ns.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
+    $ressources = $Document.SelectSingleNode('/p:Window/p:Window.Resources', $ns)
+    if (-not $ressources) { return }
+    # Modèles, repère de focus, et OverridesDefaultStyle (sinon la barre de défilement resterait sans aucun modèle)
+    foreach ($n in @($ressources.SelectNodes('.//p:Setter[@Property="Template" or @Property="Control.Template" or @Property="FocusVisualStyle" or @Property="OverridesDefaultStyle"]', $ns))) { [void]$n.ParentNode.RemoveChild($n) }
+    foreach ($n in @($ressources.SelectNodes('./p:ControlTemplate[@x:Key]', $ns))) { [void]$n.ParentNode.RemoveChild($n) }
+    # Listes déroulantes et onglets : les modèles Windows ont des fonds clairs fixes ; ils retrouvent leurs couleurs Windows
+    foreach ($n in @($ressources.SelectNodes('./p:Style[@TargetType="ComboBox" or @TargetType="ComboBoxItem" or @TargetType="TabItem"]/p:Setter[@Property="Foreground" or @Property="Background" or @Property="BorderBrush"]', $ns))) { [void]$n.ParentNode.RemoveChild($n) }
+    # Menu latéral Windows (sans défilement) : entrées à leur hauteur standard pour que toutes tiennent
+    foreach ($n in @($ressources.SelectNodes('./p:Style[@x:Key="EntreeMenu"]/p:Setter[@Property="MinHeight" or @Property="MinWidth" or @Property="Margin"]', $ns))) { [void]$n.ParentNode.RemoveChild($n) }
+}
+
+# Texte clair dans les pages : le style Windows (Aero2) du TabItem impose Foreground = Black, et le contenu d'un
+# onglet hérite de son parent logique (l'onglet). La couleur est posée sur le CONTENU de chaque onglet, jamais sur
+# l'onglet lui-même (les en-têtes gardent leurs couleurs, y compris dans l'affichage de repli). Parcours de l'arbre
+# logique : couvre aussi les TabControl sans x:Name.
+function Set-TexteClairOnglets {
+    param($Racine)
+    $clair = Get-Pinceau 'Texte'
+    $pile = New-Object System.Collections.Stack
+    $pile.Push($Racine)
+    $n = 0
+    while ($pile.Count -gt 0) {
+        $e = $pile.Pop()
+        if ($e -is [System.Windows.Controls.TabItem]) {
+            if ($e.Content -is [System.Windows.DependencyObject]) { [System.Windows.Documents.TextElement]::SetForeground($e.Content, $clair); $n++ }
+        }
+        if ($e -is [System.Windows.DependencyObject]) {
+            foreach ($enfant in [System.Windows.LogicalTreeHelper]::GetChildren($e)) { if ($enfant -is [System.Windows.DependencyObject]) { $pile.Push($enfant) } }
+        }
+    }
+    return $n
+}
+
 try {
     [xml]$XamlXml = $Xaml
-    $script:Fenetre = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $XamlXml))
+    $script:ErreurTheme = $null
+    try {
+        # Lecture depuis le texte : en cas d'erreur, la ligne indiquée est celle du XAML (ligne de « $Xaml = @' » + n)
+        $lecteurXaml = [System.Xml.XmlReader]::Create((New-Object System.IO.StringReader -ArgumentList $Xaml))
+        $script:Fenetre = [Windows.Markup.XamlReader]::Load($lecteurXaml)
+    } catch {
+        $script:ErreurTheme = Get-TexteErreurXaml $_.Exception
+        [xml]$XamlXml = $Xaml
+        Remove-ModelesTheme -Document $XamlXml
+        $script:Fenetre = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $XamlXml))
+    }
     $script:UI = @{}
     $nsX = 'http://schemas.microsoft.com/winfx/2006/xaml'
     foreach ($noeud in $XamlXml.SelectNodes('//*')) {
         $nomControle = $noeud.GetAttribute('Name', $nsX)
-        if ($nomControle) { $script:UI[$nomControle] = $script:Fenetre.FindName($nomControle) }
+        if (-not $nomControle) { continue }
+        # Noms propres aux modèles et styles du thème (ControlTemplate, DataTemplate, Style) : ils n'existent que
+        # dans chaque contrôle décoré, pas dans la fenêtre ; FindName ne les trouverait pas.
+        if ($noeud.SelectSingleNode('ancestor::*[local-name()="ControlTemplate" or local-name()="DataTemplate" or local-name()="Style"]')) { continue }
+        $script:UI[$nomControle] = $script:Fenetre.FindName($nomControle)
     }
     $UI = $script:UI
+    [void](Set-TexteClairOnglets -Racine $script:Fenetre)
+    if ($script:ErreurTheme) { Write-Journal ('Thème : affichage simplifié (modèles standard de Windows), le thème complet n''a pas pu être chargé : ' + $script:ErreurTheme) }
 
-    # Fenêtre adaptée à l'écran (7 pouces de la console avec mise à l'échelle) ; plein écran en profil console
+    # Fenêtre adaptée à l'écran (7 pouces de la console avec mise à l'échelle) : agrandie en profil console ou
+    # quand la zone de travail fait moins de 800 points de haut (console : environ 1280 x 720 points à 150 %)
     $zone = [System.Windows.SystemParameters]::WorkArea
     $script:Fenetre.MinHeight = [Math]::Min(620, $zone.Height)
     $script:Fenetre.MinWidth = [Math]::Min(960, $zone.Width)
     $script:Fenetre.Height = [Math]::Min(800, $zone.Height)
-    $script:Fenetre.Width = [Math]::Min(1140, $zone.Width)
-    if ($script:ModeConsole) { $script:Fenetre.WindowState = [System.Windows.WindowState]::Maximized }
+    $script:Fenetre.Width = [Math]::Min(1200, $zone.Width)
+    if ($script:ModeConsole -or ($zone.Height -lt 800)) { $script:Fenetre.WindowState = [System.Windows.WindowState]::Maximized }
 
+    # Bandeau : version discrète ; détails techniques en info-bulle et en bas de la page Aide
     function Update-Entete {
-        $entete = 'Version {0}  |  Windows PowerShell {1}  |  administrateur : {2}' -f $script:AppVersion, $PSVersionTable.PSVersion.ToString(), $script:CompteAdmin
-        if ($script:ModeConsole) { $entete += '  |  Profil console ROG Xbox Ally' }
-        if ($script:PcGere) { $entete += "  |  PC géré par l'entreprise" }
+        $entete = 'version {0}' -f $script:AppVersion
+        if ($script:ModeConsole) { $entete += '  ·  profil console' }
+        if ($script:PcGere) { $entete += "  ·  PC géré par l'entreprise" }
         $script:UI.TxtEntete.Text = $entete
+        $details = 'Optimiseur Xbox Ally X, version {0}  ·  Windows PowerShell {1}  ·  compte administrateur : {2}' -f $script:AppVersion, $PSVersionTable.PSVersion.ToString(), $script:CompteAdmin
+        if ($script:ModeConsole) { $details += '  ·  profil console ROG Xbox Ally actif' }
+        if ($script:PcGere) { $details += "  ·  PC géré par l'entreprise" }
+        $script:UI.TxtEntete.ToolTip = $details
+        if ($script:UI.TxtAideVersion) { $script:UI.TxtAideVersion.Text = $details }
     }
     Update-Entete
+
+    # Barre de titre sombre (Windows 11) ; sans effet ailleurs
+    $script:Fenetre.Add_SourceInitialized({
+        try {
+            $poignee = (New-Object System.Windows.Interop.WindowInteropHelper -ArgumentList $script:Fenetre).Handle
+            [void][OptimiseurPC.Affichage]::BarreTitreSombre($poignee)
+        } catch { }
+    })
+    # Défilement au doigt : la fenêtre ne « rebondit » pas en bout de liste
+    $script:Fenetre.Add_ManipulationBoundaryFeedback({
+        param($expediteur, $e)
+        $e.Handled = $true
+    })
 
     # Filet de sécurité : aucune erreur ne doit fermer la fenêtre
     $script:Fenetre.Dispatcher.add_UnhandledException({
@@ -3048,6 +4947,9 @@ try {
         if (-not [object]::ReferenceEquals($e.OriginalSource, $script:UI.Onglets)) { return }
         $onglet = $script:UI.Onglets.SelectedItem
         if ($onglet -and $onglet.Name) { Invoke-InitOnglet -Nom ([string]$onglet.Name) }
+        Update-BoutonAccueil
+        if ($onglet -and ([string]$onglet.Name -eq 'OngletAccueil')) { Update-AccueilAuRetour }
+        if ($onglet -and ([string]$onglet.Name -eq 'OngletAide')) { Update-PageAide }
     })
 
     # ----- Barre d'état -----
@@ -3064,27 +4966,40 @@ try {
     # ----- Tableau de bord -----
     $UI.BtnActualiserTableau.Add_Click({ Invoke-Securise { Update-TableauDeBord } })
 
-    $UI.BtnOptimisationRapide.Add_Click({
+    $UI.BtnOptimisationRapide.Add_Click({ Invoke-Securise { Invoke-OptimisationRapide } })
+
+    # ----- Bandeau supérieur et barre d'état : navigation, mode d'affichage, journal technique -----
+    $UI.BtnAccueil.Add_Click({ Invoke-Securise { Show-Page -Onglet 'OngletAccueil' } })
+    $UI.BtnAideRapide.Add_Click({ Invoke-Securise { Show-Page -Onglet 'OngletAide' } })
+    $UI.BtnModeSimple.Add_Click({ Invoke-Securise { if ($script:ModeAffichage -ne 'Simple') { Set-ModeAffichage -Mode 'Simple' } } })
+    $UI.BtnModeAvance.Add_Click({ Invoke-Securise { if ($script:ModeAffichage -ne 'Avance') { Set-ModeAffichage -Mode 'Avance' } } })
+    $UI.BtnJournal.Add_Click({ Invoke-Securise { Set-JournalVisible ($script:UI.PanJournal.Visibility -ne [System.Windows.Visibility]::Visible) } })
+
+    # ----- Accueil : état de la console et six tuiles -----
+    $UI.BtnAccueilActualiser.Add_Click({ Invoke-Securise { Request-EtatAccueil } })
+    $UI.GrilleTuiles.Add_SizeChanged({ Update-DispositionTuiles })
+    $UI.BtnTuileOptimiser.Add_Click({ Invoke-Securise { Invoke-OptimisationRapide -Simple } })
+    $UI.BtnTuilePartie.Add_Click({ Invoke-Securise { Invoke-PreparationSession; Update-AccueilFinPartie } })
+    $UI.BtnAccueilFinPartie.Add_Click({ Invoke-Securise { Invoke-FinSession; Update-AccueilFinPartie } })
+    $UI.BtnTuileJeux.Add_Click({ Invoke-Securise { Show-Page -Onglet 'OngletJeux' } })
+    $UI.BtnTuileVerifier.Add_Click({
         Invoke-Securise {
-            $texte = "L’optimisation rapide va :`n`n- créer un point de restauration`n- supprimer les fichiers temporaires (plus de 7 jours) et les caches système`n- vider le cache DNS`n`nLes services Windows Update et BITS sont arrêtés puis relancés quelques secondes, sauf si une mise à jour est en cours (le cache est alors ignoré). Aucun programme n’est désinstallé ni désactivé. Continuer ?"
-            if (-not (Confirm-Action $texte)) { return }
-            $cles = @('TempUtilisateur', 'TempWindows', 'WindowsUpdate', 'Optimisation', 'Rapports', 'Miniatures')
-            if ($script:AutreCompte) { $cles = @($cles | Where-Object { $script:ClesProfil -notcontains $_ }) }
-            $code = @'
-New-PointRestauration | Out-Null
-$r = Invoke-Nettoyage -Cles $Entree.Cles -Simulation $false
-Clear-CacheDns
-$Sync.Resultat = $r['__TOTAL__']
-'@
-            [void](Start-Tache -Nom 'Optimisation rapide' -Entree @{ Cles = $cles } -Code $code -ALaFin {
-                $total = [double]0
-                if ($null -ne $Sync.Resultat) { $total = [double]$Sync.Resultat }
-                Write-Journal ('Optimisation rapide terminée. Espace libéré : ' + (Format-Taille $total))
-                Update-TableauDeBord
-                Show-Message ("Optimisation rapide terminée.`n`nEspace libéré : {0}`nLe détail figure dans le journal." -f (Format-Taille $total))
-            })
+            # Module console : ouvre Bilan > Avant de jouer et relance la vérification ; à défaut, simple navigation
+            if (Get-Command -Name 'Show-BilAvantDeJouer' -CommandType Function -ErrorAction SilentlyContinue) {
+                if ($script:UI['OngletBilan']) { Show-BilAvantDeJouer } else { Show-Page -Onglet 'OngletBilan' }
+            } else {
+                Show-Page -Onglet 'OngletBilan' -SousOnglet 'OngletBilAvant'
+            }
         }
     })
+    $UI.BtnTuileReseau.Add_Click({ Invoke-Securise { Show-Page -Onglet 'OngletReseau' -SousOnglet 'OngletResWifi' } })
+    $UI.BtnTuileAide.Add_Click({ Invoke-Securise { Show-Page -Onglet 'OngletAide' } })
+
+    # ----- Page Aide -----
+    $UI.BtnAideVerifier.Add_Click({ Invoke-Securise { Invoke-AideVerification } })
+    $UI.BtnAideAnnuler.Add_Click({ Invoke-Securise { Invoke-ToutRetablir } })
+    $UI.BtnAideRestauration.Add_Click({ Invoke-Securise { Invoke-PointRestauration -Confirmer } })
+    $UI.BtnAideGuide.Add_Click({ Invoke-Securise { Open-Guide } })
 
     # ----- Nettoyage -----
     $UI.BtnCocherNettoyage.Add_Click({
@@ -3130,8 +5045,10 @@ $Sync.Resultat = $r['__TOTAL__']
                     }
                     $UI.TxtTotalNettoyage.Text = 'Espace libéré : ' + (Format-Taille $r['__TOTAL__'])
                     Write-Journal ('Total libéré : ' + (Format-Taille $r['__TOTAL__']))
+                    Show-Message ('Nettoyage terminé. Espace libéré : {0}.' -f (Format-Taille $r['__TOTAL__']))
                 }
                 Update-TableauDeBord
+                Request-EtatAccueil
             })
         }
     })
@@ -3222,7 +5139,7 @@ $Sync.Resultat = $r['__TOTAL__']
     $UI.BtnProcConserver.Add_Click({
         Invoke-Securise {
             $sel = @(Get-Selection $UI.GrilleProcessus)
-            if ($sel.Count -eq 0) { Show-Message 'Cochez au moins un programme. Un programme conservé n’’est jamais fermé par « Préparer une session de jeu » ; un second clic le retire de la liste.'; return }
+            if ($sel.Count -eq 0) { Show-Message 'Cochez au moins un programme. Un programme gardé n’’est jamais fermé par « Préparer une partie » ; un second appui le retire de la liste.'; return }
             $liste = New-Object System.Collections.Generic.List[string]
             foreach ($c in @(Read-SessionConserves)) { $liste.Add($c) }
             foreach ($i in $sel) {
@@ -3376,6 +5293,7 @@ $Sync.Resultat = $r['__TOTAL__']
     $UI.BtnFinSession.Add_Click({ Invoke-Securise { Invoke-FinSession } })
     $UI.BtnFinSessionTB.Add_Click({ Invoke-Securise { Invoke-FinSession } })
     $UI.BtnReglagesActualiser.Add_Click({ Invoke-Securise { Update-GrilleReglages } })
+    $UI.BtnConsoleRecommandes.Add_Click({ Invoke-Securise { Invoke-ReglagesRecommandes } })
     $UI.BtnReglagesAppliquer.Add_Click({
         Invoke-Securise {
             $sel = @(Get-Selection $UI.GrilleReglages)
@@ -3439,9 +5357,7 @@ $Sync.Resultat = $r['__TOTAL__']
 
     # ----- Maintenance -----
     $UI.BtnToutRetablir.Add_Click({ Invoke-Securise { Invoke-ToutRetablir } })
-    $UI.BtnPointRestauration.Add_Click({
-        Invoke-Securise { [void](Start-Tache -Nom 'Point de restauration' -Code 'New-PointRestauration | Out-Null') }
-    })
+    $UI.BtnPointRestauration.Add_Click({ Invoke-Securise { Invoke-PointRestauration } })
     $UI.BtnActiverProtection.Add_Click({
         Invoke-Securise {
             if (-not (Confirm-Action ('Activer la protection du système sur {0} ? Windows réserve alors une partie du disque aux points de restauration.' -f $env:SystemDrive))) { return }
@@ -3494,6 +5410,12 @@ $Sync.Resultat = $r['__TOTAL__']
     $script:InitOnglets['OngletDemarrage']   = { Update-GrilleDemarrage }
     $script:InitOnglets['OngletLogiciels']   = { Update-GrilleLogiciels; Update-GrilleProcessus; Update-GrilleServices; Update-GrilleApps; Update-EtatArrierePlan }
     $script:InitOnglets['OngletMaintenance'] = { Update-ListeAlimentation }
+    # Accueil et Aide : lectures légères seulement (l'état de la console est lu par une tâche de fond)
+    $script:InitOnglets['OngletAccueil']     = { Update-AccueilFinPartie }
+    $script:InitOnglets['OngletAide']        = { Update-PageAide }
+
+    # ----- Navigation : icônes du menu, mode simple ou avancé mémorisé, journal masqué, ouverture sur l'accueil -----
+    Initialize-Navigation
 
     # ----- Ouverture et fermeture -----
     $script:Fenetre.Add_ContentRendered({
@@ -3513,6 +5435,8 @@ $Sync.Resultat = $r['__TOTAL__']
             Set-Statut ('Chargement : ' + $etape.Nom + '...')
             try { & $etape.Action } catch { Write-Journal ('Chargement {0} impossible : {1}' -f $etape.Nom, $_.Exception.Message) }
         }
+        # Accueil : état de la console lu en tâche de fond, avant les travaux de démarrage des modules
+        try { Update-AccueilFinPartie; Request-EtatAccueil } catch { Write-Journal ('Accueil : lecture de l’’état impossible : ' + $_.Exception.Message) }
         # Blocs de démarrage des modules (légers : les travaux longs passent par Add-TacheEnAttente)
         foreach ($blocDemarrage in @($script:InitDemarrage)) {
             try { & $blocDemarrage } catch { Write-Journal ('Chargement d’’un module impossible : ' + $_.Exception.Message) }
@@ -3522,10 +5446,9 @@ $Sync.Resultat = $r['__TOTAL__']
         $script:OngletsCharges['OngletTableau'] = $true
         if ($script:ModeConsole) {
             Write-Journal ('Profil console ROG Xbox Ally actif ({0}). Xbox, Game Bar, Armoury Crate, AMD et vos lanceurs sont protégés.' -f $script:Appareil.Modele)
-            # Onglet d'accueil du profil console : le bilan s'il existe, sinon l'onglet Console
-            if ($script:UI['OngletBilan']) { $script:UI.Onglets.SelectedItem = $script:UI['OngletBilan'] }
-            else { $script:UI.Onglets.SelectedItem = $script:UI['OngletConsole'] }
         }
+        # Version 1.6 : l'application s'ouvre toujours sur l'accueil (le bilan reste à un appui : tuile « Vérifier ma console »)
+        Write-Journal ('Affichage : mode {0}.' -f $(if ($script:ModeAffichage -eq 'Avance') { 'avancé' } else { 'simple' }))
         if ($script:PcGere) {
             Write-Journal "PC géré par l'entreprise détecté (domaine ou gestion MDM). Demandez l'accord du service informatique avant de modifier services, démarrage ou applications."
         }
@@ -3558,6 +5481,7 @@ $Sync.Resultat = $r['__TOTAL__']
 }
 catch {
     $messageErreur = $_.Exception.Message
+    if ($script:ErreurTheme) { $messageErreur += "`n`nErreur du thème (premier chargement) : " + $script:ErreurTheme }
     try { [IO.File]::AppendAllText($script:FichierJournal, ('{0:yyyy-MM-dd HH:mm:ss} ERREUR FATALE : {1}{2}' -f (Get-Date), $messageErreur, [Environment]::NewLine), [Text.Encoding]::UTF8) } catch { }
     [void][System.Windows.MessageBox]::Show(("Erreur au démarrage de l’Optimiseur PC :`n`n{0}" -f $messageErreur), 'Optimiseur PC', 'OK', 'Error')
 }

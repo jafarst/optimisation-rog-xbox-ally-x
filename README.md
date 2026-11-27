@@ -2,9 +2,11 @@
 
 Optimiseur PC : application Windows PowerShell 5.1 + WPF d'optimisation de Windows 11, adaptée à la console **ASUS ROG Xbox Ally X** (référence RC73XA, Ryzen Z2 Extreme, mode Xbox). Elle fonctionne aussi sur un PC Windows 11 ordinaire (profil console désactivé).
 
-Version : **1.5** (novembre 2026) ; lanceur **OptimiseurXboxAllyX.exe 1.0**.
+Version : **1.6** (novembre 2026) ; lanceur **OptimiseurXboxAllyX.exe 1.0**.
 
-> L'application a été vérifiée par analyse statique du code (syntaxe PowerShell et C#, XAML, cohérence de l'interface) mais **n'a encore jamais été exécutée sur la console**. Premier lancement conseillé : Maintenance > Créer un point de restauration, puis Maintenance > Autotest de l'Optimiseur (rapport à transmettre), puis Mesure > Relevé technique.
+Interface sombre pensée pour le doigt et pour les débutants : écran d'accueil à 6 grandes tuiles en mots simples (optimiser, préparer une partie, mes jeux, vérifier la console, Wi-Fi et jeu en nuage, aide), mode avancé pour tous les onglets.
+
+> L'application a été vérifiée par analyse statique du code (syntaxe PowerShell et C#, XAML, cohérence de l'interface) mais **n'a encore jamais été exécutée sur la console**. Premier lancement conseillé : tuile « Un souci ? Aide » > « Créer un point de restauration », puis « Vérifier que tout fonctionne » (rapport à transmettre), puis, en mode avancé, Mesure > Relevé technique.
 
 ## Utilisation
 
@@ -25,16 +27,20 @@ Sécurité : les fichiers sont contrôlés mais non signés ; le compte GitHub e
 
 ## Fonctions principales
 
-| Onglet | Rôle |
+| Page | Rôle |
 |---|---|
-| Tableau de bord | Vue d'ensemble, optimisation rapide, « Préparer une session de jeu » et « Fin de session » |
-| Bilan | Avant de jouer, mode Xbox, batterie et veille, système, écran et téléviseur |
+| Accueil | État de la console en une phrase et 6 grandes tuiles : optimiser en un geste, préparer une partie, mes jeux, vérifier ma console, Wi-Fi et jeu en nuage, aide |
+| Aide | Vérifier que tout fonctionne (autotest), annuler toutes les modifications, point de restauration, guide, questions fréquentes |
+| Tableau de bord | Vue d'ensemble, optimisation rapide, « Préparer une partie » et « Fin de partie » |
+| Bilan | Avant de jouer (feu tricolore et liste de ce qu'il faut faire), mode Xbox, batterie et veille, système, écran et téléviseur |
 | Console | Réglages Windows adaptés à la console, ventilation et puissance (profils Armoury Crate SE à saisir), réglages AMD guidés |
 | Jeux | 40 fiches de jeux (réglages conseillés), détection des jeux installés, notes personnelles, recherche de la page de réglages du jeu sur [ROG Ally Life](https://rogallylife.com/rog-xbox-ally-x-game-settings/) (site tiers, ouverte dans le navigateur) |
-| Mesure | Relevé technique, mesure d'une session (températures, processeur, circuit graphique, batterie), essai avant / après guidé avec verdict, images par seconde via PresentMon (Intel, téléchargé sur demande et vérifié) |
-| Réseau | Wi-Fi (bande, signal, mode flux), test de connexion, jeu en nuage (Xbox Cloud Gaming) et lecture à distance depuis une Xbox Series |
+| Mesure | Relevé technique, session de jeu (températures, processeur, circuit graphique, batterie), essai avant / après guidé avec verdict, images par seconde via PresentMon (Intel, téléchargé sur demande et vérifié) |
+| Réseau | Ma connexion (qualité du Wi-Fi en mots simples), débit Internet, optimiser le Wi-Fi, jeu en nuage (Xbox Cloud Gaming), lecture à distance depuis une Xbox Series |
 | Nettoyage, Mémoire, Démarrage, Logiciels | Nettoyage ciblé, cache mémoire, programmes au démarrage, programmes en cours et désinstallation |
 | Maintenance | Point de restauration, « Tout rétablir », réparations, autotest en lecture seule avec rapport à transmettre |
+
+Les pages autres que l'Accueil et l'Aide sont dans le menu du **mode avancé** (bouton du bandeau).
 
 ## Principes de sécurité
 

@@ -23,7 +23,7 @@ le bilan en file (`Add-TacheEnAttente`) : une seule tâche de fond « Bilan de l
    carte microSD en NTFS ; mises à jour Steam en attente (calculé dans l'interface depuis `$script:JeuxDetectes`,
    clé `MajEnAttente` : booléen, nombre ou texte acceptés) ; fichier d'échange ; compression mémoire et SysMain ;
    Mode Jeu ; fréquence d'écran (120 Hz) ; conditions des shaders précompilés ; intégrité de la mémoire en
-   information neutre. Couleurs : vert #067647, orange #B54708, rouge #B42318, gris #4B5563. Un bouton par ligne
+   information neutre. Couleurs : depuis la 1.6, couleurs nommées du thème (voir section 6). Un bouton par ligne
    quand une action existe (page de Paramètres, sous-onglet, redémarrage).
 2. **Mode Xbox** : état (actif, configuré, indice explorer.exe libellé « à valider », diagnostic de l'appel natif),
    explication, « Redémarrer maintenant » (confirmation, `shutdown /r /t 5`), les trois états des applications de
@@ -127,3 +127,82 @@ données dans C:\ProgramData\OptimiseurPC (sauvegardes JSON, fichier témoin `xb
   `sauvegarde_memoire_systeme.json` ; toutes deux reprises par « Tout rétablir ».
 - Fichier `xbm_appel_en_cours.tmp` : s'il reste après une fermeture brutale, la lecture du mode Xbox est désactivée ;
   le supprimer pour la réactiver.
+
+## 6. Refonte 1.6 : interface simple, thème sombre (agent développeur 2, 27/11/2026)
+
+Rien n'a pu être exécuté. Contrôles : `assembler.py --modules jeux,console` puis `controle.py` → RÉSULTAT : OK ;
+assemblage complet (5 modules) → RÉSULTAT : OK ; `couleurs.py src/console src/jeux` → 0 couleur en dur.
+
+### Ce qui change pour l'utilisateur
+- Chaque sous-onglet commence par un encadré `EnBref` (une ou deux phrases, une seule action principale verte) ;
+  les explications longues, sources et réserves sont repliées sous « Pour aller plus loin » (`Expander` de style `Details`).
+- **Avant de jouer** (tuile « Vérifier ma console ») : encadré « Votre console est-elle prête pour jouer ? » +
+  « Vérifier maintenant » ; carte de synthèse avec un **feu tricolore** (trois pastilles, une seule allumée) et un verdict
+  en gros : « Tout est prêt » (vert), « N points à régler » (orange s'il n'y a que des « À voir », rouge s'il y a un
+  « À corriger »). Sous le verdict : la date et les comptes du bilan, puis un bloc par point à régler, du plus important
+  au moins important : liseré de la couleur de l'état, nom, **conseil en mots simples** et bouton d'action. Le détail
+  technique de tous les contrôles est replié (« Voir le détail des N contrôles »).
+- **Mode Xbox** : phrase d'état simple en couleur (`TxtXbmVerdict`) ; l'état technique (`TxtXbmEtat`, diagnostic) et les
+  sources passent sous « Pour aller plus loin » ; l'ajout de l'Optimiseur à la bibliothèque Xbox est replié sous
+  « Afficher les étapes » (cible, arguments, boutons de copie, étapes).
+- **Batterie et veille** : action principale « Régler le bouton d'alimentation sur la veille prolongée » dans l'encadré,
+  case « Aussi quand la console est branchée » juste dessous ; étapes Battery Care en trois lignes ; sources de l'état
+  batterie déplacées dans le XAML (« Pour aller plus loin ») au lieu de la dernière ligne de `TxtBatEtat`.
+- **Système** : « Vérifier de nouveau » (`BtnSysActualiser`) devient l'action principale de l'encadré ; chaque carte a
+  une phrase courte et ses sources repliées.
+- **Écran et téléviseur** : 120 Hz, FreeSync, HDR, mise à l'échelle, RSR expliqués à leur première occurrence.
+- **Maintenance (Gaming Services)** : deux phrases simples, procédure et commandes Microsoft repliées ; bouton
+  « Lire la procédure de Microsoft » puis « Réparer Gaming Services » (`BoutonAttention`).
+- Libellés de boutons au verbe d'action (« Ouvrir Windows Update », « Voir la batterie », « Ouvrir les paramètres »…),
+  messages d'erreur complétés par ce qu'il faut faire. Vouvoiement, phrases de moins de 20 mots (contrôle par script),
+  sigles expliqués (GPU, BIOS, SSD, NTFS, USB-PD, HDR, Hz, RSR). « Touchez » évité : « choisissez », « appuyez sur »
+  (doigt, souris et manette).
+- Aucun chiffre, seuil, recommandation ni source n'a été changé ; les textes longs ont été découpés, pas réécrits sur le fond.
+
+### Couleurs
+- `$script:BilCouleurs` contient désormais des NOMS du thème : `Bon = Ok`, `À voir = Attention`, `À corriger = Alerte`,
+  `Information = Info`. `Get-BilPinceau` (nom conservé) passe par `Get-Pinceau` de la base et garde le cache.
+- XAML : `{StaticResource Pinceau…}` partout (zones de texte : `PinceauSaisie`, `PinceauTexte`, `PinceauBordure`).
+- Feux éteints : opacité `$script:BilOpaciteFeuEteint` (0,18), dans `globales.ps1`.
+
+### Tactile
+- Boutons du XAML et boutons créés par le code (`New-BilBoutonAction`) : `MinHeight` 40 ; case à cocher 40 ; lignes
+  de contrôle plus aérées (padding 10).
+- Sous-onglets : style local `TabItem` (ressources de `OngletsBil`) : en-tête de 40 points au moins, texte secondaire,
+  trait vert sous l'onglet choisi, survol `CarteSurvol`. Aucun `x:Name` dans le modèle (l'autotest exige que chaque
+  nom soit trouvé par `FindName`).
+
+### Noms ajoutés (aucun nom supprimé ni renommé)
+- XAML : `TxtBilVerdict`, `PanBilSynthese`, `EllBilFeuRouge`, `EllBilFeuOrange`, `EllBilFeuVert`, `ExpBilDetail`,
+  `TxtXbmVerdict`. Déplacés sans changement de nom : `TxtXbmEtat`, `TxtXbmCible`, `TxtXbmArguments`, `TxtXbmChemin`,
+  `BtnXbmCopierCible`, `BtnXbmCopierArguments` (sous « Afficher les étapes ») ; `PanBilControles` (sous le détail
+  replié) ; `BtnSysActualiser` (encadré du sous-onglet Système) ; `TxtSysGamingCommandes` (replié).
+- Fonctions : `New-BilBoutonAction`, `Add-BilPoint`, `Update-BilFeu`, `Set-BilVerdictAttente`, `Show-BilSynthese`,
+  `Show-BilAvantDeJouer` (ouvre Bilan > Avant de jouer et relance la vérification si l'onglet était déjà chargé).
+- Champ `Conseil` des lignes (`New-BilLigne -Conseil`) : renseigné pour chaque cas « À voir » ou « À corriger » du
+  groupe `Avant` ; à défaut, la synthèse affiche le détail.
+
+### Points incertains
+- Rendu jamais vu : hauteur réelle de la synthèse et des encadrés sur l'écran de 7 pouces (fenêtre d'environ
+  1280 x 720 points, journal de 160 points en bas) ; lisibilité des pastilles éteintes à 18 % d'opacité.
+- Les contrôles WPF sans style de la base (cases à cocher, flèche des `Expander`, zones de texte en lecture seule en
+  focus) gardent leur gabarit Windows : contraste à vérifier sur fond sombre.
+- Le libellé « Vérification en cours… » utilise le caractère « … » (U+2026) : à vérifier à l'affichage.
+
+### Demandes à l'agent principal
+1. Tuile « Vérifier ma console » : appeler `Show-BilAvantDeJouer` (ou sélectionner `OngletBilan` puis
+   `Select-BilSousOnglet 'OngletBilAvant'`).
+2. Styles implicites sombres dans `Window.Resources` : `ComboBox` (le gabarit Windows reste clair), `CheckBox`,
+   `TextBox` (fond `Saisie`, texte `Texte`, `CaretBrush` `Texte`), en-têtes de `DataGrid`, `Expander` (flèche visible),
+   barres de défilement ; `MinHeight` 40 dans le style `Button` de base (le module le pose déjà sur ses boutons).
+3. Si la base fournit un style commun de sous-onglets, il peut remplacer le style local `TabItem` de `OngletsBil`.
+4. La rangée du journal (160 points) prend un quart de la hauteur utile sur la console : la réduire ou la replier en mode simple.
+
+### Lignes à ajouter au LISEZMOI (1.6)
+- Bilan > Avant de jouer : un feu tricolore et un verdict en clair (« Tout est prêt » ou « N points à régler »), puis
+  ce qu'il faut faire pour chaque point, avec le bon bouton. Le détail technique reste disponible, replié.
+
+
+
+Note de l'agent principal (1.6) : les styles locaux de sous-onglets décrits plus haut ont été retirés au profit du style
+implicite de la base ; le journal technique est masqué par défaut.

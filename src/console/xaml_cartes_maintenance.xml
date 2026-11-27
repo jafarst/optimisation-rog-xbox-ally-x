@@ -1,12 +1,20 @@
                             <!-- Module console : réparation de Gaming Services (option avancée, procédure Microsoft KB5004327) -->
                             <Border Style="{StaticResource Carte}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Réparation de Gaming Services (option avancée)"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="À n’utiliser que si l’application Xbox ou le Game Pass signalent une erreur de Gaming Services (par exemple 0x80073D26 ou 0x8007139F) et que les solutions simples (redémarrage, mises à jour du Microsoft Store) n’ont rien donné. Procédure officielle de Microsoft (KB5004327, rédigée pour Windows 10, mise à jour le 17/09/2026) : désinstaller Gaming Services pour tous les comptes, supprimer ses deux clés de service, redémarrer, puis le réinstaller depuis l’application Xbox (une bannière propose l’installation) ou depuis le Microsoft Store. Gaming Services sert à l’application Xbox, au Game Pass et à l’application d’accueil du mode Xbox : lancez la réparation depuis le bureau, jamais pendant une partie ni pendant un téléchargement. Un point de restauration est créé avant ; s’il ne peut pas l’être, rien n’est désinstallé. Double confirmation demandée."/>
-                                    <TextBox x:Name="TxtSysGamingCommandes" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" Margin="0,0,0,10" BorderBrush="#E5E7EB" Text="Get-AppxPackage *gamingservices* -allusers | remove-appxpackage -allusers&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServices&quot; -recurse&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServicesNet&quot; -recurse"/>
+                                    <TextBlock Style="{StaticResource Titre}" Text="Réparer Gaming Services (option avancée)"/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Gaming Services fait fonctionner l’application Xbox, le Game Pass et le mode Xbox. À utiliser seulement s’ils affichent une erreur de Gaming Services (par exemple 0x80073D26 ou 0x8007139F)."/>
+                                    <TextBlock Style="{StaticResource Note}" Text="Essayez d’abord un redémarrage et les mises à jour du Microsoft Store. Lancez la réparation depuis le bureau, jamais pendant une partie ni pendant un téléchargement."/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnSysGamingProcedure" Content="Procédure Microsoft (KB5004327)"/>
-                                        <Button x:Name="BtnSysGamingReparer" Style="{StaticResource BoutonAttention}" Content="Réparer Gaming Services"/>
+                                        <Button x:Name="BtnSysGamingProcedure" Content="Lire la procédure de Microsoft" MinHeight="40"/>
+                                        <Button x:Name="BtnSysGamingReparer" Style="{StaticResource BoutonAttention}" Content="Réparer Gaming Services" MinHeight="40"/>
                                     </WrapPanel>
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Style="{StaticResource Note}" Text="Procédure officielle de Microsoft : KB5004327, rédigée pour Windows 10, mise à jour le 17/09/2026.&#x0a;1. Désinstaller Gaming Services pour tous les comptes.&#x0a;2. Supprimer ses deux clés de service.&#x0a;3. Redémarrer.&#x0a;4. Le réinstaller."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Réinstallation : depuis l’application Xbox (une bannière propose l’installation) ou depuis le Microsoft Store."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Un point de restauration est créé avant ; s’il ne peut pas l’être, rien n’est désinstallé. Double confirmation demandée. Commandes de la procédure Microsoft :"/>
+                                            <TextBox x:Name="TxtSysGamingCommandes" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13" Padding="8" Margin="0,0,0,10" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}" Text="Get-AppxPackage *gamingservices* -allusers | remove-appxpackage -allusers&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServices&quot; -recurse&#x0a;Remove-Item -Path &quot;HKLM:\System\CurrentControlSet\Services\GamingServicesNet&quot; -recurse"/>
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>

@@ -31,7 +31,7 @@ $script:JeuxProcessusIgnores = @('System', 'Idle', 'Registry', 'smss', 'csrss', 
     'XboxPcAppFT', 'GameBar', 'GameBarFTServer', 'GameBarPresenceWriter', 'gamingservices', 'gamingservicesnet',
     'ArmouryCrateSE', 'ArmouryCrateSE.Service', 'AsusOptimization', 'RadeonSoftware', 'AMDRSServ', 'AMDRSSrcExt', 'atieclxx')
 # Texte affiché quand la session administrateur appartient à un autre compte que celui de l'utilisateur
-$script:TexteAutreCompteJeux = 'Session administrateur ouverte avec un autre compte que le vôtre : les dossiers %LOCALAPPDATA% et Documents désignent ceux de ce compte administrateur, pas les vôtres. Sauvegarde et restauration des réglages de jeux désactivées. Relancez l''Optimiseur depuis votre propre compte (administrateur) pour les utiliser.'
+$script:TexteAutreCompteJeux = 'L''Optimiseur tourne avec un autre compte administrateur que le vôtre. Il ne voit donc pas vos dossiers de jeux (%LOCALAPPDATA%, Documents). Sauvegarde et restauration des réglages de jeux sont désactivées. Pour les utiliser, relancez l''Optimiseur depuis votre propre compte (administrateur).'
 # ROG Ally Life (site indépendant de réglages par jeu) : liste des jeux Xbox Ally X et recherche du site
 $script:RalAdresseListe = 'https://rogallylife.com/rog-xbox-ally-x-game-settings/'
 $script:RalAdresseRecherche = 'https://rogallylife.com/?s={0}'

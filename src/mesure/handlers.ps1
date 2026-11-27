@@ -23,6 +23,8 @@
     $UI.BtnMesEssaiAvant.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Avant' } })
     $UI.BtnMesEssaiApres.Add_Click({ Invoke-Securise { Start-MesEssaiPassage -Etat 'Apres' } })
     $UI.BtnMesEssaiArreter.Add_Click({ Invoke-Securise { Stop-MesEssaiPassage } })
+    # Bouton vert de l'encadré « En bref » (refonte 1.6) : passage conseillé, Avant ou Après
+    $UI.BtnMesEssaiSuivant.Add_Click({ Invoke-Securise { Start-MesEssaiSuivant } })
     $UI.BtnMesEssaiEcarter.Add_Click({ Invoke-Securise { Switch-MesEssaiExclusion } })
     $UI.BtnMesEssaiCopier.Add_Click({ Invoke-Securise { Copy-MesEssaiResultat } })
     $UI.BtnMesEssaiDossier.Add_Click({ Invoke-Securise { Open-MesEssaiDossier } })

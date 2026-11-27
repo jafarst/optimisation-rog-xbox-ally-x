@@ -9,8 +9,11 @@ $script:BilAnalyseEnAttente = $false
 $script:BilPinceaux = @{}
 # Action demandée par un bouton de ligne (transmise au gestionnaire par une variable de script)
 $script:BilActionDemandee = ''
-# Couleurs des états (guide de développement, section 4)
-$script:BilCouleurs = @{ 'Bon' = '#067647'; 'À voir' = '#B54708'; 'À corriger' = '#B42318'; 'Information' = '#4B5563' }
+# Couleurs des états : NOMS des couleurs du thème ($script:Couleurs de la base, guide section 9), jamais de code écrit en dur.
+# Get-BilPinceau les convertit en pinceaux par Get-Pinceau.
+$script:BilCouleurs = @{ 'Bon' = 'Ok'; 'À voir' = 'Attention'; 'À corriger' = 'Alerte'; 'Information' = 'Info' }
+# Opacité des feux éteints du feu tricolore (« Avant de jouer »)
+$script:BilOpaciteFeuEteint = 0.18
 # Pages ouvertes par les boutons d'action. Adresses marquées « à valider » : non vérifiées sur la console.
 $script:BilAdresses = @{
     ParamDemarrage    = 'ms-settings:startupapps'

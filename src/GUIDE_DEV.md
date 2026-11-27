@@ -1,4 +1,4 @@
-# Guide des développeurs – Optimiseur PC, version 1.5
+# Guide des développeurs – Optimiseur PC, version 1.6
 
 À lire en entier avant d'écrire une ligne. Il décrit le cadre commun aux quatre modules.
 
@@ -273,3 +273,56 @@ du dépôt), ou lecture par l'identifiant numérique du dépôt (API GitHub) con
 
 Règles du manifeste, vérifiées par le lanceur : noms de fichiers simples (lettres, chiffres, `._-`), extensions
 `.ps1 .txt .bat .md`, `OptimiseurPC.ps1` obligatoire, 20 fichiers et 32 Mo par fichier au plus, lanceur en `.exe`.
+
+## 9. Refonte 1.6 : thème sombre et interface simple (contrat commun)
+
+Cette section remplace les couleurs et exemples de mise en page des sections précédentes (thème clair de la 1.5) :
+en cas de contradiction, c'est elle qui s'applique.
+
+Public visé : une personne qui s'y connaît peu. Choix de l'utilisateur : écran d'accueil simple (6 grandes tuiles) +
+« Mode avancé » qui garde tous les onglets ; thème sombre, accent vert, icônes Segoe Fluent Icons.
+
+### Couleurs (aucune couleur écrite en dur)
+| Nom | Valeur | Usage |
+|---|---|---|
+| Fond / Panneau | #15171C / #101216 | fond de fenêtre / menu latéral, bandeaux |
+| Carte / CarteSurvol | #1F232B / #272C36 | cartes, lignes de grille / survol, lignes alternées |
+| Bordure / Saisie | #303644 / #12151A | bordures / fond des zones de saisie |
+| Texte / TexteSecondaire / TexteDiscret | #E8EAED / #A7AFBD / #7D8594 | texte principal / notes / mentions discrètes |
+| Accent / AccentSurvol / AccentPresse / TexteSurAccent | #2BD67B / #4BE393 / #1FA463 / #0B140F | boutons principaux (texte sombre sur vert) |
+| Ok / Attention / Alerte / Info | #3DDC84 / #F5B041 / #FF6B6B / #60A5FA | états (voyants, verdicts, messages) |
+| AccentDoux / AlerteDoux | teintes transparentes (XAML seulement) | sélection, survol des actions risquées |
+
+- XAML : `{StaticResource Pinceau<Nom>}` (ex. `Foreground="{StaticResource PinceauTexteSecondaire}"`).
+- Code : `Get-Pinceau 'Ok'` renvoie un pinceau figé ; `$script:Couleurs.Ok` renvoie « #3DDC84 ». Les tables de couleurs
+  propres aux modules (états, voyants) doivent pointer vers ces valeurs.
+- `python3 -I outils/couleurs.py` liste les couleurs encore écrites en dur (objectif : aucune hors base.ps1).
+
+### Styles disponibles (Window.Resources)
+`Carte`, `Titre`, `SousTitre`, `Note`, `TexteDiscret`, `TexteRetour`, `Icone` (police d'icônes), `EnBref` (encadré
+d'introduction à liseré vert), `Details` (Expander replié « Pour aller plus loin »), `BoutonPrincipal` (vert, une seule
+action principale par carte), `BoutonSecondaire`, `BoutonAttention` (actions risquées), `ModeleCase`.
+
+Ajoutés par la refonte (base) : `BoutonSegment`, `BoutonRond`, `Tuile`, `TuileIcone`, `TuileTitre`, `TuileTexte`,
+`EntreeMenu` et `MenuLateral` (menu principal), `FocusClavier`, modèles de défilement, de listes et de grilles. Détail :
+`src/NOTES_THEME.md`. Navigation : `Show-Page -Onglet <x:Name> [-SousOnglet <x:Name>]`. Le TabControl principal porte
+Tag="Simple" en mode simple (menu masqué). Préférence d'affichage : `preferences_affichage.json` du dossier de données.
+
+Filet de sécurité : si XamlReader refuse le XAML, la fenêtre est rechargée sans les setters Template/FocusVisualStyle
+ni les ControlTemplate nommés de Window.Resources (`Remove-ModelesTheme`) ; l'erreur va dans `$script:ErreurTheme`,
+le journal et le test d'autotest « Thème graphique chargé en entier ». Conséquence : ne placer AUCUN ControlTemplate
+hors de Window.Resources (les styles locaux des modules ne seraient pas couverts).
+
+Texte des pages : le style Windows du TabItem impose un texte noir, hérité par le contenu des onglets. `Set-TexteClairOnglets`
+(appelée après le chargement de la fenêtre) pose la couleur Texte sur le contenu de chaque TabItem (parcours de l'arbre
+logique). Un TabItem créé par le code après le chargement doit recevoir le même traitement.
+
+### Règles de simplicité (chaque page et sous-onglet)
+1. En tête : un encadré `EnBref` : 1 ou 2 phrases simples (« À quoi ça sert, que faire ») + l'action principale.
+2. Le reste par ordre d'utilité ; détails techniques, sources, options expertes et longues explications dans un
+   `Expander Style="{StaticResource Details}" Header="Pour aller plus loin"` replié.
+3. Langage : vouvoiement, phrases courtes (moins de 20 mots), pas de sigle sans explication à la première occurrence
+   (« puissance (TDP) », « VBS, une protection de Windows »), boutons au verbe d'action (« Vérifier », « Lancer »,
+   « Annuler les changements »), messages d'erreur qui disent quoi faire.
+4. Tactile : zones d'appui d'au moins 40 px de haut ; pas de petits contrôles serrés.
+5. Ne jamais renommer ni supprimer un x:Name, un gestionnaire ou une fonction ; ne retirer aucune fonction de l'application.

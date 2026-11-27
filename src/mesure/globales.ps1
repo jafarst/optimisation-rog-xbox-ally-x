@@ -38,6 +38,7 @@ $script:MesEssai             = $null        # essai affiché (table de hachage, 
 $script:MesEssaiPassageEnCours = $false
 $script:MesEssaiPassageInfo  = $null
 $script:MesEssaiMinuterie    = $null
+$script:MesEssaiProchainEtat = 'Avant'      # passage conseillé (bouton vert de l'encadré « En bref »), tenu à jour par Update-MesEssaiEtape
 
 # PresentMon : téléchargement sur demande seulement, version épinglée et vérifiée (taille, SHA-256, signature d'Intel)
 $script:MesPmUrl             = 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe'
@@ -49,8 +50,10 @@ $script:MesPmEditeur         = 'Intel Corporation'
 # Relevé technique
 $script:RelDernierFichier    = $null
 
-# Couleurs des voyants (guide, section 4)
-$script:MesCouleurs = @{ ok = '#067647'; attention = '#B54708'; alerte = '#B42318'; neutre = '#4B5563' }
+# Couleurs des voyants : couleurs nommées du thème sombre de la base (guide, section 9), jamais écrites en dur
+$script:MesCouleurs = @{ ok = $script:Couleurs.Ok; attention = $script:Couleurs.Attention; alerte = $script:Couleurs.Alerte; neutre = $script:Couleurs.TexteSecondaire }
+# Fin des messages d'échec : ce que l'utilisateur peut faire
+$script:MesTexteReessayer = ' Réessayez ; si cela recommence, lancez « Vérifier que tout fonctionne » (page Aide) et envoyez son rapport.'
 
 # Diagnostic
 $script:DiagDureeEnergie     = 60           # secondes (powercfg /energy)

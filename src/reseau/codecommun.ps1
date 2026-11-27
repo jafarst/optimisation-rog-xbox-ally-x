@@ -343,7 +343,7 @@ function Measure-ResConnexion {
     param([int]$DureeSecondes = 60, [int]$PeriodeMs = 200, [int]$DelaiMaxMs = 1000, [string[]]$CiblesInternet = @('1.1.1.1'), [hashtable]$Seuils)
     if (-not $Seuils) { $Seuils = @{ PasserelleMedianeMs = 5; PasserellePicMs = 20; InternetPertesPct = 1; InternetGigueMs = 5; EcartPicMs = 20 } }
     $res = @{ Date = (Get-Date).ToString('dd/MM/yyyy HH:mm'); Passerelle = ''; Interface = ''; Cible = ''; Interrompu = $false
-              StatsPasserelle = $null; StatsInternet = $null; Niveau = 0; Lignes = @(); Resume = '' }
+              StatsPasserelle = $null; StatsInternet = $null; Niveau = 0; Lignes = @(); Avis = @(); Resume = '' }
     $route = Get-ResRouteParDefaut
     $res.Passerelle = $route.Passerelle
     $res.Interface = $route.Interface
@@ -393,29 +393,31 @@ function Measure-ResConnexion {
     $niveau = 0
     $avis = New-Object System.Collections.ArrayList
     if ($sp.Recus -gt 0) {
-        if ($sp.PertesPct -gt 1) { $niveau = 2; [void]$avis.Add(('Box : {0:N1} % de pertes : liaison Wi-Fi instable (distance, obstacles, 2,4 GHz, interférences).' -f $sp.PertesPct)) }
-        elseif ($sp.PertesPct -gt 0) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : {0:N1} % de pertes (le rapport vise zéro perte en Wi-Fi).' -f $sp.PertesPct)) }
-        if ($sp.Mediane -ge $Seuils.PasserelleMedianeMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : latence médiane de {0:N0} ms (repère : moins de {1} ms en Wi-Fi).' -f $sp.Mediane, $Seuils.PasserelleMedianeMs)) }
-        if ($sp.P95 -ge $Seuils.PasserellePicMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : pics fréquents (95e centile {0:N0} ms ; repère : pics rares, sous {1} ms).' -f $sp.P95, $Seuils.PasserellePicMs)) }
+        # Avis en mots simples (Refonte 1.6) ; seuils et niveaux inchangés
+        if ($sp.PertesPct -gt 1) { $niveau = 2; [void]$avis.Add(('Box : {0:N1} % de réponses perdues. Le Wi-Fi est instable (distance, obstacles, 2,4 GHz, interférences).' -f $sp.PertesPct)) }
+        elseif ($sp.PertesPct -gt 0) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : {0:N1} % de réponses perdues (le repère est zéro perte en Wi-Fi).' -f $sp.PertesPct)) }
+        if ($sp.Mediane -ge $Seuils.PasserelleMedianeMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : temps de réponse habituel (médiane) de {0:N0} ms ; repère : moins de {1} ms en Wi-Fi.' -f $sp.Mediane, $Seuils.PasserelleMedianeMs)) }
+        if ($sp.P95 -ge $Seuils.PasserellePicMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Box : pics de lenteur fréquents (95e centile : {0:N0} ms) ; repère : pics rares, sous {1} ms.' -f $sp.P95, $Seuils.PasserellePicMs)) }
     } elseif ($res.Passerelle) {
         if ($niveau -lt 1) { $niveau = 1 }
-        [void]$avis.Add('Box : aucune réponse à l''écho. Certaines box ne répondent pas ou répondent lentement sous charge : jugez plutôt la ligne Internet.')
+        [void]$avis.Add('Box : aucune réponse. Certaines box ne répondent pas à ce test, ou lentement quand elles sont chargées : jugez plutôt la ligne Internet.')
     }
     if ($si.Recus -gt 0) {
-        if ($si.PertesPct -ge $Seuils.InternetPertesPct) { $niveau = 2; [void]$avis.Add(('Internet : {0:N1} % de pertes (repère : moins de {1} %).' -f $si.PertesPct, $Seuils.InternetPertesPct)) }
-        if ($si.Gigue -ge $Seuils.InternetGigueMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Internet : gigue de {0:N1} ms (repère : moins de {1} ms).' -f $si.Gigue, $Seuils.InternetGigueMs)) }
+        if ($si.PertesPct -ge $Seuils.InternetPertesPct) { $niveau = 2; [void]$avis.Add(('Internet : {0:N1} % de réponses perdues ; repère : moins de {1} %.' -f $si.PertesPct, $Seuils.InternetPertesPct)) }
+        if ($si.Gigue -ge $Seuils.InternetGigueMs) { if ($niveau -lt 1) { $niveau = 1 }; [void]$avis.Add(('Internet : temps de réponse irrégulier (gigue de {0:N1} ms) ; repère : moins de {1} ms.' -f $si.Gigue, $Seuils.InternetGigueMs)) }
     } else {
         $niveau = 2
-        [void]$avis.Add('Internet : aucune réponse des hôtes essayés. Vérifiez la connexion (ou un pare-feu qui bloque l''écho).')
+        [void]$avis.Add('Internet : aucune réponse des adresses essayées. Vérifiez la connexion à Internet (ou un pare-feu qui bloque ce test).')
     }
     foreach ($st in @($sp, $si)) {
         if ($st.Periode) {
             if ($niveau -lt 1) { $niveau = 1 }
-            [void]$avis.Add(('Pics réguliers environ toutes les {0:N0} s : piste possible d''un balayage Wi-Fi en arrière-plan [déduction]. Essayez le mode flux (onglet Optimiser le Wi-Fi) puis refaites le test.' -f $st.Periode))
+            [void]$avis.Add(('Pics réguliers, environ toutes les {0:N0} s : piste possible d''un balayage Wi-Fi en arrière-plan [déduction]. Essayez le mode flux (sous-onglet Optimiser le Wi-Fi, réglages experts), puis vérifiez de nouveau.' -f $st.Periode))
             break
         }
     }
     $res.Niveau = $niveau
+    $res.Avis = @($avis.ToArray())
     $lignes = New-Object System.Collections.ArrayList
     $entete = 'Test de connexion du {0} ({1} s, une requête par cible toutes les {2} ms)' -f $res.Date, $DureeSecondes, $PeriodeMs
     if ($res.Interrompu) { $entete += ' : interrompu avant la fin' }

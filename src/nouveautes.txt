@@ -1,4 +1,5 @@
 Nouveautés de la version publiée (lignes commençant par « - »), affichées par le lanceur :
-- Maintenance : autotest en lecture seule de toutes les fonctions de lecture, avec rapport à envoyer (bouton « Copier le rapport »).
-- Mesure : essai « Avant / après » pour comparer un réglage (images par seconde, 1 % bas, consommation, températures) avec un verdict qui tient compte de la variation entre passages.
-- Mesure : PresentMon (Intel) téléchargeable sur demande, vérifié (taille, SHA-256, signature d'Intel).
+- Nouvelle interface sombre, plus lisible au doigt, avec un écran d'accueil à 6 grandes tuiles en mots simples.
+- Mode simple par défaut ; « Mode avancé » pour retrouver tous les onglets et le journal technique.
+- Page Aide : vérifier que tout fonctionne, annuler toutes les modifications, point de restauration, questions fréquentes.
+- Chaque page commence par « En bref » ; textes simplifiés, détails repliés. Aucune fonction retirée.

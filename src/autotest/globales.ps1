@@ -21,5 +21,8 @@ $script:AutoNbAffiches = 0
 $script:AutoDebut = $null
 $script:AutoFichier = ''
 $script:AutoRapportTexte = ''
+# Dernier résultat global en mots simples (Set-AutoResultatSimple) : @{ Niveau; Titre; Conseil; Fichier; Date } ou $null.
+# Lisible par la page Aide de la base (voir Start-AutoTestDepuisAide dans ui.ps1).
+$script:AutoResultatSimple = $null
 # Lignes du journal de l'application recopiées en fin de rapport
 $script:AutoLignesJournal = 80

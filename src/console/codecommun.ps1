@@ -51,11 +51,14 @@ function Get-BilParametres {
 }
 
 # ---------- Outils ----------
+# Conseil : ce qu'il faut faire, en mots simples (synthèse « Avant de jouer ») ; renseigné pour les états À voir et À corriger
 function New-BilLigne {
     param([string]$Id, [string]$Nom, [string]$Etat, [string]$Detail, [string[]]$Groupes, [int]$Ordre,
-          [string]$Action = '', [string]$ActionLibelle = '', [string]$ActionSysteme = '', [string]$ActionSystemeLibelle = '')
+          [string]$Action = '', [string]$ActionLibelle = '', [string]$ActionSysteme = '', [string]$ActionSystemeLibelle = '',
+          [string]$Conseil = '')
     return @{ Id = $Id; Nom = $Nom; Etat = $Etat; Detail = $Detail; Groupes = @($Groupes); Ordre = $Ordre
-              Action = $Action; ActionLibelle = $ActionLibelle; ActionSysteme = $ActionSysteme; ActionSystemeLibelle = $ActionSystemeLibelle }
+              Action = $Action; ActionLibelle = $ActionLibelle; ActionSysteme = $ActionSysteme; ActionSystemeLibelle = $ActionSystemeLibelle
+              Conseil = $Conseil }
 }
 
 # Rang d'un état, pour retenir le plus grave de plusieurs contrôles
@@ -760,17 +763,17 @@ function Get-BilLignesXbox {
     if ($x.Configure -eq $true) { $conf = 'oui' } elseif ($x.Configure -eq $false) { $conf = 'non' }
     $suite = (" Mode configuré (registre, emplacement relevé par une source communautaire, à valider) : {0}.{1}" -f $conf, (Get-BilNoteCompte $Contexte))
     if ($x.Actif -eq $true) {
-        return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'Bon' -Detail ("Actif en ce moment (fonction Windows documentée ; lecture à valider sur la console)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Détails')
+        return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'Bon' -Detail ("Actif en ce moment (fonction Windows documentée ; lecture à valider sur la console)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Voir le mode Xbox')
     }
     if ($x.Actif -eq $false) {
         if ($x.Configure -eq $true) {
-            return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'À voir' -Detail ("Configuré mais inactif en ce moment (bureau Windows). Pour retrouver ses optimisations (jusqu’à 2 Go de mémoire rendus aux jeux selon ASUS), redémarrez la console avant une longue session." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'Redemarrer' -ActionLibelle 'Redémarrer')
+            return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'À voir' -Detail ("Configuré mais inactif en ce moment (bureau Windows). Pour retrouver ses optimisations (jusqu’à 2 Go de mémoire rendus aux jeux selon ASUS), redémarrez la console avant une longue session." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'Redemarrer' -ActionLibelle 'Redémarrer' -Conseil "Redémarrez la console avant une longue session : le mode Xbox rend de la mémoire aux jeux.")
         }
         $etat = 'Information'
         if ($console) { $etat = 'À voir' }
-        return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat $etat -Detail ("Inactif. Réglage : Paramètres > Jeux > Mode Xbox (application d’accueil, entrée en mode Xbox au démarrage)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Voir')
+        return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat $etat -Detail ("Inactif. Réglage : Paramètres > Jeux > Mode Xbox (application d’accueil, entrée en mode Xbox au démarrage)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Voir le mode Xbox' -Conseil 'Activez le mode Xbox : Paramètres > Jeux > Mode Xbox.')
     }
-    return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'Information' -Detail ("État non lisible : la fonction Windows du mode Xbox est absente (Windows antérieur à 24H2 ou appareil sans mode Xbox)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Voir')
+    return (New-BilLigne -Id 'XboxMode' -Nom 'Mode Xbox' -Etat 'Information' -Detail ("État non lisible : la fonction Windows du mode Xbox est absente (Windows antérieur à 24H2 ou appareil sans mode Xbox)." + $suite) -Groupes @('Avant') -Ordre 10 -Action 'OngletXbm' -ActionLibelle 'Voir le mode Xbox')
 }
 
 function Get-BilLignesBatterie {
@@ -795,14 +798,14 @@ function Get-BilLignesBatterie {
     } elseif ($b.Secteur -eq $true) { $flux = ', ni en charge ni en décharge' }
     # Secteur et décharge
     if (($b.Secteur -eq $true) -and ($b.Decharge -eq $true)) {
-        $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat 'À corriger' -Detail ("Sur secteur, mais la batterie se décharge ({0}{1}) : le chargeur ou la station ne fournit pas assez. Utilisez le chargeur 65 W d’origine ou une alimentation USB-PD d’au moins 65 W (conseil ASUS). Relevé instantané : refaites le bilan pendant une partie pour confirmer." -f $niveau, $flux) -Groupes @('Avant') -Ordre 20 -Action 'OngletBatVei' -ActionLibelle 'Voir'
+        $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat 'À corriger' -Detail ("Sur secteur, mais la batterie se décharge ({0}{1}) : le chargeur ou la station ne fournit pas assez. Utilisez le chargeur 65 W d’origine ou une alimentation USB-PD d’au moins 65 W (conseil ASUS). Relevé instantané : refaites le bilan pendant une partie pour confirmer." -f $niveau, $flux) -Groupes @('Avant') -Ordre 20 -Action 'OngletBatVei' -ActionLibelle 'Voir la batterie' -Conseil "Le chargeur ne suffit pas. Utilisez le chargeur 65 W d’origine, ou un chargeur USB-PD (norme de charge USB) d’au moins 65 W."
     } elseif ($b.Secteur -eq $true) {
         $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat 'Bon' -Detail ("Sur secteur ({0}{1})." -f $niveau, $flux) -Groupes @('Avant') -Ordre 20
     } elseif ($b.Secteur -eq $false) {
         $etat = 'Information'
         $texte = ("Sur batterie ({0}{1})." -f $niveau, $flux)
         if ($console) { $etat = 'À voir'; $texte += " Le palier de 35 W du mode Turbo n’existe que sur secteur ; branchez la console pour une longue session." }
-        $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat $etat -Detail $texte -Groupes @('Avant') -Ordre 20
+        $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat $etat -Detail $texte -Groupes @('Avant') -Ordre 20 -Conseil "Branchez la console pour une longue session : le palier de 35 W du mode Turbo n’existe que sur secteur."
     } else {
         $lignes += New-BilLigne -Id 'Alimentation' -Nom 'Secteur et batterie' -Etat 'Information' -Detail ("État du secteur non lu ({0})." -f $niveau) -Groupes @('Avant') -Ordre 20
     }
@@ -810,6 +813,7 @@ function Get-BilLignesBatterie {
     $pct = $b.Pourcentage
     $etat = 'Information'
     $action = 'OngletBatVei'
+    $conseilLimite = "Si la console reste presque toujours branchée, activez la limite à 80 % dans Armoury Crate SE (conseil ASUS)."
     if (($null -eq $pct) -or ($null -eq $b.Secteur)) {
         $texte = 'Niveau ou secteur non lu : conclusion impossible.'
     } elseif ($b.Secteur -eq $false) {
@@ -827,7 +831,7 @@ function Get-BilLignesBatterie {
         $texte = ("Sur secteur, {0} %{1} : conclusion impossible pour l’instant (la limite se reconnaît à une batterie stable vers 80 %, sans charge)." -f $pct, $flux)
     }
     if (-not $console) { $etat = 'Information'; $texte += ' Réglage propre aux consoles ROG Ally (Armoury Crate SE).' }
-    $lignes += New-BilLigne -Id 'LimiteCharge' -Nom 'Limite de charge à 80 %' -Etat $etat -Detail $texte -Groupes @('Avant') -Ordre 21 -Action $action -ActionLibelle 'Voir'
+    $lignes += New-BilLigne -Id 'LimiteCharge' -Nom 'Limite de charge à 80 %' -Etat $etat -Detail $texte -Groupes @('Avant') -Ordre 21 -Action $action -ActionLibelle 'Voir la batterie' -Conseil $conseilLimite
     return $lignes
 }
 
@@ -844,9 +848,9 @@ function Get-BilLignesVersions {
     if ($null -ne $v.Build) {
         $nom = ('{0} {1}, build {2}' -f $v.Systeme, $v.VersionAffichee, $v.BuildComplet).Trim()
         if ([int]$v.Build -ge $p.BuildMinimum) {
-            $lignes += New-BilLigne -Id 'VerWindows' -Nom 'Windows' -Etat 'Bon' -Detail ($nom + ' : au moins 24H2, minimum demandé par le mode Xbox et les shaders précompilés.' + $reference) -Groupes $groupes -Ordre 30 -Action 'WindowsUpdate' -ActionLibelle 'Windows Update'
+            $lignes += New-BilLigne -Id 'VerWindows' -Nom 'Windows' -Etat 'Bon' -Detail ($nom + ' : au moins 24H2, minimum demandé par le mode Xbox et les shaders précompilés.' + $reference) -Groupes $groupes -Ordre 30 -Action 'WindowsUpdate' -ActionLibelle 'Ouvrir Windows Update'
         } else {
-            $lignes += New-BilLigne -Id 'VerWindows' -Nom 'Windows' -Etat 'À corriger' -Detail ($nom + ' : antérieur à 24H2. Le mode Xbox et les shaders précompilés demandent Windows 11 24H2 au moins : passez par Windows Update.') -Groupes $groupes -Ordre 30 -Action 'WindowsUpdate' -ActionLibelle 'Windows Update'
+            $lignes += New-BilLigne -Id 'VerWindows' -Nom 'Windows' -Etat 'À corriger' -Detail ($nom + ' : antérieur à 24H2. Le mode Xbox et les shaders précompilés demandent Windows 11 24H2 au moins : passez par Windows Update.') -Groupes $groupes -Ordre 30 -Action 'WindowsUpdate' -ActionLibelle 'Ouvrir Windows Update' -Conseil 'Mettez Windows à jour (24H2 au minimum) avec Windows Update.'
         }
     } else {
         $lignes += New-BilLigne -Id 'VerWindows' -Nom 'Windows' -Etat 'Information' -Detail 'Version de Windows non lue.' -Groupes $groupes -Ordre 30
@@ -857,14 +861,14 @@ function Get-BilLignesVersions {
         $verA = $null
         try { $verA = [version]$v.Acse.Version } catch { }
         if ($verA -and ($verA -lt [version]$p.AcseMinimum)) {
-            $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'À corriger' -Detail (("Version {0} : antérieure à 2.2.6.0, qui corrige des réglages SPL du mode Manuel mal appliqués (source secondaire). Mise à jour : Armoury Crate SE > Centre de mise à jour." -f $v.Acse.Version) + $notePaquet) -Groupes $groupes -Ordre 31
+            $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'À corriger' -Detail (("Version {0} : antérieure à 2.2.6.0, qui corrige des réglages SPL du mode Manuel mal appliqués (source secondaire). Mise à jour : Armoury Crate SE > Centre de mise à jour." -f $v.Acse.Version) + $notePaquet) -Groupes $groupes -Ordre 31 -Conseil 'Mettez à jour Armoury Crate SE : Armoury Crate SE > Centre de mise à jour.'
         } elseif ($verA) {
             $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'Bon' -Detail (("Version {0} : au moins 2.2.6.0 (correctif des réglages SPL du mode Manuel). Référence : {1}." -f $v.Acse.Version, $p.AcseReference) + $notePaquet + $reference) -Groupes $groupes -Ordre 31
         } else {
             $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'Information' -Detail ("Version « {0} » : format non reconnu." -f $v.Acse.Version) -Groupes $groupes -Ordre 31
         }
     } elseif ($console) {
-        $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'À voir' -Detail 'Non trouvé parmi les applications installées (nom de paquet à valider sur la console). Il pilote la puissance, la ventilation et les mises à jour de la console.' -Groupes $groupes -Ordre 31
+        $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'À voir' -Detail 'Non trouvé parmi les applications installées (nom de paquet à valider sur la console). Il pilote la puissance, la ventilation et les mises à jour de la console.' -Groupes $groupes -Ordre 31 -Conseil "Vérifiez qu’Armoury Crate SE est installé : il pilote la puissance, la ventilation et les mises à jour."
     } else {
         $lignes += New-BilLigne -Id 'VerAcse' -Nom 'Armoury Crate SE' -Etat 'Information' -Detail 'Non trouvé (sans objet hors console ROG).' -Groupes $groupes -Ordre 31
     }
@@ -874,7 +878,7 @@ function Get-BilLignesVersions {
             $lignes += New-BilLigne -Id 'VerBios' -Nom 'BIOS' -Etat 'Information' -Detail ("Version {0} (références de la ROG Xbox Ally X sans objet sur cet appareil)." -f $v.Bios) -Groupes $groupes -Ordre 32
         } elseif ($null -ne $v.BiosNumero) {
             if ([int]$v.BiosNumero -lt $p.BiosMinimum) {
-                $lignes += New-BilLigne -Id 'VerBios' -Nom 'BIOS' -Etat 'À voir' -Detail ("Version {0} : antérieure au BIOS 317 (30/04/2026), qui améliore le réglage des cœurs P et E (source secondaire) ; prérequis avant d’essayer de désactiver des cœurs. Mise à jour : Armoury Crate SE > Centre de mise à jour, chargeur branché, sans éteindre la console." -f $v.Bios) -Groupes $groupes -Ordre 32
+                $lignes += New-BilLigne -Id 'VerBios' -Nom 'BIOS' -Etat 'À voir' -Detail ("Version {0} : antérieure au BIOS 317 (30/04/2026), qui améliore le réglage des cœurs P et E (source secondaire) ; prérequis avant d’essayer de désactiver des cœurs. Mise à jour : Armoury Crate SE > Centre de mise à jour, chargeur branché, sans éteindre la console." -f $v.Bios) -Groupes $groupes -Ordre 32 -Conseil 'Mettez à jour le BIOS (logiciel interne de la console), chargeur branché : Armoury Crate SE > Centre de mise à jour.'
             } else {
                 $lignes += New-BilLigne -Id 'VerBios' -Nom 'BIOS' -Etat 'Bon' -Detail (("Version {0} : au moins 317. Référence : {1}." -f $v.Bios, $p.BiosReference) + $reference) -Groupes $groupes -Ordre 32
             }
@@ -893,7 +897,7 @@ function Get-BilLignesVersions {
         if ($v.Radeon) { $radeon = (' ; version AMD Software lue dans le registre : {0} (emplacement à valider)' -f $v.Radeon) }
         $texte = ('{0} : version {1}{2}{3}.' -f $carte.Nom, $carte.Version, $date, $radeon)
         if ($console -and $carte.Amd -and $carte.Date -and ($carte.Date -lt $p.PiloteDateReference)) {
-            $lignes += New-BilLigne -Id 'VerPilote' -Nom 'Pilote graphique' -Etat 'À voir' -Detail ($texte + ' Antérieur à la référence (pilote officiel daté du 10/10/2026, source secondaire) : vérifiez Armoury Crate SE > Centre de mise à jour.' + $reference) -Groupes $groupes -Ordre 33
+            $lignes += New-BilLigne -Id 'VerPilote' -Nom 'Pilote graphique' -Etat 'À voir' -Detail ($texte + ' Antérieur à la référence (pilote officiel daté du 10/10/2026, source secondaire) : vérifiez Armoury Crate SE > Centre de mise à jour.' + $reference) -Groupes $groupes -Ordre 33 -Conseil 'Cherchez un pilote graphique plus récent : Armoury Crate SE > Centre de mise à jour.'
         } elseif ($console -and $carte.Amd) {
             $lignes += New-BilLigne -Id 'VerPilote' -Nom 'Pilote graphique' -Etat 'Information' -Detail ($texte + " Référence : pilote officiel daté du 10/10/2026 (source secondaire) ; pilote d’aperçu avec FSR 4.1 proposé depuis le 23/10/2026 (Centre de mise à jour, mises à jour en aperçu)." + $reference) -Groupes $groupes -Ordre 33
         } else {
@@ -909,11 +913,11 @@ function Get-BilLignesVersions {
     )
     foreach ($a in $applis) {
         if ($a.Valeur) {
-            $lignes += New-BilLigne -Id $a.Id -Nom $a.Nom -Etat 'Information' -Detail ('Version {0} (Microsoft Store ; aucun numéro de référence publié). Mises à jour : Microsoft Store, Bibliothèque.' -f $a.Valeur.Version) -Groupes @('SysVersions') -Ordre $a.Ordre -Action 'StoreMaj' -ActionLibelle 'Microsoft Store'
+            $lignes += New-BilLigne -Id $a.Id -Nom $a.Nom -Etat 'Information' -Detail ('Version {0} (Microsoft Store ; aucun numéro de référence publié). Mises à jour : Microsoft Store, Bibliothèque.' -f $a.Valeur.Version) -Groupes @('SysVersions') -Ordre $a.Ordre -Action 'StoreMaj' -ActionLibelle 'Ouvrir le Microsoft Store'
         } else {
             $etat = 'Information'
             if ($console) { $etat = 'À voir' }
-            $lignes += New-BilLigne -Id $a.Id -Nom $a.Nom -Etat $etat -Detail "Non trouvée parmi les applications installées. Le mode Xbox, le Game Pass et le Command Center d’Armoury Crate (widget de la Game Bar) en dépendent." -Groupes @('SysVersions') -Ordre $a.Ordre -Action 'StoreMaj' -ActionLibelle 'Microsoft Store'
+            $lignes += New-BilLigne -Id $a.Id -Nom $a.Nom -Etat $etat -Detail "Non trouvée parmi les applications installées. Le mode Xbox, le Game Pass et le Command Center d’Armoury Crate (widget de la Game Bar) en dépendent." -Groupes @('SysVersions') -Ordre $a.Ordre -Action 'StoreMaj' -ActionLibelle 'Ouvrir le Microsoft Store'
         }
     }
     return $lignes
@@ -929,9 +933,9 @@ function Get-BilLignesDisques {
         $libreGo = $sys.Libre / 1GB
         $texte = ('{0} : {1} libres sur {2} ({3:N0} %).' -f $sys.Lettre, (Format-Taille $sys.Libre), (Format-Taille $sys.Taille), (100 * $sys.Libre / $sys.Taille))
         if ($libreGo -lt $p.DisqueSystemeCritiqueGo) {
-            $lignes += New-BilLigne -Id 'DisqueSysteme' -Nom 'Disque système' -Etat 'À corriger' -Detail ($texte + " Trop peu de place pour les mises à jour de Windows et des jeux : libérez de l’espace (onglet Nettoyage, Paramètres > Stockage).") -Groupes @('Avant') -Ordre 40 -Action 'ParamStockage' -ActionLibelle 'Stockage'
+            $lignes += New-BilLigne -Id 'DisqueSysteme' -Nom 'Disque système' -Etat 'À corriger' -Detail ($texte + " Trop peu de place pour les mises à jour de Windows et des jeux : libérez de l’espace (onglet Nettoyage, Paramètres > Stockage).") -Groupes @('Avant') -Ordre 40 -Action 'ParamStockage' -ActionLibelle 'Ouvrir le stockage' -Conseil "Libérez de l’espace sur le disque système : onglet Nettoyage ou Paramètres > Stockage."
         } elseif ($libreGo -lt $p.DisqueSystemeAvertGo) {
-            $lignes += New-BilLigne -Id 'DisqueSysteme' -Nom 'Disque système' -Etat 'À voir' -Detail ($texte + ' Espace à surveiller (seuil indicatif de 30 Go, sans source).') -Groupes @('Avant') -Ordre 40 -Action 'ParamStockage' -ActionLibelle 'Stockage'
+            $lignes += New-BilLigne -Id 'DisqueSysteme' -Nom 'Disque système' -Etat 'À voir' -Detail ($texte + ' Espace à surveiller (seuil indicatif de 30 Go, sans source).') -Groupes @('Avant') -Ordre 40 -Action 'ParamStockage' -ActionLibelle 'Ouvrir le stockage' -Conseil 'Il reste peu de place sur le disque système : pensez à en libérer.'
         } else {
             $lignes += New-BilLigne -Id 'DisqueSysteme' -Nom 'Disque système' -Etat 'Bon' -Detail $texte -Groupes @('Avant') -Ordre 40
         }
@@ -946,7 +950,7 @@ function Get-BilLignesDisques {
         if ($e.Carte) { $type = 'carte ou lecteur amovible' } elseif (($e.Bus -eq 'USB') -or ($e.Bus -eq '7')) { $type = 'disque USB' }
         $texte = ('{0} ({1}, {2}) : {3} libres sur {4}.' -f $e.Lettre, $type, $e.Fs, (Format-Taille $e.Libre), (Format-Taille $e.Taille))
         if (($e.Libre / 1GB) -lt $p.AutreDisqueAvertGo) {
-            $lignes += New-BilLigne -Id ('Disque' + $e.Lettre) -Nom ('Lecteur ' + $e.Lettre) -Etat 'À voir' -Detail ($texte + ' Peu de place pour installer ou mettre à jour des jeux.') -Groupes @('Avant') -Ordre (40 + $n) -Action 'ParamStockage' -ActionLibelle 'Stockage'
+            $lignes += New-BilLigne -Id ('Disque' + $e.Lettre) -Nom ('Lecteur ' + $e.Lettre) -Etat 'À voir' -Detail ($texte + ' Peu de place pour installer ou mettre à jour des jeux.') -Groupes @('Avant') -Ordre (40 + $n) -Action 'ParamStockage' -ActionLibelle 'Ouvrir le stockage' -Conseil "Libérez de l’espace sur ce lecteur pour installer ou mettre à jour des jeux."
         } else {
             $lignes += New-BilLigne -Id ('Disque' + $e.Lettre) -Nom ('Lecteur ' + $e.Lettre) -Etat 'Bon' -Detail $texte -Groupes @('Avant') -Ordre (40 + $n)
         }
@@ -960,7 +964,7 @@ function Get-BilLignesDisques {
             if ($c.Fs -eq 'NTFS') {
                 $lignes += New-BilLigne -Id ('Carte' + $c.Lettre) -Nom ('Carte ' + $c.Lettre) -Etat 'Bon' -Detail 'Système de fichiers NTFS : format exigé par ASUS pour installer des jeux sur carte microSD.' -Groupes @('Avant') -Ordre 48
             } else {
-                $lignes += New-BilLigne -Id ('Carte' + $c.Lettre) -Nom ('Carte ' + $c.Lettre) -Etat 'À voir' -Detail ("Système de fichiers {0} : ASUS exige NTFS pour y installer des jeux. Le formatage efface toute la carte : sauvegardez son contenu avant." -f $c.Fs) -Groupes @('Avant') -Ordre 48 -Action 'ParamDisques' -ActionLibelle 'Disques et volumes'
+                $lignes += New-BilLigne -Id ('Carte' + $c.Lettre) -Nom ('Carte ' + $c.Lettre) -Etat 'À voir' -Detail ("Système de fichiers {0} : ASUS exige NTFS pour y installer des jeux. Le formatage efface toute la carte : sauvegardez son contenu avant." -f $c.Fs) -Groupes @('Avant') -Ordre 48 -Action 'ParamDisques' -ActionLibelle 'Ouvrir Disques et volumes' -Conseil "Pour y installer des jeux, formatez-la en NTFS (format de disque de Windows). Le formatage efface tout : sauvegardez d’abord son contenu."
             }
         }
     }
@@ -996,7 +1000,7 @@ function Get-BilLignesMemoire {
             $etat = 'À voir'
             $texte = 'Réglé à la main (gestion automatique désactivée).' + $detailFichiers
         }
-        $lignes += New-BilLigne -Id 'FichierEchange' -Nom "Fichier d’échange" -Etat $etat -Detail $texte -Groupes $groupes -Ordre 50 -Action 'OngletSys' -ActionLibelle 'Voir' -ActionSysteme 'SysFichierEchange' -ActionSystemeLibelle 'Rétablir la gestion automatique'
+        $lignes += New-BilLigne -Id 'FichierEchange' -Nom "Fichier d’échange" -Etat $etat -Detail $texte -Groupes $groupes -Ordre 50 -Action 'OngletSys' -ActionLibelle 'Voir dans Système' -ActionSysteme 'SysFichierEchange' -ActionSystemeLibelle 'Rétablir la gestion automatique' -Conseil "Rétablissez la gestion automatique du fichier d’échange (sous-onglet Système)."
     } else {
         $lignes += New-BilLigne -Id 'FichierEchange' -Nom "Fichier d’échange" -Etat 'Information' -Detail 'Configuration non lue.' -Groupes $groupes -Ordre 50
     }
@@ -1045,8 +1049,9 @@ function Get-BilLignesMemoire {
     $etatC = 'non lue'
     if ($m.Compression -eq $true) { $etatC = 'active' } elseif ($m.Compression -eq $false) { $etatC = 'désactivée' }
     $action = ''
-    if (($pire -eq 'À voir') -or ($pire -eq 'À corriger')) { $action = 'OngletSys' }
-    $lignes += New-BilLigne -Id 'CompressionSysMain' -Nom 'Compression mémoire et SysMain' -Etat $pire -Detail ('Compression mémoire : {0}. SysMain : {1}' -f $etatC, $ligneS.Detail) -Groupes @('Avant') -Ordre 51 -Action $action -ActionLibelle 'Voir'
+    $conseilMemoire = ''
+    if (($pire -eq 'À voir') -or ($pire -eq 'À corriger')) { $action = 'OngletSys'; $conseilMemoire = 'Remettez la compression mémoire et le service SysMain à leur réglage par défaut (sous-onglet Système).' }
+    $lignes += New-BilLigne -Id 'CompressionSysMain' -Nom 'Compression mémoire et SysMain' -Etat $pire -Detail ('Compression mémoire : {0}. SysMain : {1}' -f $etatC, $ligneS.Detail) -Groupes @('Avant') -Ordre 51 -Action $action -ActionLibelle 'Voir dans Système' -Conseil $conseilMemoire
     return $lignes
 }
 
@@ -1060,20 +1065,20 @@ function Get-BilLignesReglages {
     $lignes = @()
     # Mode Jeu : HKCU\Software\Microsoft\GameBar, AutoGameModeEnabled (emplacement communautaire)
     if ($r.ModeJeu -eq 0) {
-        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'À voir' -Detail ("Désactivé (valeur de registre AutoGameModeEnabled = 0, à valider). Windows l’active par défaut ; aucun test chiffré récent sur cette console n’a été trouvé." + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'À voir' -Detail ("Désactivé (valeur de registre AutoGameModeEnabled = 0, à valider). Windows l’active par défaut ; aucun test chiffré récent sur cette console n’a été trouvé." + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Ouvrir les paramètres' -Conseil 'Réactivez le Mode Jeu, actif par défaut dans Windows : Paramètres > Jeux > Mode Jeu.'
     } elseif ($null -ne $r.ModeJeu) {
-        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'Bon' -Detail ('Activé (valeur de registre, à valider).' + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'Bon' -Detail ('Activé (valeur de registre, à valider).' + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Ouvrir les paramètres'
     } else {
-        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'Information' -Detail ("Valeur absente : Windows l’active par défaut (à valider). Vérification : Paramètres > Jeux > Mode Jeu." + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'ModeJeu' -Nom 'Mode Jeu' -Etat 'Information' -Detail ("Valeur absente : Windows l’active par défaut (à valider). Vérification : Paramètres > Jeux > Mode Jeu." + $note) -Groupes @('Avant', 'SysReglages') -Ordre 60 -Action 'ParamModeJeu' -ActionLibelle 'Ouvrir les paramètres'
     }
     # Planification GPU à accélération matérielle : HwSchMode (2 = activée, 1 = désactivée)
     $recommande = ' Windows Central la recommande sur cette console (source secondaire, sans mesure).'
     if ($r.Hags -eq 2) {
-        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'Bon' -Detail ('Activée (HwSchMode = 2, à valider).' + $recommande) -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'Bon' -Detail ('Activée (HwSchMode = 2, à valider).' + $recommande) -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
     } elseif ($r.Hags -eq 1) {
-        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'À voir' -Detail ('Désactivée (HwSchMode = 1, à valider).' + $recommande) -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'À voir' -Detail ('Désactivée (HwSchMode = 1, à valider).' + $recommande) -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
     } else {
-        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'Information' -Detail 'Valeur absente ou non reconnue : réglage par défaut du pilote, non lu.' -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'Hags' -Nom 'Planification GPU à accélération matérielle' -Etat 'Information' -Detail 'Valeur absente ou non reconnue : réglage par défaut du pilote, non lu.' -Groupes @('SysReglages') -Ordre 61 -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
     }
     # Optimisations pour les jeux en fenêtre et fréquence variable : DirectXUserGlobalSettings (HKCU)
     $elements = @(
@@ -1082,11 +1087,11 @@ function Get-BilLignesReglages {
     )
     foreach ($e in $elements) {
         if ($e.Valeur -eq 1) {
-            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'Bon' -Detail (('Activée ({0}=1, à valider).' -f $e.Cle) + $recommande + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'Bon' -Detail (('Activée ({0}=1, à valider).' -f $e.Cle) + $recommande + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
         } elseif ($e.Valeur -eq 0) {
-            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'À voir' -Detail (('Désactivée ({0}=0, à valider).' -f $e.Cle) + $recommande + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'À voir' -Detail (('Désactivée ({0}=0, à valider).' -f $e.Cle) + $recommande + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
         } else {
-            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'Information' -Detail ('Valeur absente : réglage par défaut de Windows, non lu. Vérification : Paramètres > Système > Affichage > Graphiques.' + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id $e.Id -Nom $e.Nom -Etat 'Information' -Detail ('Valeur absente : réglage par défaut de Windows, non lu. Vérification : Paramètres > Système > Affichage > Graphiques.' + $note) -Groupes @('SysReglages') -Ordre $e.Ordre -Action 'ParamGraphiques' -ActionLibelle 'Ouvrir les paramètres'
         }
     }
     # Fréquence de l'écran (Win32_VideoController.CurrentRefreshRate, à valider)
@@ -1096,14 +1101,14 @@ function Get-BilLignesReglages {
         if ($carte.Largeur -and $carte.Hauteur) { $definition = (' en {0} x {1}' -f $carte.Largeur, $carte.Hauteur) }
         $texte = ('{0} Hz{1}.' -f $carte.Frequence, $definition)
         if (-not $console) {
-            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Information' -Detail $texte -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Information' -Detail $texte -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Ouvrir les paramètres'
         } elseif ([int]$carte.Frequence -ge ($p.FrequenceAttendue - 1)) {
-            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Bon' -Detail ($texte + " Attendu sur l’écran intégré : 120 Hz avec FreeSync (les plafonds de 30 et 40 images par seconde divisent 120).") -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Bon' -Detail ($texte + " Attendu sur l’écran intégré : 120 Hz avec FreeSync (les plafonds de 30 et 40 images par seconde divisent 120).") -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Ouvrir les paramètres'
         } else {
-            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'À voir' -Detail ($texte + " L’écran intégré accepte 120 Hz : réglez-le dans Paramètres > Affichage > Affichage avancé. Sur un téléviseur, la fréquence dépend de l’écran externe.") -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Paramètres'
+            $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'À voir' -Detail ($texte + " L’écran intégré accepte 120 Hz : réglez-le dans Paramètres > Affichage > Affichage avancé. Sur un téléviseur, la fréquence dépend de l’écran externe.") -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Ouvrir les paramètres' -Conseil "Réglez l’écran intégré sur 120 Hz : Paramètres > Affichage > Affichage avancé."
         }
     } else {
-        $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Information' -Detail 'Fréquence non lue.' -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Paramètres'
+        $lignes += New-BilLigne -Id 'Frequence' -Nom "Fréquence de l’écran" -Etat 'Information' -Detail 'Fréquence non lue.' -Groupes @('Avant', 'SysReglages') -Ordre 64 -Action 'ParamAffichage' -ActionLibelle 'Ouvrir les paramètres'
     }
     return $lignes
 }
@@ -1118,11 +1123,13 @@ function Get-BilLignesDivers {
     $conditions = " Conditions (Microsoft, 21/10/2026) : Windows 11 24H2 et pilote AMD 26.6.1 ou plus ; jeux du Microsoft Store et de l’application Xbox seulement (Steam et Epic annoncés plus tard) ; installez l’application Xbox avant de télécharger le jeu."
     $carte = @($Donnees.Cartes | Where-Object { $_ -and $_.Amd }) | Select-Object -First 1
     $versionAmd = $null
+    $conseil = ''
     if ($v.Radeon) { try { $versionAmd = [version](([string]$v.Radeon) -replace '[^0-9.].*$', '') } catch { } }
     if ($null -eq $v.Build) {
         $etat = 'Information'; $texte = 'Version de Windows non lue.'
     } elseif ([int]$v.Build -lt $p.BuildMinimum) {
         $etat = 'À corriger'; $texte = 'Windows antérieur à 24H2 : condition non remplie.'
+        $conseil = 'Mettez Windows à jour (24H2 au minimum) pour recevoir les shaders précompilés.'
     } elseif (-not $carte) {
         $etat = 'Information'; $texte = 'Windows : condition remplie. Aucun circuit graphique AMD détecté.'
     } elseif ($versionAmd) {
@@ -1130,13 +1137,15 @@ function Get-BilLignesDivers {
             $etat = 'Bon'; $texte = ('Conditions remplies : Windows 24H2 ou plus, version AMD Software {0} (lue dans le registre, emplacement à valider).' -f $v.Radeon)
         } else {
             $etat = 'À voir'; $texte = ('Version AMD Software {0}, antérieure à 26.6.1 (lue dans le registre, à valider) : mettez à jour le pilote par Armoury Crate SE > Centre de mise à jour.' -f $v.Radeon)
+            $conseil = 'Mettez à jour le pilote graphique : Armoury Crate SE > Centre de mise à jour.'
         }
     } elseif ($carte.Date -and ($carte.Date -lt $p.PiloteShadersDateMin)) {
         $etat = 'À voir'; $texte = ('Pilote daté du {0:dd/MM/yyyy} : probablement antérieur à 26.6.1 (déduction sur la numérotation AMD année.mois). Comparez dans Armoury Crate SE > Centre de mise à jour.' -f $carte.Date)
+        $conseil = 'Vérifiez la version du pilote graphique : Armoury Crate SE > Centre de mise à jour.'
     } else {
         $etat = 'Information'; $texte = ("Windows : condition remplie. Pilote {0} : sa correspondance avec le numéro AMD 26.6.1 n’est pas documentée ; vérifiez dans Armoury Crate SE > Centre de mise à jour." -f $carte.Version)
     }
-    $lignes += New-BilLigne -Id 'Shaders' -Nom 'Shaders précompilés' -Etat $etat -Detail ($texte + $conditions) -Groupes @('Avant') -Ordre 70
+    $lignes += New-BilLigne -Id 'Shaders' -Nom 'Shaders précompilés' -Etat $etat -Detail ($texte + $conditions) -Groupes @('Avant') -Ordre 70 -Conseil $conseil
     # Intégrité de la mémoire : information neutre (son réglage dépend des jeux et de leurs anti-triches)
     $h = $Donnees.Hvci
     if (-not $h) { $h = @{} }
@@ -1144,7 +1153,7 @@ function Get-BilLignesDivers {
     if ($h.Config -eq $true) { $conf = 'activée' } elseif ($h.Config -eq $false) { $conf = 'désactivée' }
     $active = 'non lu'
     if ($h.Active -eq $true) { $active = 'oui' } elseif ($h.Active -eq $false) { $active = 'non' }
-    $lignes += New-BilLigne -Id 'Hvci' -Nom 'Intégrité de la mémoire' -Etat 'Information' -Detail ("Configuration : {0} ; active en ce moment : {1}. Information neutre : le bon réglage dépend de vos jeux (Riot Vanguard peut l’exiger) ; voir la carte « Sécurité contre performances » de l’onglet Console." -f $conf, $active) -Groupes @('Avant') -Ordre 80 -Action 'OngletConsole' -ActionLibelle 'Onglet Console'
+    $lignes += New-BilLigne -Id 'Hvci' -Nom 'Intégrité de la mémoire' -Etat 'Information' -Detail ("Configuration : {0} ; active en ce moment : {1}. Information neutre : le bon réglage dépend de vos jeux (Riot Vanguard peut l’exiger) ; voir la carte « Sécurité contre performances » de l’onglet Console." -f $conf, $active) -Groupes @('Avant') -Ordre 80 -Action 'OngletConsole' -ActionLibelle "Ouvrir l’onglet Console"
     return $lignes
 }
 
@@ -1178,7 +1187,7 @@ function Get-BilControleSteam {
     $jeux = @($Jeux | Where-Object { $null -ne $_ })
     $nom = 'Mises à jour Steam en attente'
     if ($jeux.Count -eq 0) {
-        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'Information' -Detail 'Détection des jeux pas encore faite, ou aucun jeu trouvé (onglet Jeux).' -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle 'Onglet Jeux')
+        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'Information' -Detail 'Détection des jeux pas encore faite, ou aucun jeu trouvé (onglet Jeux).' -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle "Ouvrir l’onglet Jeux")
     }
     $steam = @($jeux | Where-Object { [string](Get-BilChamp $_ 'Plateforme') -match '(?i)Steam' })
     if ($steam.Count -eq 0) {
@@ -1186,13 +1195,13 @@ function Get-BilControleSteam {
     }
     $connus = @($steam | Where-Object { $null -ne (Get-BilChamp $_ 'MajEnAttente') })
     if ($connus.Count -eq 0) {
-        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'Information' -Detail 'La détection des jeux ne fournit pas cette information.' -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle 'Onglet Jeux')
+        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'Information' -Detail 'La détection des jeux ne fournit pas cette information.' -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle "Ouvrir l’onglet Jeux")
     }
     $attente = @($connus | Where-Object { Test-BilMajEnAttente (Get-BilChamp $_ 'MajEnAttente') })
     if ($attente.Count -gt 0) {
         $noms = (@($attente | Select-Object -First 5 | ForEach-Object { [string](Get-BilChamp $_ 'Nom') }) -join ', ')
         if ($attente.Count -gt 5) { $noms += ', ...' }
-        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'À voir' -Detail ('{0} jeu(x) Steam avec une mise à jour en attente : {1}. Un téléchargement en fond pénalise le jeu : laissez-le se terminer avant de jouer, ou mettez-le en pause dans Steam.' -f $attente.Count, $noms) -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle 'Onglet Jeux')
+        return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'À voir' -Detail ('{0} jeu(x) Steam avec une mise à jour en attente : {1}. Un téléchargement en fond pénalise le jeu : laissez-le se terminer avant de jouer, ou mettez-le en pause dans Steam.' -f $attente.Count, $noms) -Groupes @('Avant') -Ordre 49 -Action 'OngletJeux' -ActionLibelle "Ouvrir l’onglet Jeux" -Conseil 'Laissez les mises à jour Steam se terminer avant de jouer, ou mettez-les en pause dans Steam.')
     }
     return (New-BilLigne -Id 'Steam' -Nom $nom -Etat 'Bon' -Detail ('Aucune mise à jour en attente parmi {0} jeu(x) Steam (lors de la dernière détection des jeux).' -f $connus.Count) -Groupes @('Avant') -Ordre 49)
 }

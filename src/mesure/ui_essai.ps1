@@ -64,7 +64,7 @@ function Initialize-MesEssai {
     Update-MesEssaiPm
     Update-MesEssaiAffichage
     if (@($script:MesEssai.Passages).Count -gt 0) {
-        $script:UI.TxtMesEssaiEtat.Text = ('Dernier essai rouvert : « {0} » ({1} passage(s) enregistré(s)). Pour en commencer un autre : « Nouvel essai », en bas de la page.' -f $script:MesEssai.Nom, @($script:MesEssai.Passages).Count)
+        $script:UI.TxtMesEssaiEtat.Text = ('Dernier essai rouvert : « {0} » ({1} passage(s) enregistré(s)). Pour en commencer un autre : « Commencer un nouvel essai », en bas de la page.' -f $script:MesEssai.Nom, @($script:MesEssai.Passages).Count)
     } else {
         $script:UI.TxtMesEssaiEtat.Text = 'Aucun passage pour l''instant.'
     }
@@ -310,7 +310,7 @@ function Complete-MesEssaiPassage {
         $texte = ('Passage n° {0} ({1}) : {2}' -f $info.Numero, $info.Libelle, [string]$r.Erreur)
         $niveau = 'attention'
     } else {
-        $texte = ('Passage n° {0} ({1}) annulé ou en échec (voir le journal) : il n''est pas enregistré. Relancez-le.' -f $info.Numero, $info.Libelle)
+        $texte = ('Passage n° {0} ({1}) annulé ou en échec : il n''est pas enregistré. Relancez-le ; si cela recommence, lancez « Vérifier que tout fonctionne » (page Aide) et envoyez son rapport.' -f $info.Numero, $info.Libelle)
         $niveau = 'attention'
     }
     Update-MesEssaiAffichage
@@ -326,6 +326,7 @@ function Update-MesEssaiBoutons {
     $sansPassage = (@($script:MesEssai.Passages).Count -eq 0)
     $script:UI.BtnMesEssaiAvant.IsEnabled = -not $enCours
     $script:UI.BtnMesEssaiApres.IsEnabled = -not $enCours
+    $script:UI.BtnMesEssaiSuivant.IsEnabled = -not $enCours
     $script:UI.BtnMesEssaiEcarter.IsEnabled = -not $enCours
     $script:UI.BtnMesEssaiOuvrir.IsEnabled = -not $enCours
     $script:UI.BtnMesEssaiNouveau.IsEnabled = -not $enCours
@@ -343,16 +344,29 @@ function Update-MesEssaiEtape {
     if (-not $avant) { $avant = 'le réglage de départ' }
     $apres = [string]$e.Apres
     if (-not $apres) { $apres = 'votre changement' }
+    # Passage conseillé : même règle qu'avant (Avant tant qu'il n'y en a pas, puis Après, puis en alternant)
+    $prochain = 'Avant'
     if ($script:MesEssaiPassageEnCours) { $t = 'Passage en cours : restez dans le jeu jusqu''au son de fin, puis revenez ici.' }
-    elseif (($nAvant -eq 0) -and ($nApres -eq 0)) { $t = 'Étapes 1 à 3 : choisissez le jeu, décrivez le changement, lisez le protocole puis, avec le réglage de départ en place, appuyez sur « Mesurer un passage Avant ».' }
-    elseif ($nApres -eq 0) { $t = ('Étapes 4 et 5 : appliquez maintenant votre changement (« {0} »), relancez le jeu si le réglage l''exige, revenez au même endroit de la scène, puis appuyez sur « Mesurer un passage Après ».' -f $apres) }
-    elseif ($nAvant -eq 0) { $t = ('Il manque un passage Avant : remettez « {0} », puis appuyez sur « Mesurer un passage Avant ».' -f $avant) }
+    elseif (($nAvant -eq 0) -and ($nApres -eq 0)) { $t = 'Prochaine étape : remplissez l’’étape 1 et lisez l’’étape 2. Puis, avec le réglage de départ en place, appuyez sur le bouton vert.' }
+    elseif ($nApres -eq 0) { $prochain = 'Apres'; $t = ('Prochaine étape : faites maintenant votre changement (« {0} »). Relancez le jeu si besoin, revenez au même endroit, puis appuyez sur le bouton vert.' -f $apres) }
+    elseif ($nAvant -eq 0) { $t = ('Il manque un passage Avant : remettez « {0} », puis appuyez sur le bouton vert.' -f $avant) }
     else {
-        $suivant = ('Après (appliquez d''abord « {0} »)' -f $apres)
-        if ($nAvant -le $nApres) { $suivant = ('Avant (remettez d''abord « {0} »)' -f $avant) }
-        $t = ('Étape 6 : comparaison ci-dessous. Pour mesurer le bruit, ajoutez des passages en alternant Avant et Après. Prochain passage conseillé : {0}.' -f $suivant)
+        $suivant = ('Après (faites d''abord « {0} »)' -f $apres)
+        $prochain = 'Apres'
+        if ($nAvant -le $nApres) { $suivant = ('Avant (remettez d''abord « {0} »)' -f $avant); $prochain = 'Avant' }
+        $t = ('Résultat à l’’étape 4. Pour un résultat plus sûr, ajoutez des passages en alternant Avant et Après. Passage conseillé : {0}.' -f $suivant)
     }
     $script:UI.TxtMesEssaiEtape.Text = $t
+    $script:MesEssaiProchainEtat = $prochain
+    if ($prochain -eq 'Apres') { $script:UI.BtnMesEssaiSuivant.Content = 'Mesurer un passage Après' }
+    else { $script:UI.BtnMesEssaiSuivant.Content = 'Mesurer un passage Avant' }
+}
+
+# Bouton vert de l'encadré « En bref » : lance le passage conseillé par Update-MesEssaiEtape (Avant ou Après)
+function Start-MesEssaiSuivant {
+    $etat = [string]$script:MesEssaiProchainEtat
+    if ($etat -ne 'Apres') { $etat = 'Avant' }
+    Start-MesEssaiPassage -Etat $etat
 }
 
 function Update-MesEssaiAffichage {
@@ -403,7 +417,7 @@ function Update-MesEssaiPm {
         $script:UI.TxtMesEssaiPm.Text = ('PresentMon trouvé ({0}) : les images par seconde du jeu seront mesurées à chaque passage.' -f [IO.Path]::GetFileName($exe))
         Set-MesCouleur $script:UI.TxtMesEssaiPm 'ok'
     } else {
-        $script:UI.TxtMesEssaiPm.Text = 'PresentMon absent : l''essai fonctionne quand même, mais sans images par seconde le verdict ne porte que sur consommation et températures. Pour mesurer les images par seconde, appuyez sur « Télécharger PresentMon (Intel) » : outil gratuit, environ 1 Mo, téléchargé seulement après votre confirmation.'
+        $script:UI.TxtMesEssaiPm.Text = 'PresentMon absent : l''essai fonctionne quand même, mais sans images par seconde le verdict ne porte que sur consommation et températures. Pour mesurer les images par seconde, appuyez sur « Télécharger PresentMon (Intel) » : outil gratuit d’’Intel, environ 1 Mo, téléchargé seulement après votre accord.'
         Set-MesCouleur $script:UI.TxtMesEssaiPm 'attention'
     }
 }
@@ -518,7 +532,7 @@ function Start-MesTelechargementPresentMon {
 function Show-MesTelechargementPresentMon {
     $r = $Sync.Resultat
     Update-MesPresentMon
-    if (-not ($r -is [hashtable])) { Show-Message 'Téléchargement de PresentMon : aucun résultat (voir le journal). Aucun fichier n''a été gardé.' -Avertissement; return }
+    if (-not ($r -is [hashtable])) { Show-Message 'Téléchargement de PresentMon : aucun résultat. Aucun fichier n''a été gardé. Vérifiez la connexion à Internet, puis réessayez.' -Avertissement; return }
     Write-Journal ([string]$r.Message)
     if ($r.Ok) { Show-Message ([string]$r.Message) }
     else { Show-Message ([string]$r.Message + "`n`nAucun fichier n'a été gardé. Vous pouvez réessayer plus tard, ou déposer vous-même l'exécutable console dans " + $script:MesDossierOutils + '.') -Avertissement }

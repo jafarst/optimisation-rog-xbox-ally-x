@@ -175,3 +175,72 @@ Command Center (Armoury Crate SE version 3), avec la réserve « contenu du prof
 - Non vérifié : disponibilité réelle de l'API du site depuis la console (refusée depuis l'environnement de
   développement, proxy en 403), ouverture par `explorer.exe` depuis la session administrateur, classement sur 5 ou 6
   jeux réels. Repli en cas d'échec : page de recherche du site (`/?s=`) ouverte dans le navigateur.
+
+## 8. Refonte 1.6 : interface simple, thème sombre (agent développeur 2, 27/11/2026)
+
+Rien n'a pu être exécuté. Contrôles : `assembler.py --modules jeux,console` puis `controle.py` → RÉSULTAT : OK ;
+assemblage complet → RÉSULTAT : OK ; `couleurs.py src/console src/jeux` → 0 couleur en dur.
+
+### Ce qui change pour l'utilisateur (tuile « Mes jeux »)
+- En haut, un encadré `EnBref` en trois étapes numérotées (pastilles vertes) : 1. Choisissez votre jeu dans la liste ;
+  2. Lisez ses réglages conseillés, à droite ; 3. Réglages testés par un site spécialisé : bouton vert
+  « Réglages ROG Ally Life » (`BtnJeuxRal`, seule action principale de la page).
+- Colonne de gauche : la liste des jeux. Le nom du jeu est en gras ; plateforme, lecteur et « mise à jour en attente »
+  sont en sous-titre discret (propriété `Description` de l'élément) au lieu de trois colonnes étroites qui auraient
+  débordé à 1280 points. Seconde colonne : « Réglages » (`Propres au jeu`, `À mesurer`, `Généraux` ; anciennement
+  `Répertoriée`, `À mesurer`, `Générale`). `Info` (lecteur) et `Avis` (`en attente` / `non`) restent renseignés.
+  Lignes de 40 points, tri par nom conservé (`SortMemberPath`).
+- Sous la liste : « Rechercher mes jeux » (`BtnJeuxDetecter`, devenu secondaire : la détection se fait au démarrage)
+  et un volet replié « Plus d'options » : copier les réglages affichés, exporter ceux de tous les jeux, case
+  « Afficher les réglages d'un jeu dès son lancement », lanceurs reconnus.
+- À droite, sous-onglets : « Réglages conseillés » (ex-« Fiche », toujours en index 0 pour la fiche au lancement),
+  « ROG Ally Life », « Mes notes », « Sauvegarde des réglages ». La priorité (`ComboPriorite`) est passée dans
+  « Réglages conseillés », juste au-dessus du texte qu'elle modifie, avec « fps : images par seconde. Secteur :
+  console branchée. »
+- ROG Ally Life, Mes notes, Sauvegarde : chacun commence par un encadré `EnBref` avec son action principale
+  (« Chercher », « Enregistrer mes notes », « Sauvegarder mes réglages ») ; restauration dans une carte à part
+  (« Restaurer cette sauvegarde », `BoutonAttention`) ; textes longs et sources (PCGamingWiki, chemins) repliés.
+- Messages : verbe d'action et marche à suivre (« Lancez le jeu une fois, changez un réglage, puis recommencez »,
+  « Choisissez une autre sauvegarde »…) ; libellés cités dans les messages alignés sur les nouveaux boutons.
+
+### Fiches (contenu technique inchangé, présentation seule)
+- Police Segoe UI 14 au lieu de Consolas 12,5, fond `Carte`, marges plus larges.
+- Ordre : en-tête, mes notes, puis les réglages à appliquer d'abord (« DANS ARMOURY CRATE SE », « DANS LE JEU »,
+  « DANS AMD SOFTWARE (profil du jeu) », adaptation à la priorité), ensuite « FIABILITÉ DE CETTE FICHE » (la ligne
+  « Base : … » et l'origine, mot pour mot), « MESURE ET INFORMATIONS XBOX ALLY X », remarques, repli, essai, étapes,
+  sources. Fiches « données insuffisantes » : texte d'introduction en tête (il annonce les réglages « ci-dessous »),
+  réglages généraux, puis mesures. Aucun texte de `base_jeux.json` ni de `donnees.ps1` n'a été modifié.
+- Export HTML : couleurs du thème (`$script:Couleurs`) ; à l'impression, couleurs système du navigateur
+  (`Canvas`, `CanvasText`, `GrayText`) pour un texte foncé sur papier.
+
+### Couleurs et tactile
+- Plus aucune couleur écrite en dur (fiche : `White` et `#E5E7EB` remplacés ; export : `#111827`, `#F9FAFB`, `#E5E7EB`).
+- Zones de saisie : fond `PinceauSaisie`, texte et curseur `PinceauTexte` (le curseur noir par défaut serait invisible).
+- Largeurs fixes supprimées : colonnes 480 / 380 devenues proportionnelles (5* / 6*, minimums 280 et 380), listes
+  déroulantes de 330 et 360 points et champ de recherche de 300 points étirés sur la largeur disponible.
+- Boutons, listes déroulantes, champs et case à cocher : 40 points de haut au moins ; style local des sous-onglets
+  (ressources de `TabJeuxDetail`, identique à celui du module console, sans `x:Name` dans le modèle) ; style local
+  `CelluleJeux` (texte des cellules centré verticalement).
+
+### Noms
+Aucun `x:Name`, gestionnaire ni fonction renommé ou supprimé. Aucun nom ajouté (seulement la clé de style `CelluleJeux`).
+
+### Points incertains
+- Hauteur disponible sur la console : encadré (environ 100 points) + liste + journal de la base (160 points) ; la liste
+  pourrait n'afficher que quatre ou cinq jeux sans défiler. À vérifier.
+- Gabarits Windows non stylés par la base (listes déroulantes, en-têtes de colonnes, case à cocher) : contraste sur fond sombre.
+- `Canvas` / `CanvasText` à l'impression : couleurs système CSS reconnues par Edge et Chrome récents.
+
+### Demandes à l'agent principal
+1. Tuile « Mes jeux » : sélectionner `OngletJeux` ; rien d'autre n'est nécessaire (la détection est déjà lancée au démarrage).
+2. Mêmes demandes de styles implicites sombres que le module console (`ComboBox`, `CheckBox`, `TextBox`, en-têtes de
+   `DataGrid`, `Expander`, barres de défilement) et réduction du journal en mode simple.
+
+### Lignes à ajouter au LISEZMOI (1.6)
+- Onglet Jeux : choisissez votre jeu, lisez ses réglages conseillés, puis, si besoin, « Réglages ROG Ally Life ».
+  Les options moins courantes (copie, export, réglages au lancement d'un jeu) sont sous « Plus d'options ».
+
+
+
+Note de l'agent principal (1.6) : les styles locaux de sous-onglets décrits plus haut ont été retirés au profit du style
+implicite de la base ; le journal technique est masqué par défaut.

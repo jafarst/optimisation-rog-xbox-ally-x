@@ -1,44 +1,95 @@
                             <!-- Module autotest : vérification en lecture seule de toutes les fonctions de lecture de l’application -->
+                            <!-- Refonte 1.6 : texte d’accueil simple, grand bouton, résultat global en mots simples, détail replié -->
                             <Border x:Name="BrdAuto" Style="{StaticResource Carte}">
+                                <Border.Resources>
+                                    <!-- Zone de texte en lecture seule du thème sombre (propre à cette carte) -->
+                                    <Style x:Key="AutoZoneLecture" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="IsReadOnly" Value="True"/>
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="FontFamily" Value="Consolas"/>
+                                        <Setter Property="FontSize" Value="12.5"/>
+                                        <Setter Property="Padding" Value="8"/>
+                                        <Setter Property="Background" Value="{StaticResource PinceauSaisie}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource PinceauTexte}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource PinceauBordure}"/>
+                                        <Setter Property="CaretBrush" Value="{StaticResource PinceauTexte}"/>
+                                        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+                                    </Style>
+                                </Border.Resources>
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Titre}" Text="Autotest de l’Optimiseur"/>
-                                    <TextBlock Style="{StaticResource Note}" Text="Vérifie, sans rien modifier sur la console, que chaque fonction de lecture de l’application fonctionne : environnement, composants C#, chargement de chaque onglet, puis les lectures des modules Bilan, Jeux, Mesure et Réseau. Aucun réglage, service, registre ni fichier système n’est modifié : seuls le rapport (dossier C:\ProgramData\OptimiseurPC\autotest), le journal de l’application et un petit fichier témoin du mode Xbox, supprimé aussitôt, sont écrits. Durée : 1 à 3 minutes (un peu plus avec les tests Internet) ; chaque onglet s’ouvre un instant au début, puis les tests continuent en arrière-plan."/>
-                                    <TextBlock Style="{StaticResource Note}" Text="À la fin, appuyez sur « Copier le rapport » et collez-le dans votre message au développeur : il corrigera toutes les erreurs d’un coup. Si l’application se ferme pendant l’autotest, relancez-la et envoyez quand même le dernier fichier du dossier (bouton « Ouvrir le dossier »)."/>
-                                    <CheckBox x:Name="ChkAutoInternet" Content="Inclure les tests Internet (GitHub, rogallylife.com, temps de réponse)" IsChecked="False" MinHeight="34" Padding="6,0,0,0" VerticalContentAlignment="Center" Margin="0,0,0,10"/>
-                                    <TextBlock x:Name="TxtAutoEtat" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,0,8" Text="Autotest non lancé."/>
-                                    <ProgressBar x:Name="BarAuto" Height="12" Maximum="100" Margin="0,0,0,10" Visibility="Collapsed"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Style="{StaticResource Icone}" Text="&#xE9D9;" Foreground="{StaticResource PinceauAccent}" Margin="0,0,10,0"/>
+                                        <TextBlock Style="{StaticResource Titre}" Margin="0" VerticalAlignment="Center" Text="Autotest de l’Optimiseur"/>
+                                    </StackPanel>
+                                    <TextBlock TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource PinceauTexte}" Text="L’autotest vérifie que tout fonctionne sur votre console. Il ne change rien. Ensuite, envoyez le rapport au développeur."/>
+                                    <Button x:Name="BtnAutoLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’autotest" HorizontalAlignment="Left" MinHeight="52" MinWidth="240" FontSize="16" Padding="28,10" Margin="0,14,0,6"/>
+                                    <TextBlock Style="{StaticResource TexteDiscret}" Margin="0,0,0,12" Text="Durée : 1 à 3 minutes. Au début, chaque onglet s’ouvre un instant : c’est normal."/>
+
+                                    <!-- Résultat global en mots simples (rempli par Set-AutoResultatSimple) -->
+                                    <Border x:Name="BrdAutoResultat" Background="{StaticResource PinceauSaisie}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10" Visibility="Collapsed">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="TxtAutoResultatIcone" Style="{StaticResource Icone}" FontSize="30" VerticalAlignment="Top" Margin="0,0,14,0" Foreground="{StaticResource PinceauInfo}" Text="&#xE946;"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock x:Name="TxtAutoResultat" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{StaticResource PinceauTexte}"/>
+                                                <TextBlock x:Name="TxtAutoResultatConseil" Style="{StaticResource Note}" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock x:Name="TxtAutoEtat" TextWrapping="Wrap" Foreground="{StaticResource PinceauTexteSecondaire}" Margin="0,0,0,8" Text="Autotest non lancé."/>
+                                    <ProgressBar x:Name="BarAuto" Height="12" Maximum="100" Margin="0,0,0,10" Visibility="Collapsed" Foreground="{StaticResource PinceauAccent}" Background="{StaticResource PinceauSaisie}" BorderBrush="{StaticResource PinceauBordure}"/>
                                     <WrapPanel>
-                                        <Button x:Name="BtnAutoLancer" Style="{StaticResource BoutonPrincipal}" Content="Lancer l’autotest" MinHeight="40"/>
-                                        <Button x:Name="BtnAutoCopier" Content="Copier le rapport" MinHeight="40"/>
-                                        <Button x:Name="BtnAutoDossier" Content="Ouvrir le dossier" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoCopier" Style="{StaticResource BoutonSecondaire}" Content="Copier le rapport" MinHeight="40"/>
+                                        <Button x:Name="BtnAutoDossier" Style="{StaticResource BoutonSecondaire}" Content="Ouvrir le dossier des rapports" MinHeight="40"/>
                                     </WrapPanel>
-                                    <DataGrid x:Name="GrilleAuto" Height="320" IsReadOnly="True" SelectionMode="Single" Margin="0,4,0,0">
-                                        <DataGrid.RowStyle>
-                                            <Style TargetType="DataGridRow">
-                                                <Setter Property="MinHeight" Value="32"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Etat}" Value="Échec">
-                                                        <Setter Property="Foreground" Value="#B42318"/>
-                                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Etat}" Value="Avertissement">
-                                                        <Setter Property="Foreground" Value="#B54708"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Etat}" Value="Non applicable">
-                                                        <Setter Property="Foreground" Value="#4B5563"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </DataGrid.RowStyle>
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Module" Binding="{Binding Source}" Width="110"/>
-                                            <DataGridTextColumn Header="Test" Binding="{Binding Nom}" Width="240" ElementStyle="{StaticResource TexteRetour}"/>
-                                            <DataGridTextColumn Header="Résultat" Binding="{Binding Etat}" Width="115"/>
-                                            <DataGridTextColumn Header="Durée" Binding="{Binding Info}" Width="80"/>
-                                            <DataGridTextColumn Header="Détail" Binding="{Binding Description}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,4" Text="Détail complet de la ligne touchée dans la liste :"/>
-                                    <TextBox x:Name="TxtAutoDetail" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="8" BorderBrush="#E5E7EB" MinHeight="60" MaxHeight="300" VerticalScrollBarVisibility="Auto"/>
+                                    <TextBlock Style="{StaticResource TexteDiscret}" Margin="0,0,0,8" Text="« Copier le rapport » le met dans le presse-papiers : collez-le ensuite dans votre message au développeur. Si l’application se ferme pendant l’autotest : relancez-la, puis « Copier le rapport » copie le dernier rapport."/>
+
+                                    <!-- Détail des tests : pour le développeur -->
+                                    <Expander Style="{StaticResource Details}" Header="Voir le détail des tests">
+                                        <StackPanel Margin="0,8,0,0">
+                                            <DataGrid x:Name="GrilleAuto" Height="320" IsReadOnly="True" SelectionMode="Single" Margin="0,4,0,0">
+                                                <DataGrid.RowStyle>
+                                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                                        <Setter Property="MinHeight" Value="40"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Etat}" Value="Échec">
+                                                                <Setter Property="Foreground" Value="{StaticResource PinceauAlerte}"/>
+                                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Etat}" Value="Avertissement">
+                                                                <Setter Property="Foreground" Value="{StaticResource PinceauAttention}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Etat}" Value="Non applicable">
+                                                                <Setter Property="Foreground" Value="{StaticResource PinceauTexteDiscret}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DataGrid.RowStyle>
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Module" Binding="{Binding Source}" Width="110"/>
+                                                    <DataGridTextColumn Header="Test" Binding="{Binding Nom}" Width="240" ElementStyle="{StaticResource TexteRetour}"/>
+                                                    <DataGridTextColumn Header="Résultat" Binding="{Binding Etat}" Width="115"/>
+                                                    <DataGridTextColumn Header="Durée" Binding="{Binding Info}" Width="80"/>
+                                                    <DataGridTextColumn Header="Détail" Binding="{Binding Description}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,8,0,4" Text="Touchez une ligne du tableau pour voir son détail complet :"/>
+                                            <TextBox x:Name="TxtAutoDetail" Style="{StaticResource AutoZoneLecture}" MinHeight="60" MaxHeight="300"/>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <!-- Explications et option des tests Internet -->
+                                    <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Style="{StaticResource Note}" Text="Ce qui est vérifié : l’environnement de Windows, les composants C# (petits programmes intégrés à l’application), le chargement de chaque onglet, puis les lectures des modules Bilan, Jeux, Mesure et Réseau."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Ce qui est écrit : seulement le rapport (dossier C:\ProgramData\OptimiseurPC\autotest), le journal de l’application et un petit fichier témoin du mode Xbox, supprimé aussitôt. Aucun réglage, service, registre ni fichier système n’est modifié."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le rapport ne contient ni nom de réseau Wi-Fi, ni adresse physique, ni numéro de série ; les noms de compte y sont masqués."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Option : les tests Internet vérifient aussi la page de mise à jour (GitHub), le site rogallylife.com et le temps de réponse d’Internet. L’autotest dure alors un peu plus longtemps."/>
+                                            <CheckBox x:Name="ChkAutoInternet" Content="Inclure les tests Internet (GitHub, rogallylife.com, temps de réponse)" IsChecked="False" MinHeight="40" Padding="8,0,0,0" VerticalContentAlignment="Center" Foreground="{StaticResource PinceauTexte}" Margin="0,0,0,6"/>
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>

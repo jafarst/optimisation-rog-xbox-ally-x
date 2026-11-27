@@ -1,22 +1,48 @@
                 <!-- ===================== BILAN (module console) ===================== -->
                 <TabItem x:Name="OngletBilan" Header="Bilan">
-                    <TabControl x:Name="OngletsBil" Margin="12">
+                    <TabControl x:Name="OngletsBil" Margin="12" Background="Transparent" BorderThickness="0" Padding="0">
 
-                        <!-- Sous-onglet : Avant de jouer -->
+                        <!-- Sous-onglet : Avant de jouer (ouvert par la tuile « Vérifier ma console » de l’accueil) -->
                         <TabItem x:Name="OngletBilAvant" Header="Avant de jouer">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="10,10,0,0">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource EnBref}">
+                                        <DockPanel>
+                                            <Button x:Name="BtnBilActualiser" DockPanel.Dock="Right" Style="{StaticResource BoutonPrincipal}" Content="Vérifier maintenant" MinHeight="40" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource SousTitre}" Margin="0,0,0,4" Text="Votre console est-elle prête pour jouer ?"/>
+                                                <TextBlock Style="{StaticResource Note}" Margin="0" Text="L’Optimiseur vérifie les points utiles avant une partie, en quelques secondes. Rien n’est modifié."/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <!-- Synthèse façon feu tricolore : verdict en mots simples, puis ce qu’il faut faire pour chaque point -->
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Avant de jouer : bilan de la console"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Un seul écran de contrôles, en lecture seule. Chaque ligne indique un état (Bon, À voir, À corriger, Information), un détail chiffré et, quand c’est possible, un bouton vers le réglage. Les versions sont comparées à des références datées du 26/11/2026 : une version plus récente peut exister. Les valeurs marquées « à valider » viennent d’emplacements non documentés par Microsoft ou ASUS, ou non encore vérifiés sur la console."/>
-                                            <TextBlock x:Name="TxtBilResume" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="Bilan non encore réalisé."/>
-                                            <WrapPanel>
-                                                <Button x:Name="BtnBilActualiser" Style="{StaticResource BoutonPrincipal}" Content="Actualiser le bilan"/>
-                                            </WrapPanel>
-                                            <StackPanel x:Name="PanBilControles" Margin="0,6,0,0"/>
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Background="{StaticResource PinceauPanneau}" BorderBrush="{StaticResource PinceauBordure}" BorderThickness="1" CornerRadius="12" Padding="7,5" Margin="0,0,16,0" VerticalAlignment="Center">
+                                                    <StackPanel>
+                                                        <Ellipse x:Name="EllBilFeuRouge" Width="18" Height="18" Margin="0,2" Fill="{StaticResource PinceauAlerte}" Opacity="0.18"/>
+                                                        <Ellipse x:Name="EllBilFeuOrange" Width="18" Height="18" Margin="0,2" Fill="{StaticResource PinceauAttention}" Opacity="0.18"/>
+                                                        <Ellipse x:Name="EllBilFeuVert" Width="18" Height="18" Margin="0,2" Fill="{StaticResource PinceauOk}" Opacity="0.18"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtBilVerdict" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{StaticResource PinceauTexte}" Text="Vérification pas encore faite"/>
+                                                    <TextBlock x:Name="TxtBilResume" Style="{StaticResource TexteDiscret}" Margin="0,4,0,0" Text="Appuyez sur « Vérifier maintenant » pour lancer le bilan."/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <StackPanel x:Name="PanBilSynthese" Margin="0,14,0,0"/>
                                         </StackPanel>
                                     </Border>
+                                    <Expander x:Name="ExpBilDetail" Style="{StaticResource Details}" Header="Voir le détail de tous les contrôles" Margin="0,0,12,12">
+                                        <Border Style="{StaticResource Carte}" Margin="0,8,0,0">
+                                            <StackPanel>
+                                                <TextBlock Style="{StaticResource Note}" Text="Chaque ligne donne un état, un détail et, si possible, un bouton vers le réglage. États : Bon, À voir, À corriger, Information."/>
+                                                <TextBlock Style="{StaticResource Note}" Text="Les versions sont comparées à des références datées du 26/11/2026 : une version plus récente peut exister. « À valider » : emplacement non documenté par Microsoft ou ASUS, ou pas encore vérifié sur la console."/>
+                                                <StackPanel x:Name="PanBilControles" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Expander>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
@@ -24,42 +50,66 @@
                         <!-- Sous-onglet : Mode Xbox -->
                         <TabItem x:Name="OngletXbm" Header="Mode Xbox">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="10,10,0,0">
-                                    <Border Style="{StaticResource Carte}">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource EnBref}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="État du mode Xbox"/>
-                                            <TextBlock x:Name="TxtXbmEtat" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="État non lu."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Le mode Xbox (ancien nom : expérience plein écran) remplace le bureau par l’application Xbox. Selon Microsoft, quand l’entrée en mode Xbox au démarrage est activée, Windows limite les processus d’arrière-plan et les applications de démarrage ne se lancent qu’au premier passage par le bureau. ASUS annonce jusqu’à 2 Go de mémoire rendus aux jeux (chiffre annoncé, variable selon le jeu, sans banc d’essai publié) ; les tests publiés montrent peu ou pas de gain d’images par seconde : le bénéfice porte sur la mémoire. Une fois chargé, le bureau ne se décharge pas : après un passage par le bureau, Windows propose de redémarrer pour retrouver ces optimisations.&#x0a;Réglage : Paramètres &gt; Jeux &gt; Mode Xbox (application d’accueil, entrée en mode Xbox au démarrage). Raccourci clavier pour entrer ou sortir : Win + F11. Windows 11 24H2 au minimum."/>
+                                            <TextBlock Style="{StaticResource SousTitre}" Text="Mode Xbox : plus de mémoire pour vos jeux"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Le mode Xbox remplace le bureau Windows par l’application Xbox et limite les programmes en arrière-plan. Après un passage par le bureau, redémarrez la console pour en profiter de nouveau."/>
+                                            <TextBlock x:Name="TxtXbmVerdict" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="État non lu."/>
                                             <WrapPanel>
-                                                <Button x:Name="BtnXbmRedemarrer" Style="{StaticResource BoutonPrincipal}" Content="Redémarrer maintenant"/>
-                                                <Button x:Name="BtnXbmActualiser" Content="Actualiser"/>
+                                                <Button x:Name="BtnXbmRedemarrer" Style="{StaticResource BoutonPrincipal}" Content="Redémarrer la console" MinHeight="40"/>
+                                                <Button x:Name="BtnXbmActualiser" Content="Actualiser l’état" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock x:Name="TxtXbmEtat" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="État non lu."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Le mode Xbox s’appelait auparavant « expérience plein écran ». Selon Microsoft, quand l’entrée en mode Xbox au démarrage est activée, Windows limite les processus d’arrière-plan. Les applications de démarrage ne se lancent alors qu’au premier passage par le bureau."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="ASUS annonce jusqu’à 2 Go de mémoire rendus aux jeux. Ce chiffre annoncé varie selon le jeu ; aucun banc d’essai n’est publié. Les tests publiés montrent peu ou pas de gain d’images par seconde : le bénéfice porte sur la mémoire."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Une fois chargé, le bureau ne se décharge pas. Après un passage par le bureau, Windows propose de redémarrer pour retrouver ces optimisations."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Réglage : Paramètres &gt; Jeux &gt; Mode Xbox (application d’accueil, entrée en mode Xbox au démarrage). Raccourci clavier pour entrer ou sortir : Win + F11. Windows 11 24H2 au minimum."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Applications au démarrage en mode Xbox"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Selon Microsoft, chaque application peut prendre trois états dans Paramètres &gt; Applications &gt; Démarrage : démarrer à l’ouverture de session (elle tourne alors aussi en mode Xbox), démarrer seulement à la sortie vers le bureau, ou désactivée. Avec l’entrée en mode Xbox au démarrage, les applications ne démarrent qu’au premier passage par le bureau. L’état intermédiaire se règle uniquement dans Paramètres (son stockage n’est pas documenté) : l’onglet Démarrage de l’Optimiseur ne le modifie jamais. Conseil : lanceurs de jeux (Steam, Epic, EA, Ubisoft, Battle.net) à la sortie vers le bureau ou désactivés. Dans ce mode, Steam ne se lance pas au démarrage, même s’il est configuré pour (HotHardware)."/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Programmes lancés au démarrage"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Dans Paramètres, chaque application peut démarrer à l’ouverture de session, seulement à la sortie vers le bureau, ou jamais. Lanceurs de jeux (Steam, Epic, EA, Ubisoft, Battle.net) : faites-les démarrer à la sortie vers le bureau, ou désactivez-les."/>
                                             <WrapPanel>
-                                                <Button x:Name="BtnXbmDemarrage" Content="Paramètres : applications au démarrage"/>
+                                                <Button x:Name="BtnXbmDemarrage" Content="Ouvrir les applications au démarrage" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Selon Microsoft, chaque application a trois états possibles dans Paramètres &gt; Applications &gt; Démarrage :&#x0a;1. démarrer à l’ouverture de session (elle tourne alors aussi en mode Xbox) ;&#x0a;2. démarrer seulement à la sortie vers le bureau ;&#x0a;3. désactivée."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Avec l’entrée en mode Xbox au démarrage, les applications ne démarrent qu’au premier passage par le bureau. L’état intermédiaire se règle uniquement dans Paramètres, car son stockage n’est pas documenté. L’onglet Démarrage de l’Optimiseur ne le modifie jamais."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Dans ce mode, Steam ne se lance pas au démarrage, même s’il est configuré pour (HotHardware)."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Lancer l’Optimiseur depuis le mode Xbox"/>
-                                            <TextBlock Foreground="#B54708" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Text="Non testé : le comportement de la demande de droits administrateur dans ce mode n’est pas documenté."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Depuis la mise à jour d’avril 2026, la bibliothèque de l’application Xbox a un bouton « + » pour ajouter un jeu ou une application : nom, image, cible et options de ligne de commande sont modifiables (Xbox Wire, 30/04/2026). La cible doit être un fichier .exe (Notebookcheck, constat sur une préversion). Lancer l’Optimiseur ainsi évite de charger le bureau avant de jouer (gain non mesuré). À vérifier sur la console : l’Optimiseur se relance lui-même en administrateur, Windows affiche alors sa demande d’autorisation, dont l’usage à la manette ou au doigt dans ce mode n’est pas connu ; l’application Xbox peut aussi considérer le lancement comme terminé dès que le premier processus se ferme."/>
-                                            <TextBlock Text="Cible" FontWeight="SemiBold"/>
-                                            <TextBox x:Name="TxtXbmCible" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="6" Margin="0,2,0,8" BorderBrush="#E5E7EB"/>
-                                            <TextBlock Text="Arguments (options de ligne de commande)" FontWeight="SemiBold"/>
-                                            <TextBox x:Name="TxtXbmArguments" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Padding="6" Margin="0,2,0,8" BorderBrush="#E5E7EB"/>
-                                            <TextBlock x:Name="TxtXbmChemin" Foreground="#B42318" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
-                                            <WrapPanel>
-                                                <Button x:Name="BtnXbmCopierCible" Content="Copier la cible"/>
-                                                <Button x:Name="BtnXbmCopierArguments" Content="Copier les arguments"/>
-                                            </WrapPanel>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,4,0,0" Text="Bibliothèque de l’application Xbox (libellés exacts à vérifier sur la console) :&#x0a;1. Ouvrez l’application Xbox, puis votre bibliothèque.&#x0a;2. Choisissez le bouton « + » (ajouter un jeu ou une application).&#x0a;3. Cible : collez la cible ci-dessus (powershell.exe de Windows PowerShell 5.1).&#x0a;4. Options de ligne de commande : collez les arguments ci-dessus.&#x0a;5. Nom : Optimiseur PC ; image facultative.&#x0a;&#x0a;Bibliothèque d’Armoury Crate SE (source secondaire) : Options &gt; Add Game/App to library, puis choisissez le même fichier powershell.exe. Si aucun champ n’accepte les arguments, cette voie ne convient pas : utilisez la bibliothèque Xbox.&#x0a;&#x0a;Si vous déplacez le dossier de l’Optimiseur, refaites l’ajout : le chemin du script fait partie des arguments. Après un passage par le bureau, redémarrez la console avant une longue session."/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Ouvrir l’Optimiseur depuis le mode Xbox"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Vous pouvez ajouter l’Optimiseur à la bibliothèque de l’application Xbox. Vous l’ouvrirez alors sans passer par le bureau."/>
+                                            <TextBlock Foreground="{StaticResource PinceauAttention}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Text="Non testé : le comportement de la demande de droits administrateur dans ce mode n’est pas documenté."/>
+                                            <Expander Style="{StaticResource Details}" Header="Afficher les étapes">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Text="Cible" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexte}"/>
+                                                    <TextBox x:Name="TxtXbmCible" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13" Padding="8" MinHeight="40" Margin="0,4,0,10" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}"/>
+                                                    <TextBlock Text="Arguments (options de ligne de commande)" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexte}"/>
+                                                    <TextBox x:Name="TxtXbmArguments" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13" Padding="8" MinHeight="40" Margin="0,4,0,10" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}"/>
+                                                    <TextBlock x:Name="TxtXbmChemin" Foreground="{StaticResource PinceauAlerte}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+                                                    <WrapPanel>
+                                                        <Button x:Name="BtnXbmCopierCible" Content="Copier la cible" MinHeight="40"/>
+                                                        <Button x:Name="BtnXbmCopierArguments" Content="Copier les arguments" MinHeight="40"/>
+                                                    </WrapPanel>
+                                                    <TextBlock TextWrapping="Wrap" LineHeight="22" Margin="0,4,0,10" Foreground="{StaticResource PinceauTexte}" Text="Bibliothèque de l’application Xbox (libellés exacts à vérifier sur la console) :&#x0a;1. Ouvrez l’application Xbox, puis votre bibliothèque.&#x0a;2. Choisissez le bouton « + » (ajouter un jeu ou une application).&#x0a;3. Cible : collez la cible ci-dessus (powershell.exe de Windows PowerShell 5.1).&#x0a;4. Options de ligne de commande : collez les arguments ci-dessus.&#x0a;5. Nom : Optimiseur PC ; image facultative."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Bibliothèque d’Armoury Crate SE (source secondaire) : Options &gt; Add Game/App to library, puis choisissez le même fichier powershell.exe. Si aucun champ n’accepte les arguments, cette voie ne convient pas : utilisez la bibliothèque Xbox."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Si vous déplacez le dossier de l’Optimiseur, refaites l’ajout : le chemin du script fait partie des arguments. Après un passage par le bureau, redémarrez la console avant une longue session."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Depuis la mise à jour d’avril 2026, la bibliothèque de l’application Xbox a un bouton « + » (Xbox Wire, 30/04/2026). Il ajoute un jeu ou une application ; nom, image, cible et options de ligne de commande sont modifiables. La cible doit être un fichier .exe (Notebookcheck, constat sur une préversion)."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Lancer l’Optimiseur ainsi évite de charger le bureau avant de jouer (gain non mesuré). À vérifier sur la console : l’Optimiseur se relance lui-même en administrateur, et Windows affiche alors sa demande d’autorisation. Son usage à la manette ou au doigt dans ce mode n’est pas connu. L’application Xbox peut aussi considérer le lancement comme terminé dès que le premier processus se ferme."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -69,33 +119,55 @@
                         <!-- Sous-onglet : Batterie et veille -->
                         <TabItem x:Name="OngletBatVei" Header="Batterie et veille">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="10,10,0,0">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource EnBref}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SousTitre}" Text="Ménager la batterie"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Console souvent branchée : limitez la charge à 80 % dans Armoury Crate SE (étapes ci-dessous). Pour ranger la console, préférez la veille prolongée : elle ne consomme rien."/>
+                                            <WrapPanel>
+                                                <Button x:Name="BtnVeiAppliquer" Style="{StaticResource BoutonPrincipal}" Content="Régler le bouton d’alimentation sur la veille prolongée" MinHeight="40"/>
+                                            </WrapPanel>
+                                            <CheckBox x:Name="ChkVeiSecteur" Content="Aussi quand la console est branchée (sinon : sur batterie seulement)" MinHeight="40" VerticalContentAlignment="Center" Foreground="{StaticResource PinceauTexte}"/>
+                                        </StackPanel>
+                                    </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Batterie sur secteur : limite de charge à 80 %"/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Batterie : limite de charge à 80 %"/>
                                             <TextBlock x:Name="TxtBatEtat" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="État non lu."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Pour un usage presque toujours branché, ASUS propose le Battery Care Mode : la charge s’arrête à 80 %, ce qui réduit l’usure de la batterie sur un an, deux ans ou plus, au prix d’une autonomie plus courte. Pour un déplacement, l’Instant Full-Charge Mode autorise une charge à 100 % pendant 24 heures, puis la limite revient. Selon ASUS, en jeu sur secteur, le courant contourne la batterie (le moment exact où ce contournement s’active n’est pas documenté). Seul le palier de 80 % est attesté sur cette console."/>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="Réglage (emplacement à vérifier sur la console ; libellés français non vérifiés) :&#x0a;1. Armoury Crate SE &gt; Paramètres : cherchez « Battery Care » (rubrique en fin de section Paramètres selon la FAQ ASUS, version 2.1.10.0 ; en version 3, probablement Power Management &gt; Charging).&#x0a;2. Activez la limite à 80 %.&#x0a;3. Avant un déplacement : Instant Full-Charge Mode (charge complète pendant 24 heures).&#x0a;À défaut : MyASUS &gt; Paramètres de l’appareil &gt; Power &amp; Performance (FAQ générique ASUS, autres appareils).&#x0a;L’Optimiseur n’écrit jamais ce réglage : il se fait dans l’outil ASUS."/>
+                                            <TextBlock Style="{StaticResource SousTitre}" Text="Activer la limite dans Armoury Crate SE"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="22" Margin="0,0,0,6" Text="1. Ouvrez Armoury Crate SE &gt; Paramètres et cherchez « Battery Care ».&#x0a;2. Activez la limite à 80 %.&#x0a;3. Avant un déplacement : Instant Full-Charge Mode (charge complète pendant 24 heures)."/>
+                                            <TextBlock Style="{StaticResource TexteDiscret}" Margin="0,0,0,10" Text="Emplacement et libellés français à vérifier sur la console. L’Optimiseur n’écrit jamais ce réglage : il se fait dans l’outil ASUS."/>
                                             <WrapPanel>
-                                                <Button x:Name="BtnBatActualiser" Content="Actualiser"/>
+                                                <Button x:Name="BtnBatActualiser" Content="Actualiser l’état" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Pour un usage presque toujours branché, ASUS propose le Battery Care Mode : la charge s’arrête à 80 %. La batterie s’use moins sur un an, deux ans ou plus, au prix d’une autonomie plus courte."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Pour un déplacement, l’Instant Full-Charge Mode autorise une charge à 100 % pendant 24 heures, puis la limite revient. Selon ASUS, en jeu sur secteur, le courant contourne la batterie. Le moment exact où ce contournement s’active n’est pas documenté. Seul le palier de 80 % est attesté sur cette console."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Emplacement du réglage selon la FAQ ASUS (version 2.1.10.0) : rubrique en fin de section Paramètres. En version 3, probablement Power Management &gt; Charging. À défaut : MyASUS &gt; Paramètres de l’appareil &gt; Power &amp; Performance (FAQ générique ASUS, autres appareils)."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Sources de l’état affiché : API Windows (état du secteur) et classes root\wmi BatteryStatus, BatteryFullChargedCapacity, BatteryStaticData. Lectures à valider sur la console ; relevé instantané."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="Veille et rangement"/>
                                             <TextBlock x:Name="TxtVeiEtat" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="État non lu."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="ASUS conseille, sur les modèles Xbox, de régler le bouton d’alimentation sur la veille prolongée : une console en veille prolongée ou éteinte ne consomme rien. Contreparties : une reprise plus lente qu’après une veille simple, et l’écriture de la mémoire sur le SSD à chaque mise en veille prolongée. Sur secteur, à la maison, la veille simple suffit ; la veille prolongée sert surtout avant de ranger la console."/>
-                                            <TextBlock Foreground="#B54708" TextWrapping="Wrap" Margin="0,0,0,10" Text="Ne rangez pas la console en veille simple dans son étui ou dans un sac : un utilisateur a relevé 88 °C à l’intérieur (témoignage relayé). Préférez la veille prolongée ou l’arrêt."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Armoury Crate SE propose aussi deux réglages d’hibernation automatique : Modern Standby Assistant (veille prolongée après un temps de veille, durée non précisée par ASUS) et Extreme Standby Mode, dans Paramètres &gt; Performance &gt; Eco Assist (le guide ASUS cite aussi Performance &gt; Mode de fonctionnement &gt; Eco Assist). L’Optimiseur ne les modifie pas."/>
-                                            <CheckBox x:Name="ChkVeiSecteur" Content="Appliquer aussi sur secteur (par défaut : sur batterie seulement)" Margin="0,0,0,8"/>
+                                            <TextBlock Foreground="{StaticResource PinceauAttention}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="Ne rangez pas la console en veille simple dans son étui ou dans un sac. Un utilisateur y a relevé 88 °C (témoignage relayé). Préférez la veille prolongée ou l’arrêt."/>
                                             <WrapPanel>
-                                                <Button x:Name="BtnVeiAppliquer" Style="{StaticResource BoutonPrincipal}" Content="Bouton d’alimentation = veille prolongée"/>
-                                                <Button x:Name="BtnVeiRestaurer" Content="Rétablir le réglage d’origine"/>
-                                                <Button x:Name="BtnVeiParametres" Content="Paramètres d’alimentation"/>
-                                                <Button x:Name="BtnVeiActualiser" Content="Actualiser"/>
+                                                <Button x:Name="BtnVeiRestaurer" Content="Rétablir le réglage d’origine" MinHeight="40"/>
+                                                <Button x:Name="BtnVeiParametres" Content="Ouvrir les paramètres d’alimentation" MinHeight="40"/>
+                                                <Button x:Name="BtnVeiActualiser" Content="Actualiser l’état" MinHeight="40"/>
                                             </WrapPanel>
                                             <TextBlock x:Name="TxtVeiSauvegarde" Style="{StaticResource Note}" Text="Réversible : les valeurs d’origine du bouton sont sauvegardées dans C:\ProgramData\OptimiseurPC avant toute modification. L’Optimiseur n’active ni ne désactive jamais la veille prolongée elle-même."/>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Sur les modèles Xbox, ASUS conseille de régler le bouton d’alimentation sur la veille prolongée. Une console en veille prolongée ou éteinte ne consomme rien."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Contreparties : la reprise est plus lente qu’après une veille simple. La mémoire est aussi écrite sur le SSD (le disque de la console) à chaque mise en veille prolongée. Sur secteur, à la maison, la veille simple suffit. La veille prolongée sert surtout avant de ranger la console."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Armoury Crate SE propose aussi deux réglages d’hibernation automatique : Modern Standby Assistant et Extreme Standby Mode. Le premier passe en veille prolongée après un temps de veille (durée non précisée par ASUS). Ils se trouvent dans Paramètres &gt; Performance &gt; Eco Assist (le guide ASUS cite aussi Performance &gt; Mode de fonctionnement &gt; Eco Assist). L’Optimiseur ne les modifie pas."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -105,36 +177,65 @@
                         <!-- Sous-onglet : Système -->
                         <TabItem x:Name="OngletSys" Header="Système">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="10,10,0,0">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource EnBref}">
+                                        <DockPanel>
+                                            <Button x:Name="BtnSysActualiser" DockPanel.Dock="Right" Style="{StaticResource BoutonPrincipal}" Content="Vérifier de nouveau" MinHeight="40" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource SousTitre}" Margin="0,0,0,4" Text="Réglages de Windows et versions installées"/>
+                                                <TextBlock Style="{StaticResource Note}" Margin="0" Text="Contrôle de la mémoire, des réglages utiles au jeu et des mises à jour. Rien n’est modifié sans votre accord."/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Mémoire : contrôles"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Lecture seule. Un bouton de retour au réglage d’usine n’apparaît que si un réglage anormal est détecté (confirmation demandée, configuration d’origine sauvegardée dans C:\ProgramData\OptimiseurPC, journal). Microsoft : la limite de validation est la somme de la mémoire physique et des fichiers d’échange ; si la charge l’atteint, le système et les programmes peuvent se figer ou planter ; un fichier géré par le système grossit quand la charge atteint 90 % de la limite. Ne désactivez jamais le fichier d’échange. Aucune documentation Microsoft consultée ne recommande de désactiver la compression mémoire ou SysMain pour le jeu."/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Mémoire"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Ces réglages doivent rester comme à l’usine. Si l’un d’eux a été changé, un bouton propose de le rétablir."/>
                                             <StackPanel x:Name="PanSysMemoire"/>
                                             <TextBlock x:Name="TxtSysSauvegarde" Style="{StaticResource Note}" Margin="0,10,0,6" Visibility="Collapsed"/>
                                             <WrapPanel Margin="0,6,0,0">
-                                                <Button x:Name="BtnSysRestaurer" Content="Revenir à l’état d’avant" IsEnabled="False"/>
-                                                <Button x:Name="BtnSysActualiser" Content="Actualiser"/>
+                                                <Button x:Name="BtnSysRestaurer" Content="Revenir à l’état d’avant" IsEnabled="False" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Le fichier d’échange prolonge la mémoire vive sur le disque. SysMain est un service de Windows. Lecture seule : un bouton de retour au réglage d’usine n’apparaît que si un réglage anormal est détecté."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Avant tout retour au réglage d’usine : confirmation demandée, configuration d’origine sauvegardée dans C:\ProgramData\OptimiseurPC, opération notée au journal."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Microsoft : la limite de validation est la somme de la mémoire physique et des fichiers d’échange. Si la charge l’atteint, le système et les programmes peuvent se figer ou planter. Un fichier géré par le système grossit quand la charge atteint 90 % de la limite."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Ne désactivez jamais le fichier d’échange. Aucune documentation Microsoft consultée ne recommande de désactiver la compression mémoire ou SysMain pour le jeu."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="Réglages Windows pour le jeu"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Lecture seule : rien n’est modifié ici, chaque ligne ouvre la page de Paramètres correspondante. Recommandations de Windows Central pour cette console (16/10/2025, source secondaire, sans mesure) : optimisations pour les jeux en fenêtre, fréquence d’actualisation variable, planification GPU à accélération matérielle et 120 Hz. Les valeurs sont lues dans le registre, à des emplacements relevés par la communauté : à valider. Aucun test chiffré récent du Mode Jeu ou de la planification GPU sur cette console n’a été trouvé."/>
-                                            <TextBlock x:Name="TxtSysCompte" Foreground="#B54708" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Chaque ligne ouvre la bonne page des Paramètres : rien n’est modifié ici. GPU : le processeur graphique."/>
+                                            <TextBlock x:Name="TxtSysCompte" Foreground="{StaticResource PinceauAttention}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
                                             <StackPanel x:Name="PanSysReglages"/>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Recommandations de Windows Central pour cette console (16/10/2025, source secondaire, sans mesure) :&#x0a;- optimisations pour les jeux en fenêtre ;&#x0a;- fréquence d’actualisation variable ;&#x0a;- planification GPU à accélération matérielle ;&#x0a;- 120 Hz."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Les valeurs sont lues dans le registre, à des emplacements relevés par la communauté : à valider. Aucun test chiffré récent du Mode Jeu ou de la planification GPU sur cette console n’a été trouvé."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Titre}" Text="Versions installées"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Versions lues sur la console, à côté de références datées du 26/11/2026 : une version plus récente peut exister, aucun verdict « à jour » n’est donné. L’Optimiseur ne met rien à jour. Voies officielles : Windows Update ; Armoury Crate SE &gt; Centre de mise à jour (BIOS, pilote graphique, Armoury Crate ; chargeur branché pour le BIOS, sans éteindre la console) ; Microsoft Store &gt; Bibliothèque (application Xbox, Game Bar). Ne bloquez jamais Windows Update : les nouveautés de la console passent par Windows, l’application Xbox, la Game Bar et Armoury Crate SE."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Mises à jour : Windows Update, Armoury Crate SE (Centre de mise à jour) et Microsoft Store. L’Optimiseur ne met rien à jour lui-même."/>
                                             <StackPanel x:Name="PanSysVersions"/>
                                             <WrapPanel Margin="0,10,0,0">
-                                                <Button x:Name="BtnSysWindowsUpdate" Content="Windows Update"/>
-                                                <Button x:Name="BtnSysStore" Content="Microsoft Store : mises à jour"/>
+                                                <Button x:Name="BtnSysWindowsUpdate" Content="Ouvrir Windows Update" MinHeight="40"/>
+                                                <Button x:Name="BtnSysStore" Content="Ouvrir les mises à jour du Store" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Les versions lues sont comparées à des références datées du 26/11/2026. Une version plus récente peut exister : aucun verdict « à jour » n’est donné."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Voies officielles :&#x0a;- Windows Update ;&#x0a;- Armoury Crate SE &gt; Centre de mise à jour : BIOS (le logiciel interne de la console), pilote graphique, Armoury Crate ;&#x0a;- pour le BIOS : chargeur branché, sans éteindre la console ;&#x0a;- Microsoft Store &gt; Bibliothèque : application Xbox, Game Bar."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Ne bloquez jamais Windows Update. Les nouveautés de la console passent par Windows, l’application Xbox, la Game Bar et Armoury Crate SE."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -144,28 +245,41 @@
                         <!-- Sous-onglet : Écran et téléviseur -->
                         <TabItem x:Name="OngletEcr" Header="Écran et téléviseur">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="10,10,0,0">
-                                    <Border Style="{StaticResource Carte}">
+                                <StackPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource EnBref}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Écran intégré"/>
+                                            <TextBlock Style="{StaticResource SousTitre}" Text="Écran intégré : 120 Hz, sans HDR"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Gardez l’écran en 120 Hz (il se rafraîchit 120 fois par seconde) avec FreeSync, la fréquence variable d’AMD. Laissez le HDR (haute plage dynamique) désactivé sur l’écran intégré."/>
                                             <TextBlock x:Name="TxtEcrEtat" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" Text="Fréquence non lue."/>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,10" Text="1. Restez en 120 Hz avec FreeSync : les plafonds de 30 et 40 images par seconde divisent 120, ce qui donne un affichage régulier.&#x0a;2. Laissez le HDR désactivé sur l’écran intégré : la dalle est de classe sRGB, autour de 500 cd/m² mesurés (déduction sur les mesures publiées)."/>
                                             <WrapPanel>
-                                                <Button x:Name="BtnEcrAffichage" Content="Paramètres : affichage avancé"/>
-                                                <Button x:Name="BtnEcrActualiser" Content="Actualiser"/>
+                                                <Button x:Name="BtnEcrAffichage" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir l’affichage avancé" MinHeight="40"/>
+                                                <Button x:Name="BtnEcrActualiser" Content="Actualiser l’état" MinHeight="40"/>
                                             </WrapPanel>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Les plafonds de 30 et 40 images par seconde divisent 120 : en 120 Hz avec FreeSync, l’affichage reste régulier."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Pourquoi sans HDR : la dalle est de classe sRGB, autour de 500 cd/m² mesurés (déduction sur les mesures publiées)."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Station d’accueil et téléviseur"/>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Text="1. Au branchement d’un écran externe, l’écran intégré s’éteint tout seul (ASUS, 01/05/2026).&#x0a;2. La ROG Bulwark Dock active la fréquence variable et le mode faible latence automatique sur les téléviseurs compatibles ; la ROG 100W Gaming Charger Dock active le mode faible latence.&#x0a;3. Résolution, fréquence et mode de projection se règlent dans le widget Display (Affichage) de la Game Bar.&#x0a;4. La première manette externe appairée devient le joueur 1 : appairez-la avant de brancher la station."/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Brancher un téléviseur ou une station d’accueil"/>
+                                            <TextBlock TextWrapping="Wrap" LineHeight="22" Text="1. Au branchement d’un écran externe, l’écran intégré s’éteint tout seul (ASUS, 01/05/2026).&#x0a;2. La ROG Bulwark Dock active la fréquence variable et le mode faible latence automatique sur les téléviseurs compatibles. La ROG 100W Gaming Charger Dock active le mode faible latence.&#x0a;3. Résolution, fréquence et mode de projection : widget Display (Affichage) de la Game Bar, la barre de jeu de Windows.&#x0a;4. La première manette externe appairée devient le joueur 1 : appairez-la avant de brancher la station."/>
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Carte}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Titre}" Text="Auto SR (super-résolution automatique)"/>
-                                            <TextBlock TextWrapping="Wrap" LineHeight="21" Text="Selon Microsoft (blog DirectX du 10/11/2026), Auto SR est disponible sur l’écran intégré, y compris sur batterie. Il se règle dans la Game Bar (widget d’affichage, rubrique graphique) et demande le paquet Auto Super Resolution du Microsoft Store. Microsoft signale un résultat moins favorable en 1080p sur l’écran intégré. Le mode Performance et l’association avec Auto HDR arrivent progressivement. Auto SR coûte une image de latence (Microsoft, 30/04/2026) : à éviter dans les jeux compétitifs (déduction).&#x0a;Ordre conseillé : mise à l’échelle du jeu d’abord ; Auto SR pour un jeu DirectX 11 ou 12 sans bonne mise à l’échelle ; RSR en dernier recours."/>
+                                            <TextBlock Style="{StaticResource Titre}" Text="Auto SR (super-résolution automatique de Windows)"/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Mise à l’échelle : le jeu calcule une image plus petite, puis l’agrandit. Ordre conseillé :&#x0a;1. la mise à l’échelle du jeu ;&#x0a;2. Auto SR, pour un jeu DirectX 11 ou 12 sans bonne mise à l’échelle ;&#x0a;3. RSR (celle du pilote AMD), en dernier recours."/>
+                                            <TextBlock Style="{StaticResource Note}" Text="Auto SR coûte une image de latence (Microsoft, 30/04/2026) : à éviter dans les jeux compétitifs (déduction)."/>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Selon Microsoft (blog DirectX du 10/11/2026), Auto SR est disponible sur l’écran intégré, y compris sur batterie. Il se règle dans la Game Bar (widget d’affichage, rubrique graphique). Il demande le paquet Auto Super Resolution du Microsoft Store."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Microsoft signale un résultat moins favorable en 1080p sur l’écran intégré. Le mode Performance et l’association avec Auto HDR arrivent progressivement."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

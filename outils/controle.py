@@ -98,9 +98,19 @@ try:
     doublons = {n for n in noms if noms.count(n) > 1}
     print(f"[XAML] {len(noms)} contrôles nommés, doublons : {doublons or 'aucun'}")
     ok &= not doublons
-    for ref in sorted(set(re.findall(r"StaticResource (\w+)\}", xaml))):
+    for ref in sorted(set(re.findall(r"(?:Static|Dynamic)Resource (\w+)\}", xaml))):
         if ref not in cles:
             print("   ressource introuvable :", ref); ok = False
+    # Une StaticResource doit être définie AVANT son premier usage dans le document
+    for ref in sorted(set(re.findall(r"StaticResource (\w+)\}", xaml))):
+        m_def = re.search(r'x:Key="' + re.escape(ref) + '"', xaml)
+        m_use = re.search(r"StaticResource " + re.escape(ref) + r"\}", xaml)
+        if m_def and m_use and m_use.start() < m_def.start():
+            print("   ressource utilisée avant sa définition :", ref); ok = False
+    # Ressources appelées depuis le code PowerShell (FindResource / TryFindResource / Resources['…'])
+    for ref in sorted(set(re.findall(r"(?:Try)?FindResource\(\s*'(\w+)'\s*\)", src))):
+        if ref not in cles:
+            print("   ressource introuvable (code) :", ref); ok = False
     for e in racine.iter():
         if isinstance(e.tag, str) and e.get("Name") and not e.get(NSX + "Name"):
             print("   attribut Name sans préfixe x: sur", e.tag.split('}')[-1], e.get("Name"), "(utiliser x:Name)"); ok = False

@@ -1,4 +1,7 @@
-# Module Réseau et jeu en nuage – notes (version 1.3, 26/11/2026)
+# Module Réseau et jeu en nuage – notes (version 1.3, 26/11/2026 ; refonte 1.6 le 27/11/2026, section 7)
+
+> Structure actuelle des sous-onglets et des textes : voir la section 7 « Refonte 1.6 ». Les sections 1 à 6 décrivent les
+> fonctions (inchangées) avec les noms de la version 1.3.
 
 ## 1. Ce qui est fait
 
@@ -121,3 +124,74 @@ Fichiers : `csharp.ps1` (types `OptimiseurPC.WifiNatif`, `WifiInterface`, `WifiL
   `Get-DeliveryOptimizationStatus`, `Get-NetAdapterStatistics` sont des commandes natives de Windows (modules Appx,
   BitsTransfer, DeliveryOptimization, NetAdapter) ; `Get-NetRoute` et `Set-NetAdapterAdvancedProperty` aussi.
 - Contrôles du 26/11/2026 : module seul « RÉSULTAT : OK » ; tous modules « RÉSULTAT : OK ».
+
+## 7. Refonte 1.6 (27/11/2026, agent développeur 3) : interface simple, thème sombre
+
+Objectif : comprendre en 10 secondes « Votre Wi-Fi : bon / moyen / faible, et pourquoi » → « Vérifier ma connexion » →
+conseils simples pour le jeu en nuage et la lecture à distance. Aucune fonction retirée, aucun x:Name ni gestionnaire
+renommé ou supprimé, aucun seuil, aucune règle de verdict, aucune source modifiés.
+
+### Sous-onglets (x:Name inchangés, en-têtes et contenus réorganisés)
+
+| x:Name | En-tête 1.6 | Contenu |
+|---|---|---|
+| `OngletResWifi` | Ma connexion | Encadré « En bref » + **BtnResTester « Vérifier ma connexion (1 minute) »** (déplacé depuis l'ancien sous-onglet Test). Carte « Votre Wi-Fi » : `TxtWifiVerdict` en grand, boutons Relire / Ouvrir les réglages Wi-Fi / Autoriser la localisation, détails (`TxtWifiDetails`, `BtnWifiCopier`, explications) repliés. Carte « Vérification de la connexion » : `TxtResVerdict`, nouveau `TxtResPourquoi` (raisons en mots simples), Arrêter, Copier ; chiffres (`TxtResResultat`) et repères repliés. Carte « Conseils pour jouer en ligne » (texte fixe). Repli « pilotes et réglages de la carte Wi-Fi (experts) » : pilotes MediaTek, propriétés avancées, bande préférée. |
+| `OngletResTest` | Débit Internet | « En bref » + `BtnResFast` (principal) et `BtnResSpeedtest` ; débits conseillés (20 / 10 / 27 Mbit/s), sources repliées ; « Débit ou temps de réponse ? ». Le test de latence est désormais dans « Ma connexion ». |
+| `OngletResOptimiser` | Optimiser le Wi-Fi | « En bref » + `BtnResAvantVerifier` « Vérifier les téléchargements en cours » ; carte « Avant de jouer : téléchargements en cours » ; « Guide simple » en 5 étapes (guide complet `TxtResGuideWifi` replié) ; repli « Réglages experts » : mode flux et économie d'énergie de la carte (boutons secondaires, explications repliées). |
+| `OngletNuage` | Jeu en nuage | « En bref » + `BtnNuageAppXbox` ; « La meilleure image en 5 étapes » (guide complet `TxtNuageGuide` replié) ; logiciels tiers entièrement repliés (grille, liens, empreinte SHA-256, `TxtNuageBetterXcloud`). |
+| `OngletNuageDistance` | Lecture à distance | « En bref » + `BtnNuageDistanceAppXbox` ; « Mise en route en 4 étapes » (guide complet replié) ; station d'accueil (`TxtResEthernet` visible, `TxtResStation` replié). |
+
+Pour ouvrir un sous-onglet depuis l'accueil (agent principal) : `$script:UI.OngletsRes.SelectedItem = $script:UI.OngletNuage`
+(ou `OngletResWifi`, `OngletNuageDistance`...). Le premier sous-onglet, affiché par défaut, est « Ma connexion ».
+
+### Ajouts (aucun renommage)
+
+- Contrôle `TxtResPourquoi` (TextBlock) : raisons du verdict de la vérification, une par ligne.
+- Champ `Avis` (tableau de textes) dans le résultat de `Measure-ResConnexion` : les mêmes avis qu'avant, aussi recopiés
+  dans `Lignes`. Affiché par `Show-ResTest`. L'autotest (I4) ne lit que `Lignes` et `Niveau` : inchangé pour lui.
+- Style local `ResZoneLecture` (TextBox en lecture seule du thème sombre), dans `OngletReseau.Resources`.
+
+### Textes réécrits (sens et chiffres inchangés)
+
+- Verdict Wi-Fi (`Show-WifiEtat`), mêmes conditions et niveaux : niveau 0 « Votre Wi-Fi : bon. Bande 5 GHz (conseillée) et
+  signal de 85 %. » ; Ethernet « Votre connexion : bonne… » ; niveau 1 signal faible « Votre Wi-Fi : moyen. Pourquoi : le
+  signal est faible (…). Que faire : … » ; niveau 2 (2,4 GHz) « Votre Wi-Fi : faible pour jouer en ligne. Pourquoi : la
+  console est en 2,4 GHz ; Microsoft conseille le 5 GHz pour le jeu en nuage. Que faire : … » ; bande illisible « à vérifier ».
+- Vérification : « Connexion bonne / moyenne / à corriger » (niveaux 0 / 1 / 2 de `Measure-ResConnexion`, inchangés) ;
+  avis du code commun reformulés (« réponses perdues », « temps de réponse habituel (médiane) », « pics de lenteur
+  (95e centile) », « temps de réponse irrégulier (gigue) ») avec les mêmes seuils.
+- « Test de connexion » devient « Vérifier ma connexion » / « vérification » dans l'interface ; l'en-tête des résultats
+  enregistrés (`tests_connexion.txt`, journal) garde « Test de connexion ».
+- Guides (`donnees.ps1`) : seuls les renvois vers les sous-onglets et boutons renommés ont changé.
+- Messages d'erreur : ils disent quoi faire (réessayer, activer le Wi-Fi, « Tout rétablir »...).
+
+### Couleurs
+
+Zéro couleur écrite en dur (`python3 -I outils/couleurs.py src/reseau` : 0). `Set-ResVoyant` : niveaux 0 à 3 →
+`Ok`, `Attention`, `Alerte`, `TexteSecondaire` par `Get-Pinceau`. XAML : `{StaticResource Pinceau…}` ; zones de texte en
+lecture seule sur `PinceauSaisie`. `TabControl` interne sur `PinceauFond`.
+
+### Tactile
+
+Boutons, listes et cases d'au moins 40 points de haut (44 pour l'action principale) ; `PanningMode="VerticalFirst"` sur
+les cinq `ScrollViewer` ; plus de largeur fixe de liste (`MinWidth`).
+
+### Points incertains (refonte)
+
+1. Icônes Segoe Fluent Icons / MDL2 utilisées : E701 (Wi-Fi), E774 (globe), E7FC (manette). Rendu à vérifier sur la console.
+2. En-têtes des sous-onglets, listes déroulantes (`ComboBox`), en-têtes de colonnes des grilles et flèche des `Expander` :
+   leur apparence sombre dépend des styles implicites de la base (voir demandes).
+3. `TxtResVerdict` affiche en début de vérification « Vérification en cours (60 s)… » ; si une autre tâche occupe la voie,
+   `Start-Tache` affiche son propre message et le texte n'est pas modifié (comportement inchangé).
+
+### Demandes à l'agent principal
+
+1. `src/LISEZMOI.txt`, section 2 « Onglet Réseau » : les sous-onglets s'appellent désormais « Ma connexion » (état du
+   Wi-Fi + « Vérifier ma connexion », 60 s), « Débit Internet », « Optimiser le Wi-Fi » (réglages experts repliés),
+   « Jeu en nuage », « Lecture à distance ». Remplacer « Test de connexion de 60 secondes » par « Vérifier ma connexion
+   (60 secondes) : latence (temps de réponse), gigue et pertes vers la box et vers Internet ».
+2. Thème sombre, styles implicites dans `Window.Resources` (je n'en ai pas créé) : `TabItem` (en-têtes des sous-onglets),
+   `ComboBox` (y compris éditable), `DataGridColumnHeader`, `CheckBox` (texte clair), `TextBox` ; et, si possible, un en-tête
+   d'`Expander` « Details » d'au moins 40 points de haut pour le doigt.
+3. Tuile d'accueil « Wi-Fi et jeu en nuage » : elle peut ouvrir `OngletReseau` tel quel (« Ma connexion » est le premier
+   sous-onglet) ; la lecture du Wi-Fi démarre seule au premier affichage (`$script:InitOnglets['OngletReseau']`).

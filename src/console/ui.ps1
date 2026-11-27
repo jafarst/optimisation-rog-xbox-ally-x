@@ -45,11 +45,21 @@ function Get-XbmTexteEtat {
 
 function Update-XbmAffichage {
     $etat = Get-XbmEtat
+    # Détail technique (sous « Pour aller plus loin ») et phrase simple en tête du sous-onglet
     $script:UI.TxtXbmEtat.Text = $etat.Detail
     $couleur = $script:BilCouleurs['Information']
-    if ($etat.Actif -eq $true) { $couleur = $script:BilCouleurs['Bon'] }
-    elseif (($etat.Actif -eq $false) -and ($etat.Configure -eq $true)) { $couleur = $script:BilCouleurs['À voir'] }
-    $script:UI.TxtXbmEtat.Foreground = Get-BilPinceau $couleur
+    $texte = 'État du mode Xbox inconnu : le détail figure sous « Pour aller plus loin ».'
+    if ($etat.Actif -eq $true) {
+        $couleur = $script:BilCouleurs['Bon']
+        $texte = 'Le mode Xbox est actif en ce moment.'
+    } elseif (($etat.Actif -eq $false) -and ($etat.Configure -eq $true)) {
+        $couleur = $script:BilCouleurs['À voir']
+        $texte = 'Le mode Xbox est configuré, mais vous êtes sur le bureau Windows. Redémarrez la console avant une longue session.'
+    } elseif ($etat.Actif -eq $false) {
+        $texte = "Le mode Xbox n’est pas actif. Pour l’activer : Paramètres > Jeux > Mode Xbox."
+    }
+    $script:UI.TxtXbmVerdict.Text = $texte
+    $script:UI.TxtXbmVerdict.Foreground = Get-BilPinceau $couleur
 }
 
 # Cible et arguments du lanceur (bibliothèque Xbox ou Armoury Crate SE), construits à partir du chemin du script
@@ -62,7 +72,7 @@ function Initialize-XbmLancement {
         $script:UI.BtnXbmCopierArguments.IsEnabled = $true
     } else {
         $script:UI.TxtXbmArguments.Text = ''
-        $script:UI.TxtXbmChemin.Text = 'Chemin du script introuvable (Optimiseur lancé autrement que depuis son fichier) : arguments indisponibles.'
+        $script:UI.TxtXbmChemin.Text = "Arguments indisponibles : l’Optimiseur n’a pas été lancé depuis son fichier. Relancez-le avec son raccourci ou son lanceur, puis revenez ici."
         $script:UI.TxtXbmChemin.Visibility = [System.Windows.Visibility]::Visible
         $script:UI.BtnXbmCopierArguments.IsEnabled = $false
     }
@@ -77,14 +87,12 @@ function Invoke-XbmRedemarrage {
 }
 
 # ---------- Affichage des lignes de contrôle ----------
+# Pinceau figé d'une couleur NOMMÉE du thème (Ok, Attention, Alerte, Info, Texte, Bordure…), mis en cache.
+# Passe par Get-Pinceau (base) : aucune couleur écrite en dur dans le module.
 function Get-BilPinceau {
     param([string]$Couleur)
     if (-not $script:BilPinceaux) { $script:BilPinceaux = @{} }
-    if (-not $script:BilPinceaux.ContainsKey($Couleur)) {
-        $pinceau = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Couleur)
-        $pinceau.Freeze()
-        $script:BilPinceaux[$Couleur] = $pinceau
-    }
+    if (-not $script:BilPinceaux.ContainsKey($Couleur)) { $script:BilPinceaux[$Couleur] = Get-Pinceau $Couleur }
     return $script:BilPinceaux[$Couleur]
 }
 
@@ -92,6 +100,24 @@ function Get-BilCouleurEtat {
     param([string]$Etat)
     if ($Etat -and $script:BilCouleurs.ContainsKey($Etat)) { return $script:BilCouleurs[$Etat] }
     return $script:BilCouleurs['Information']
+}
+
+# Bouton d'action d'une ligne (page de Paramètres, sous-onglet, redémarrage…), haut de 40 points pour le doigt
+function New-BilBoutonAction {
+    param([string]$Action, [string]$Libelle)
+    $bouton = New-Object System.Windows.Controls.Button
+    if ($Libelle) { $bouton.Content = $Libelle } else { $bouton.Content = 'Ouvrir' }
+    $bouton.Tag = $Action
+    $bouton.MinHeight = 40
+    $bouton.Margin = New-Object System.Windows.Thickness -ArgumentList 10, 0, 0, 0
+    $bouton.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    # L'action passe par une variable de script : le bloc ne dépend d'aucune variable locale de cette fonction
+    $bouton.Add_Click({
+        param($expediteur, $e)
+        $script:BilActionDemandee = [string]$expediteur.Tag
+        Invoke-Securise { Invoke-BilAction -Action $script:BilActionDemandee }
+    })
+    return $bouton
 }
 
 # Une ligne : état coloré, nom et détail, bouton d'action facultatif.
@@ -105,12 +131,12 @@ function Add-BilLigne {
         elseif ($action -eq 'OngletSys') { $action = '' }
     }
     $bord = New-Object System.Windows.Controls.Border
-    $bord.BorderBrush = Get-BilPinceau '#E5E7EB'
+    $bord.BorderBrush = Get-BilPinceau 'Bordure'
     $bord.BorderThickness = New-Object System.Windows.Thickness -ArgumentList 0, 0, 0, 1
-    $bord.Padding = New-Object System.Windows.Thickness -ArgumentList 0, 8, 0, 8
+    $bord.Padding = New-Object System.Windows.Thickness -ArgumentList 0, 10, 0, 10
     $grille = New-Object System.Windows.Controls.Grid
     $colonne0 = New-Object System.Windows.Controls.ColumnDefinition
-    $colonne0.Width = New-Object System.Windows.GridLength -ArgumentList 110
+    $colonne0.Width = New-Object System.Windows.GridLength -ArgumentList 120
     $colonne1 = New-Object System.Windows.Controls.ColumnDefinition
     $colonne1.Width = New-Object System.Windows.GridLength -ArgumentList 1, ([System.Windows.GridUnitType]::Star)
     $colonne2 = New-Object System.Windows.Controls.ColumnDefinition
@@ -132,13 +158,14 @@ function Add-BilLigne {
     $texteNom = New-Object System.Windows.Controls.TextBlock
     $texteNom.Text = [string]$Ligne.Nom
     $texteNom.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $texteNom.Foreground = Get-BilPinceau 'Texte'
     $texteNom.TextWrapping = [System.Windows.TextWrapping]::Wrap
     [void]$textes.Children.Add($texteNom)
     if ($Ligne.Detail) {
         $texteDetail = New-Object System.Windows.Controls.TextBlock
         $texteDetail.Text = [string]$Ligne.Detail
         $texteDetail.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $texteDetail.Foreground = Get-BilPinceau '#374151'
+        $texteDetail.Foreground = Get-BilPinceau 'TexteSecondaire'
         $texteDetail.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 2, 0, 0
         [void]$textes.Children.Add($texteDetail)
     }
@@ -146,17 +173,7 @@ function Add-BilLigne {
     [void]$grille.Children.Add($textes)
 
     if ($action) {
-        $bouton = New-Object System.Windows.Controls.Button
-        if ($libelle) { $bouton.Content = $libelle } else { $bouton.Content = 'Ouvrir' }
-        $bouton.Tag = $action
-        $bouton.Margin = New-Object System.Windows.Thickness -ArgumentList 10, 0, 0, 0
-        $bouton.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        # L'action passe par une variable de script : le bloc ne dépend d'aucune variable locale de cette fonction
-        $bouton.Add_Click({
-            param($expediteur, $e)
-            $script:BilActionDemandee = [string]$expediteur.Tag
-            Invoke-Securise { Invoke-BilAction -Action $script:BilActionDemandee }
-        })
+        $bouton = New-BilBoutonAction -Action $action -Libelle $libelle
         [System.Windows.Controls.Grid]::SetColumn($bouton, 2)
         [void]$grille.Children.Add($bouton)
     }
@@ -171,7 +188,8 @@ function Show-BilLignes {
     $choisies = @($Lignes | Where-Object { $null -ne $_ } | Sort-Object -Property { [int]$_.Ordre })
     if ($choisies.Count -eq 0) {
         $vide = New-Object System.Windows.Controls.TextBlock
-        $vide.Text = 'Aucune donnée : lancez « Actualiser ».'
+        $vide.Text = 'Aucune donnée pour l’’instant : lancez la vérification avec le bouton vert en haut de la page.'
+        $vide.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $vide.Foreground = Get-BilPinceau $script:BilCouleurs['Information']
         [void]$Panneau.Children.Add($vide)
         return
@@ -179,6 +197,119 @@ function Show-BilLignes {
     foreach ($l in $choisies) {
         try { Add-BilLigne -Panneau $Panneau -Ligne $l -Systeme:$Systeme }
         catch { Write-Journal ('Bilan : ligne « {0} » non affichée ({1}).' -f $l.Nom, $_.Exception.Message) }
+    }
+}
+
+# Point à régler de la synthèse « Avant de jouer » : liseré de la couleur de l'état, nom, conseil simple, bouton d'action
+function Add-BilPoint {
+    param($Panneau, [hashtable]$Ligne)
+    $etat = [string]$Ligne.Etat
+    $bord = New-Object System.Windows.Controls.Border
+    $bord.Background = Get-BilPinceau 'Fond'
+    $bord.BorderBrush = Get-BilPinceau (Get-BilCouleurEtat $etat)
+    $bord.BorderThickness = New-Object System.Windows.Thickness -ArgumentList 4, 0, 0, 0
+    $bord.CornerRadius = New-Object System.Windows.CornerRadius -ArgumentList 8
+    $bord.Padding = New-Object System.Windows.Thickness -ArgumentList 14, 10, 12, 10
+    $bord.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 0, 0, 8
+    $grille = New-Object System.Windows.Controls.Grid
+    $colonne0 = New-Object System.Windows.Controls.ColumnDefinition
+    $colonne0.Width = New-Object System.Windows.GridLength -ArgumentList 1, ([System.Windows.GridUnitType]::Star)
+    $colonne1 = New-Object System.Windows.Controls.ColumnDefinition
+    $colonne1.Width = [System.Windows.GridLength]::Auto
+    $grille.ColumnDefinitions.Add($colonne0)
+    $grille.ColumnDefinitions.Add($colonne1)
+
+    $textes = New-Object System.Windows.Controls.StackPanel
+    $textes.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $titre = New-Object System.Windows.Controls.TextBlock
+    $titre.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $morceauNom = New-Object System.Windows.Documents.Run
+    $morceauNom.Text = [string]$Ligne.Nom
+    $morceauNom.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $morceauNom.Foreground = Get-BilPinceau 'Texte'
+    $morceauEtat = New-Object System.Windows.Documents.Run
+    $morceauEtat.Text = '   ' + $etat
+    $morceauEtat.FontSize = 12
+    $morceauEtat.Foreground = Get-BilPinceau (Get-BilCouleurEtat $etat)
+    [void]$titre.Inlines.Add($morceauNom)
+    [void]$titre.Inlines.Add($morceauEtat)
+    [void]$textes.Children.Add($titre)
+    # Conseil en mots simples ; à défaut (ligne sans conseil), le détail technique
+    $conseil = [string]$Ligne.Conseil
+    if (-not $conseil) { $conseil = [string]$Ligne.Detail }
+    if ($conseil) {
+        $texteConseil = New-Object System.Windows.Controls.TextBlock
+        $texteConseil.Text = $conseil
+        $texteConseil.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $texteConseil.Foreground = Get-BilPinceau 'TexteSecondaire'
+        $texteConseil.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 3, 0, 0
+        [void]$textes.Children.Add($texteConseil)
+    }
+    [System.Windows.Controls.Grid]::SetColumn($textes, 0)
+    [void]$grille.Children.Add($textes)
+    if ($Ligne.Action) {
+        $bouton = New-BilBoutonAction -Action ([string]$Ligne.Action) -Libelle ([string]$Ligne.ActionLibelle)
+        [System.Windows.Controls.Grid]::SetColumn($bouton, 1)
+        [void]$grille.Children.Add($bouton)
+    }
+    $bord.Child = $grille
+    [void]$Panneau.Children.Add($bord)
+}
+
+# Feu tricolore de la synthèse : 'Rouge', 'Orange', 'Vert', ou '' (tous éteints : vérification en cours ou impossible)
+function Update-BilFeu {
+    param([string]$Feu)
+    $eteint = [double]$script:BilOpaciteFeuEteint
+    $opacites = @{ Rouge = $eteint; Orange = $eteint; Vert = $eteint }
+    if ($Feu -and $opacites.ContainsKey($Feu)) { $opacites[$Feu] = 1.0 }
+    $script:UI.EllBilFeuRouge.Opacity = $opacites['Rouge']
+    $script:UI.EllBilFeuOrange.Opacity = $opacites['Orange']
+    $script:UI.EllBilFeuVert.Opacity = $opacites['Vert']
+}
+
+# Verdict d'attente (vérification lancée, en file ou impossible)
+function Set-BilVerdictAttente {
+    param([string]$Verdict, [string]$Resume)
+    $script:UI.TxtBilVerdict.Text = $Verdict
+    $script:UI.TxtBilVerdict.Foreground = Get-BilPinceau 'Texte'
+    if ($Resume) { $script:UI.TxtBilResume.Text = $Resume }
+    Update-BilFeu ''
+}
+
+# Synthèse en mots simples : « Tout est prêt » ou « N points à régler », puis ce qu'il faut faire pour chacun
+function Show-BilSynthese {
+    param([object[]]$Lignes)
+    $panneau = $script:UI.PanBilSynthese
+    $panneau.Children.Clear()
+    $graves = @($Lignes | Where-Object { $_ -and ([string]$_.Etat -eq 'À corriger') } | Sort-Object -Property { [int]$_.Ordre })
+    $aVoir = @($Lignes | Where-Object { $_ -and ([string]$_.Etat -eq 'À voir') } | Sort-Object -Property { [int]$_.Ordre })
+    $points = @($graves) + @($aVoir)
+    $intro = New-Object System.Windows.Controls.TextBlock
+    $intro.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $intro.Foreground = Get-BilPinceau 'TexteSecondaire'
+    $intro.Margin = New-Object System.Windows.Thickness -ArgumentList 0, 0, 0, 10
+    if ($points.Count -eq 0) {
+        $script:UI.TxtBilVerdict.Text = 'Tout est prêt'
+        $script:UI.TxtBilVerdict.Foreground = Get-BilPinceau $script:BilCouleurs['Bon']
+        Update-BilFeu 'Vert'
+        $intro.Text = 'Aucun point à régler avant de jouer. Le détail de chaque contrôle figure plus bas.'
+        [void]$panneau.Children.Add($intro)
+        return
+    }
+    if ($points.Count -eq 1) { $script:UI.TxtBilVerdict.Text = '1 point à régler' }
+    else { $script:UI.TxtBilVerdict.Text = ('{0} points à régler' -f $points.Count) }
+    if ($graves.Count -gt 0) {
+        $script:UI.TxtBilVerdict.Foreground = Get-BilPinceau $script:BilCouleurs['À corriger']
+        Update-BilFeu 'Rouge'
+    } else {
+        $script:UI.TxtBilVerdict.Foreground = Get-BilPinceau $script:BilCouleurs['À voir']
+        Update-BilFeu 'Orange'
+    }
+    $intro.Text = 'Ce qu’’il faut faire, du plus important au moins important :'
+    [void]$panneau.Children.Add($intro)
+    foreach ($l in $points) {
+        try { Add-BilPoint -Panneau $panneau -Ligne $l }
+        catch { Write-Journal ('Bilan : point « {0} » non affiché ({1}).' -f $l.Nom, $_.Exception.Message) }
     }
 }
 
@@ -199,6 +330,15 @@ function Select-BilSousOnglet {
     param([string]$Nom)
     $onglet = $script:UI[$Nom]
     if ($onglet) { $script:UI.OngletsBil.SelectedItem = $onglet }
+}
+
+# Ouvre « Bilan > Avant de jouer » (tuile « Vérifier ma console » de l'accueil). Si l'onglet était déjà chargé,
+# relance la vérification ; sinon son chargement différé (Initialize-BilOnglet) la lance de lui-même.
+function Show-BilAvantDeJouer {
+    $dejaCharge = ($script:OngletsCharges -and $script:OngletsCharges.ContainsKey('OngletBilan'))
+    if ($script:UI['OngletBilan']) { $script:UI.Onglets.SelectedItem = $script:UI['OngletBilan'] }
+    Select-BilSousOnglet 'OngletBilAvant'
+    if ($dejaCharge) { Request-BilAnalyse }
 }
 
 function Select-BilOngletPrincipal {
@@ -246,7 +386,7 @@ function Initialize-BilOnglet {
     Update-XbmAffichage
     Update-SysCompte
     Update-SysSauvegarde
-    $script:UI.TxtBilResume.Text = 'Analyse en cours : les contrôles s’’affichent dans quelques secondes.'
+    Set-BilVerdictAttente -Verdict 'Vérification en cours…' -Resume 'Les résultats s’’affichent dans quelques secondes.'
     $script:UI.TxtVeiEtat.Text = 'Lecture en cours...'
     $script:UI.TxtBatEtat.Text = 'Lecture en cours...'
     Request-BilAnalyse
@@ -257,21 +397,23 @@ function Request-BilAnalyse {
     if ($script:BilAnalyseEnAttente) { return }
     $script:BilAnalyseEnAttente = $true
     Add-TacheEnAttente { $script:BilAnalyseEnAttente = $false; Start-BilAnalyse }
-    if ($script:Tache) { Set-Statut ('Bilan : actualisation à la fin de la tâche en cours ({0}).' -f $script:Tache.Nom) }
+    if ($script:Tache) {
+        Set-Statut ('Bilan : actualisation à la fin de la tâche en cours ({0}).' -f $script:Tache.Nom)
+        Set-BilVerdictAttente -Verdict 'Vérification en attente' -Resume ('Elle démarrera à la fin de la tâche en cours ({0}).' -f $script:Tache.Nom)
+    }
 }
 
 function Start-BilAnalyse {
     $entree = @{ ModeConsole = [bool]$script:ModeConsole; EstConsole = [bool]$script:Appareil.EstConsole
                  AutreCompte = [bool]$script:AutreCompte; CompteAdmin = [string]$script:CompteAdmin }
-    $script:UI.TxtBilResume.Text = 'Analyse en cours...'
-    $script:UI.TxtBilResume.Foreground = Get-BilPinceau $script:BilCouleurs['Information']
+    Set-BilVerdictAttente -Verdict 'Vérification en cours…' -Resume 'Les résultats s’’affichent dans quelques secondes.'
     [void](Start-Tache -Nom 'Bilan de la console' -Entree $entree -Code '$d = Get-BilDonnees; $Sync.Resultat = @{ Donnees = $d; Lignes = @(Get-BilControles -Donnees $d -Contexte $Entree) }' -ALaFin { Show-BilResultat -Resultat $Sync.Resultat })
 }
 
 function Show-BilResultat {
     param($Resultat)
     if ((-not $Resultat) -or (-not ($Resultat -is [System.Collections.IDictionary]))) {
-        $script:UI.TxtBilResume.Text = 'Bilan indisponible : la tâche n’’a rien renvoyé (voir le journal).'
+        Set-BilVerdictAttente -Verdict 'Vérification impossible' -Resume 'La vérification n’’a rien renvoyé. Consultez le journal, puis appuyez sur « Vérifier maintenant » pour réessayer.'
         return
     }
     $script:BilResultat = $Resultat
@@ -301,18 +443,18 @@ function Update-BilAvant {
     $date = Get-Date
     if ($script:BilResultat -and $script:BilResultat.Donnees -and $script:BilResultat.Donnees.Date) { $date = [datetime]$script:BilResultat.Donnees.Date }
     $texte = ('Bilan du {0:dd/MM/yyyy} à {0:HH:mm} : {1} à corriger, {2} à voir, {3} bon(s), {4} pour information.' -f $date, $compte['À corriger'], $compte['À voir'], $compte['Bon'], $compte['Information'])
-    $couleur = $script:BilCouleurs['Bon']
-    if ($compte['À corriger'] -gt 0) { $couleur = $script:BilCouleurs['À corriger'] } elseif ($compte['À voir'] -gt 0) { $couleur = $script:BilCouleurs['À voir'] }
     $script:UI.TxtBilResume.Text = $texte
-    $script:UI.TxtBilResume.Foreground = Get-BilPinceau $couleur
     $script:BilResumeTexte = $texte
+    # Synthèse en mots simples en haut ; détail technique replié en bas
+    Show-BilSynthese -Lignes $avant
+    $script:UI.ExpBilDetail.Header = ('Voir le détail des {0} contrôles' -f @($avant).Count)
 }
 
 # ---------- Batterie et veille ----------
 function Update-BatAffichage {
     $b = $null
     if ($script:BilResultat -and $script:BilResultat.Donnees) { $b = $script:BilResultat.Donnees.Batterie }
-    if (-not $b) { $script:UI.TxtBatEtat.Text = 'État non lu.'; return }
+    if (-not $b) { $script:UI.TxtBatEtat.Text = 'État non lu : appuyez sur « Actualiser l’’état ».'; return }
     if ($b.Presente -eq $false) { $script:UI.TxtBatEtat.Text = 'Aucune batterie détectée sur cet appareil.'; return }
     $lignes = @()
     $niveau = 'non lu'
@@ -327,7 +469,7 @@ function Update-BatAffichage {
         $flux = 'en charge'
         if ($b.ChargeW) { $flux = ('en charge ({0:N1} W)' -f $b.ChargeW) }
     } elseif ($null -eq $b.Secteur) { $flux = 'état de charge non lu' }
-    $lignes += ('Niveau : {0} ; sur secteur : {1} ; {2}.' -f $niveau, $secteur, $flux)
+    $lignes += ('Niveau de charge : {0}. Branchée sur secteur : {1} ; {2}.' -f $niveau, $secteur, $flux)
     if ($b.PleineWh -and $b.OrigineWh) {
         $lignes += ('Capacité actuelle : {0:N1} Wh sur {1:N1} Wh d’’origine ({2:N0} %).' -f $b.PleineWh, $b.OrigineWh, (100 * $b.PleineWh / $b.OrigineWh))
     } elseif ($b.PleineWh) {
@@ -337,14 +479,14 @@ function Update-BatAffichage {
     if ($limite) { $lignes += ('Limite de charge à 80 % : ' + $limite.Detail) }
     $alim = Get-BilLigneParId 'Alimentation'
     if ($alim -and ($alim.Etat -eq 'À corriger')) { $lignes += $alim.Detail }
-    $lignes += 'Sources : API Windows (état du secteur) et classes root\wmi BatteryStatus, BatteryFullChargedCapacity, BatteryStaticData (à valider sur la console). Relevé instantané.'
+    $lignes += 'Relevé instantané (sources sous « Pour aller plus loin »).'
     $script:UI.TxtBatEtat.Text = ($lignes -join "`n")
 }
 
 function Update-VeiAffichage {
     param($Etat)
     if (-not $Etat) { try { $Etat = Get-VeiEtat } catch { } }
-    if (-not $Etat) { $script:UI.TxtVeiEtat.Text = 'État non lu.'; return }
+    if (-not $Etat) { $script:UI.TxtVeiEtat.Text = 'État non lu : appuyez sur « Actualiser l’’état ».'; return }
     $veille = 'non lue'
     if ($Etat.Hibernation -eq $true) { $veille = 'disponible' } elseif ($Etat.Hibernation -eq $false) { $veille = 'désactivée sur cet appareil' }
     $fichier = 'non lu'
@@ -382,7 +524,7 @@ function Invoke-VeiAppliquer {
     Receive-FileMessages
     Update-VeiAffichage
     if (Get-SysResultatBool $ok) { Show-Message ("Bouton d’alimentation réglé sur la veille prolongée ({0}). Retour en arrière : « Rétablir le réglage d’origine »." -f $cible) }
-    else { Show-Message 'Réglage non appliqué ou incomplet : le détail figure dans le journal.' -Avertissement }
+    else { Show-Message "Réglage non appliqué ou incomplet : le détail figure dans le journal.`n`nVous pouvez réessayer, ou régler le bouton vous-même avec « Ouvrir les paramètres d’alimentation »." -Avertissement }
 }
 
 function Invoke-VeiRestaurer {
@@ -392,7 +534,7 @@ function Invoke-VeiRestaurer {
     Receive-FileMessages
     Update-VeiAffichage
     if (Get-SysResultatBool $ok) { Show-Message "Réglage d’origine du bouton d’alimentation rétabli." }
-    else { Show-Message 'Rétablissement incomplet : le détail figure dans le journal ; la sauvegarde est conservée.' -Avertissement }
+    else { Show-Message 'Rétablissement incomplet : le détail figure dans le journal. La sauvegarde est conservée : vous pouvez réessayer.' -Avertissement }
 }
 
 # ---------- Système ----------
@@ -419,7 +561,7 @@ function Update-SysSauvegarde {
 
 function Update-SysCompte {
     if ($script:AutreCompte) {
-        $script:UI.TxtSysCompte.Text = ('Les valeurs lues dans HKEY_CURRENT_USER (Mode Jeu, jeux en fenêtre, fréquence variable, mode Xbox configuré) sont celles du compte administrateur {0}, pas celles du compte ouvert sur la console.' -f $script:CompteAdmin)
+        $script:UI.TxtSysCompte.Text = ('Attention : l’’Optimiseur tourne avec le compte administrateur {0}. Les réglages lus ici (Mode Jeu, jeux en fenêtre, fréquence variable, mode Xbox) sont ceux de ce compte, pas du vôtre.' -f $script:CompteAdmin)
         $script:UI.TxtSysCompte.Visibility = [System.Windows.Visibility]::Visible
     } else {
         $script:UI.TxtSysCompte.Visibility = [System.Windows.Visibility]::Collapsed
@@ -429,7 +571,7 @@ function Update-SysCompte {
 # Retour au réglage d'usine (seulement proposé quand un réglage anormal est détecté) : confirmation, tâche, journal
 function Invoke-SysRetourUsine {
     param([string]$Quoi)
-    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Patientez jusqu’’à la fin.' -f $script:Tache.Nom) -Avertissement; return }
+    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Attendez qu’’elle se termine (barre du bas), puis recommencez.' -f $script:Tache.Nom) -Avertissement; return }
     $entree = @{ Fichier = $script:SysFichierSauvegarde }
     switch ($Quoi) {
         'FichierEchange' {
@@ -459,20 +601,20 @@ function Show-SysRetour {
     if (Get-SysResultatBool $Resultat) {
         Show-Message ("Réglage d’usine rétabli : {0}.`n`nRedémarrez la console pour un effet complet. L’état d’avant est sauvegardé : « Revenir à l’état d’avant » ou « Tout rétablir » le remet en place." -f $Libelle)
     } else {
-        Show-Message ("Réglage d’usine non rétabli ou incomplet : {0}. Le détail figure dans le journal." -f $Libelle) -Avertissement
+        Show-Message ("Réglage d’usine non rétabli ou incomplet : {0}.`n`nLe détail figure dans le journal. Rien d’autre n’a été modifié : vous pouvez réessayer." -f $Libelle) -Avertissement
     }
     Update-SysSauvegarde
     Request-BilAnalyse
 }
 
 function Invoke-SysRestaurer {
-    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Patientez jusqu’’à la fin.' -f $script:Tache.Nom) -Avertissement; return }
+    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Attendez qu’’elle se termine (barre du bas), puis recommencez.' -f $script:Tache.Nom) -Avertissement; return }
     if (-not (Test-Path -LiteralPath $script:SysFichierSauvegarde)) { Show-Message 'Aucune sauvegarde des réglages mémoire : rien à rétablir.'; Update-SysSauvegarde; return }
     $texte = "Remettre les réglages mémoire dans leur état d’avant l’Optimiseur ?`n`nSi le fichier d’échange était réglé à la main, la compression mémoire désactivée ou SysMain désactivé, ils le redeviendront : ces états sont déconseillés. Redémarrage nécessaire."
     if (-not (Confirm-Action $texte)) { return }
     [void](Start-Tache -Nom 'Réglages mémoire : état d’’avant' -Entree @{ Fichier = $script:SysFichierSauvegarde } -Code '$Sync.Resultat = Restore-SysMemoire -Fichier $Entree.Fichier' -ALaFin {
         if (Get-SysResultatBool $Sync.Resultat) { Show-Message 'Réglages mémoire remis dans leur état d’’avant. Redémarrez la console pour un effet complet.' }
-        else { Show-Message 'Rétablissement incomplet : le détail figure dans le journal ; la sauvegarde restante est conservée.' -Avertissement }
+        else { Show-Message 'Rétablissement incomplet : le détail figure dans le journal. La sauvegarde restante est conservée : vous pouvez réessayer.' -Avertissement }
         Update-SysSauvegarde
         Request-BilAnalyse
     })
@@ -480,7 +622,7 @@ function Invoke-SysRestaurer {
 
 # Réparation de Gaming Services (option avancée) : double confirmation, point de restauration, procédure Microsoft
 function Invoke-SysReparationGaming {
-    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Patientez jusqu’’à la fin.' -f $script:Tache.Nom) -Avertissement; return }
+    if ($script:Tache) { Show-Message ('Une tâche est en cours : {0}. Attendez qu’’elle se termine (barre du bas), puis recommencez.' -f $script:Tache.Nom) -Avertissement; return }
     $xbox = Get-XbmEtat
     if ($xbox.Actif -eq $true) {
         Show-Message "Le mode Xbox est actif : son application d’accueil dépend de Gaming Services. Passez d’abord par le bureau Windows, fermez vos jeux, puis relancez la réparation." -Avertissement
@@ -513,7 +655,7 @@ function Show-SysResultatGaming {
 # ---------- Écran ----------
 function Update-EcrAffichage {
     $ligne = Get-BilLigneParId 'Frequence'
-    if (-not $ligne) { $script:UI.TxtEcrEtat.Text = 'Fréquence non lue.'; return }
+    if (-not $ligne) { $script:UI.TxtEcrEtat.Text = 'Fréquence non lue : appuyez sur « Actualiser l’’état ».'; return }
     $texte = 'Fréquence actuelle : ' + [string]$ligne.Detail
     $ecrans = $null
     if ($script:BilResultat.Donnees) { $ecrans = $script:BilResultat.Donnees.Ecrans }

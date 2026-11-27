@@ -1,50 +1,76 @@
 OPTIMISEUR PC - WINDOWS 11 / ROG XBOX ALLY X
-Version 1.5 - novembre 2026
+Version 1.6 - novembre 2026
 ==========================================================================
 
 IMPORTANT : l'application a été vérifiée par analyse du code (syntaxe,
 interface, cohérence) mais n'a encore jamais été exécutée sur la console.
-Premier lancement conseillé : Maintenance > Créer un point de
-restauration, puis Maintenance > Autotest de l'Optimiseur, puis Mesure >
-Relevé technique (voir section 0).
+Premier lancement conseillé : tuile « Un souci ? Aide » > « Créer un
+point de restauration », puis « Vérifier que tout fonctionne », puis, en
+mode avancé, Mesure > Relevé technique (voir section 0).
 
 
 0. ROG XBOX ALLY X : DÉMARRAGE RAPIDE
 --------------------------------------------------------------------------
-Lancement : passer en mode bureau Windows (vue des tâches > Bureau
-Windows), puis double-cliquer sur OptimiseurXboxAllyX.exe (il cherche
-d'abord une mise à jour, voir section 3) ou sur Lancer_OptimiseurPC.bat
-(sans recherche de mise à jour). La console est
-reconnue (référence ASUS RC73XA) : le profil console s'active et l'onglet
-« Bilan » s'ouvre. Pour lancer l'Optimiseur sans quitter le mode Xbox,
-voir Bilan > Mode Xbox (non testé).
+En 4 gestes :
+  1. Passer en mode bureau Windows (vue des tâches > Bureau Windows).
+  2. Double-cliquer sur OptimiseurXboxAllyX.exe, puis accepter la
+     demande d'autorisation de Windows.
+  3. L'Optimiseur s'ouvre sur l'ACCUEIL : l'état de la console en une
+     phrase et 6 grandes tuiles :
+       - Optimiser en un geste : point de restauration, puis fichiers
+         temporaires et caches supprimés ; aucun réglage changé.
+       - Préparer une partie : ferme ce qui ralentit ; « Fin de partie »
+         relance ensuite ce qui a été fermé.
+       - Mes jeux : réglages conseillés de chaque jeu, et ceux du site
+         ROG Ally Life.
+       - Vérifier ma console : ce qui est prêt, ce qu'il faut régler.
+       - Wi-Fi et jeu en nuage : qualité de la connexion, conseils.
+       - Un souci ? Aide : vérification complète, annuler toutes les
+         modifications, point de restauration, questions fréquentes.
+  4. « ← Accueil » en haut ramène toujours à l'accueil.
+
+Mode simple et mode avancé : l'Optimiseur s'ouvre en mode simple
+(accueil seul). Le bouton « Mode avancé » du bandeau affiche le menu de
+tous les onglets (Tableau de bord, Bilan, Console, Jeux, Mesure, Réseau,
+Nettoyage, Mémoire, Démarrage, Logiciels, Maintenance) et le journal
+technique ; le choix est mémorisé. Chaque page commence par un encadré
+« En bref » ; les détails sont repliés sous « Pour aller plus loin ».
+
+OptimiseurXboxAllyX.exe cherche d'abord une mise à jour (section 3) ;
+Lancer_OptimiseurPC.bat ouvre l'Optimiseur sans cette recherche. La
+console est reconnue (référence ASUS RC73XA) et le profil console
+s'active. Pour lancer l'Optimiseur sans quitter le mode Xbox, voir
+Bilan > Mode Xbox (non testé).
 
 Après un passage par le bureau, Windows propose de redémarrer pour
 retrouver les optimisations du mode Xbox (jusqu'à 2 Go de mémoire rendus
 aux jeux selon ASUS) : redémarrer avant une longue session.
 
-Premier essai (ordre conseillé) :
+Premier essai (ordre conseillé ; numéros 1 et 2 aussi depuis la tuile
+« Un souci ? Aide ») :
   1. Maintenance > Créer un point de restauration.
   2. Maintenance > Autotest de l'Optimiseur : cocher « Inclure les tests
-     Internet », appuyer sur « Lancer l'autotest » (quelques minutes,
-     aucun réglage modifié), puis « Copier le rapport » et me l'envoyer.
+     Internet » (sous « Pour aller plus loin »), appuyer sur « Lancer
+     l'autotest » (quelques minutes, aucun réglage modifié), puis
+     « Copier le rapport » et me l'envoyer.
      Ensuite Mesure > Relevé technique > « Créer le relevé », et
      m'envoyer aussi le fichier : ensemble, ils
      permettent de corriger d'un coup ce qui ne fonctionne pas sur votre
      console (capteurs, batterie, Wi-Fi, mode Xbox, onglets).
   3. Bilan > Avant de jouer : corriger ce qui est en rouge ou orange.
-  4. Console > Réglages console > Appliquer la sélection.
+  4. Console : « Appliquer les réglages recommandés » (ou, un par un,
+     carte « Réglages recommandés, un par un »).
   5. Console > Ventilation et puissance : saisir le profil 1 dans
      Armoury Crate SE (mode Manuel), puis faire l'essai de 20 minutes.
   6. Bilan > Batterie et veille : activer la limite de charge à 80 %
      dans Armoury Crate SE (jeu presque toujours sur secteur).
   7. Logiciels : désinstaller l'inutile ; Démarrage : désactiver ou
      régler dans Paramètres > Applications > Démarrage.
-  8. Réseau : vérifier la bande Wi-Fi (5 ou 6 GHz), lancer le test de
-     connexion avant de jouer en nuage ou en lecture à distance.
+  8. Réseau > Ma connexion : vérifier la bande Wi-Fi (5 ou 6 GHz) et
+     « Vérifier ma connexion » avant de jouer en nuage ou à distance.
   9. Redémarrer la console.
-  10. Avant chaque session exigeante : « Préparer une session de jeu »,
-      puis « Fin de session » pour relancer ce qui a été fermé.
+  10. Avant chaque session exigeante : « Préparer une partie », puis
+      « Fin de partie » pour relancer ce qui a été fermé.
 
 Profil console : toujours protégés (jamais arrêtés, désactivés ni
 supprimés) : application Xbox, Game Bar (qui héberge le Command Center
@@ -59,6 +85,23 @@ conditionnent le Game Pass et le mode Xbox.
 
 1. NOUVEAUTÉS
 --------------------------------------------------------------------------
+Version 1.6 :
+  - Nouvelle interface sombre (cartes arrondies, icônes, boutons adaptés
+    au doigt) et écran d'accueil à 6 tuiles en mots simples.
+  - Mode simple (par défaut) et mode avancé (menu de tous les onglets,
+    journal technique) ; choix mémorisé.
+  - Page Aide : vérification complète, annuler toutes les modifications,
+    point de restauration, guide, questions fréquentes.
+  - Chaque page commence par « En bref » ; textes réécrits en mots
+    simples, détails et sources repliés. Aucune fonction retirée, aucun
+    réglage conseillé modifié.
+  - Bilan > Avant de jouer : feu tricolore et liste de ce qu'il faut
+    faire ; Jeux : trois étapes ; Réseau : « Ma connexion » ; Mesure :
+    l'essai avant / après devient un assistant en 4 étapes.
+  - Si le thème graphique ne pouvait pas se charger, l'Optimiseur
+    s'ouvre quand même avec l'apparence standard de Windows et
+    l'autotest le signale.
+
 Version 1.5 :
   - Maintenance : « Autotest de l'Optimiseur ». Vérifie en quelques
     minutes, sans rien modifier, que chaque fonction de lecture marche
@@ -164,12 +207,13 @@ Améliorations :
 2. RÉSEAU, JEU EN NUAGE ET LECTURE À DISTANCE
 --------------------------------------------------------------------------
 Onglet Réseau (l'application n'installe et ne télécharge rien) :
-  - Wi-Fi : bande (2,4 / 5 / 6 GHz), signal, débits et pilote MediaTek,
+  - Ma connexion : qualité du Wi-Fi en mots simples ; Wi-Fi : bande (2,4 / 5 / 6 GHz), signal, débits et pilote MediaTek,
     lus par l'interface de Windows. Depuis Windows 11 24H2, le nom du
     réseau et les débits demandent l'autorisation de localisation
     (Paramètres > Confidentialité et sécurité > Localisation).
-  - Test de connexion de 60 secondes : latence, gigue et pertes vers la
-    box et vers Internet ; liens vers un test de débit dans le navigateur.
+  - Vérifier ma connexion (60 secondes) : latence, gigue et pertes vers la
+    box et vers Internet ; liens vers un test de débit dans le navigateur
+    (sous-onglet « Débit Internet »).
   - Optimiser le Wi-Fi (réversible, avec sauvegarde) : « mode flux »
     temporaire (balayage Wi-Fi en arrière-plan coupé pendant la session,
     rétabli par Windows à la déconnexion et par l'Optimiseur à sa

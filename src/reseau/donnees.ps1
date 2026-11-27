@@ -12,11 +12,11 @@ Fiabilité : [officiel] Microsoft, Xbox, ASUS ; [mesuré] test chiffré ; [press
 3. 6 GHz : la sécurité WPA3 y est obligatoire, le WPA2 n’y fonctionne pas. Un réseau 6 GHz séparé évite de déconnecter d’anciens appareils. [presse, guide Cisco Meraki 24/11/2026 ; déduction pour le réseau séparé]
 4. Reliez la Xbox Series S à la box par un câble Ethernet. [officiel]
 5. Jouez dans la même pièce que la box ou que le point d’accès principal ; évitez un répéteur sans fil entre les deux. [déduction ; presse pour « près du routeur », Windows Central 03/11/2025]
-6. Sur l’Ally X : Paramètres > Réseau et Internet > Wi-Fi > Gérer les réseaux connus : supprimez le réseau 2,4 GHz de la box pour éviter un basculement automatique (bouton « Réseaux Wi-Fi connus » de l’onglet Wi-Fi). [déduction]
+6. Sur l’Ally X : Paramètres > Réseau et Internet > Wi-Fi > Gérer les réseaux connus : supprimez le réseau 2,4 GHz de la box pour éviter un basculement automatique (bouton « Ouvrir les réglages Wi-Fi » du sous-onglet Ma connexion). [déduction]
 7. Pilotes : mise à jour par Armoury Crate SE, puis MyASUS ; catalogue Microsoft Update seulement en cas de déconnexions répétées, en notant la version d’avant. [presse, Windows Central 07/12/2025, cas unique]
-8. Dans l’Optimiseur : onglet Wi-Fi (lecture de la connexion), puis « Performances maximales sur secteur » ci-dessous, puis onglet Test de connexion (60 s).
-9. Si le test signale des pics réguliers : activez le mode flux ci-dessous et refaites le test ; ne le gardez que si les pics diminuent.
-10. Débit : mesurez-le avec Fast.com ou Speedtest (onglet Test de connexion). Microsoft exige au moins 20 Mbit/s pour le jeu en nuage ; visez nettement plus pour le 1440p, dont le flux monte jusqu’à 27 Mbit/s. [officiel pour 20 Mbit/s ; presse 01/10/2025 pour 27 Mbit/s]
+8. Dans l’Optimiseur : sous-onglet Ma connexion (état du Wi-Fi), puis « Performances maximales sur secteur » (réglages experts ci-dessous), puis « Vérifier ma connexion » (60 s).
+9. Si la vérification signale des pics réguliers : activez le mode flux (réglages experts ci-dessous) et vérifiez de nouveau ; ne le gardez que si les pics diminuent.
+10. Débit : mesurez-le avec Fast.com ou Speedtest (sous-onglet Débit Internet). Microsoft exige au moins 20 Mbit/s pour le jeu en nuage ; visez nettement plus pour le 1440p, dont le flux monte jusqu’à 27 Mbit/s. [officiel pour 20 Mbit/s ; presse 01/10/2025 pour 27 Mbit/s]
 
 REPÈRES
 - Carte de l’Ally X : MediaTek MT7922, Wi-Fi 6E tri-bande 2x2, 160 MHz. [officiel ASUS ; mesuré Notebookcheck 16/10/2025]
@@ -54,11 +54,11 @@ CE QU’IL FAUT SAVOIR
 
 PAS À PAS
 1. Vérifiez votre formule : le 1440p et le débit le plus élevé demandent le Game Pass Ultimate. [officiel]
-2. Préparez la session : mettez Windows Update en pause, suspendez les téléchargements de Steam et de l’application Xbox, puis « Préparer une session de jeu » (onglet Optimiser le Wi-Fi, carte « Avant une session de streaming »). [déduction]
-3. Ouvrez l’application Xbox (bouton ci-dessous). [officiel]
+2. Préparez la session : mettez Windows Update en pause, suspendez les téléchargements de Steam et de l’application Xbox, puis « Préparer une partie » (sous-onglet Optimiser le Wi-Fi, carte « Avant de jouer : téléchargements en cours »). [déduction]
+3. Ouvrez l’application Xbox (bouton « Ouvrir l’application Xbox »). [officiel]
 4. Sur la fiche du jeu, avant le lancement, choisissez la résolution la plus haute proposée (1440p si elle apparaît). [officiel ; emplacement non vérifié]
 5. Jouez avec les commandes intégrées ; avec une manette Bluetooth, restez impérativement en 5 ou 6 GHz. [déduction]
-6. Réseau : Ally X en 5 ou 6 GHz près de la box ; test de connexion avant et après chaque changement.
+6. Réseau : Ally X en 5 ou 6 GHz près de la box ; « Vérifier ma connexion » avant et après chaque changement.
 
 NAVIGATEUR
 - Un nouveau site, play.xbox.com, remplace progressivement xbox.com/play : début novembre 2026, des utilisateurs y sont redirigés. [officiel / officiel éditeur]
@@ -72,8 +72,8 @@ L’Optimiseur n’installe rien. Script tiers, non pris en charge par Microsoft
 INSTALLATION (adresse officielle uniquement : better-xcloud.github.io ou le dépôt GitHub de l’auteur ; de faux sites existent)
 1. Edge : installez l’extension Tampermonkey depuis la boutique des extensions d’Edge.
 2. Ouvrez edge://extensions > Détails de Tampermonkey > activez « Autoriser les scripts utilisateur ».
-3. Installez Better xCloud depuis better-xcloud.github.io (bouton « Better xCloud »).
-4. Ouvrez xbox.com/play dans Edge (bouton ci-dessus) ; si le site redirige vers play.xbox.com : menu du profil > « Exit preview ». Le script ne fonctionne que sur l’ancien site ; son adaptation au nouveau est en cours. [officiel éditeur, 07/11/2026]
+3. Installez Better xCloud depuis better-xcloud.github.io (bouton « Better xCloud (site officiel) »).
+4. Ouvrez xbox.com/play dans Edge (bouton « Ouvrir xbox.com/play dans Edge ») ; si le site redirige vers play.xbox.com : menu du profil > « Exit preview ». Le script ne fonctionne que sur l’ancien site ; son adaptation au nouveau est en cours. [officiel éditeur, 07/11/2026]
 [presse, Windows Central 30/03/2026 ; officiel éditeur]
 
 RÉGLAGES CONSEILLÉS [officiel éditeur]
@@ -99,8 +99,8 @@ PAS À PAS
 3. Console : reliez-la à la box en Ethernet ; suspendez ses téléchargements avant de jouer. Une option Insider permet de les poursuivre pendant un flux (Paramètres > Jeu en nuage > Préférences de diffusion) : pour la meilleure image, mieux vaut les suspendre. [officiel pour Ethernet et l’option ; déduction pour la suspension]
 4. Console : résolution d’affichage d’au moins 1080p (Paramètres > Général > Options TV et affichage) ; 1440p ou 4K seulement si la console est inscrite au programme Insider (anneaux Alpha), pour profiter du test 1440p. [officiel]
 5. Ally X : application Xbox > Ma bibliothèque ou menu de la console > « Lecture à distance » ; laissez la qualité sur « Auto » : la lecture à distance choisit alors la résolution et le débit les plus élevés possibles. [officiel pour « Auto » ; chemin de menu non vérifié]
-6. Ally X en 5 ou 6 GHz, dans la même pièce que la box ; mode flux si des pics de latence persistent (onglet Optimiser le Wi-Fi).
-7. Repli si l’application Xbox pose problème : Edge sur xbox.com/remoteplay (bouton ci-dessous), puis XStreaming ou Greenlight (installeur pris sur GitHub, empreinte SHA-256 vérifiée : onglet Jeu en nuage). [officiel ; communauté]
+6. Ally X en 5 ou 6 GHz, dans la même pièce que la box ; mode flux si des pics de latence persistent (sous-onglet Optimiser le Wi-Fi, réglages experts).
+7. Repli si l’application Xbox pose problème : Edge sur xbox.com/remoteplay (bouton « Ouvrir xbox.com/remoteplay dans Edge »), puis XStreaming ou Greenlight (installeur pris sur GitHub, empreinte SHA-256 vérifiée : sous-onglet Jeu en nuage). [officiel ; communauté]
 8. N’ouvrez pas de ports sur la box pour jouer à la maison : la redirection ne sert qu’à jouer hors de chez soi. [officiel éditeur Better xCloud]
 - Better xCloud permet aussi la lecture à distance dans le navigateur, y compris les jeux Xbox 360 en 1080p. [officiel éditeur]
 - Le « Remote Play » d’Armoury Crate SE 3 (bêta) diffuse d’un PC vers la console, pas depuis une Xbox. [officiel, 15/10/2026]

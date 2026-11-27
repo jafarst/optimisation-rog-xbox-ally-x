@@ -1,9 +1,10 @@
 # ---------- Module Mesure : fonctions d'interface (fil de l'interface uniquement) ----------
+# Niveau ('ok', 'attention', 'alerte', 'neutre') -> couleur nommée du thème ($script:MesCouleurs), pinceau figé par Get-Pinceau
 function Set-MesCouleur {
     param($Controle, [string]$Niveau)
     $code = $script:MesCouleurs[$Niveau]
     if (-not $code) { $code = $script:MesCouleurs['neutre'] }
-    $Controle.Foreground = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($code)
+    $Controle.Foreground = Get-Pinceau ([string]$code)
 }
 
 # Ouvre un dossier du module dans l'Explorateur (créé s'il manque), en sélectionnant un fichier si possible
@@ -83,7 +84,7 @@ function Start-RelReleve {
 function Show-RelResultat {
     $r = $Sync.Resultat
     if ((-not ($r -is [hashtable])) -or (-not $r.Fichier)) {
-        $script:UI.TxtRelEtat.Text = 'Le relevé n''a pas pu être enregistré : voir le journal.'
+        $script:UI.TxtRelEtat.Text = 'Le relevé n''a pas pu être enregistré.' + $script:MesTexteReessayer
         Set-MesCouleur $script:UI.TxtRelEtat 'alerte'
         return
     }
@@ -346,10 +347,10 @@ function Update-MesPresentMon {
     $script:UI.ComboMesPmDuree.IsEnabled = $actif
     $script:UI.BtnMesPmLancer.IsEnabled = $actif
     if ($actif) {
-        $script:UI.TxtMesPmEtat.Text = 'Exécutable trouvé : ' + [IO.Path]::GetFileName($exe) + '. Choisissez le processus du jeu (le jeu doit être lancé) et la durée.'
+        $script:UI.TxtMesPmEtat.Text = 'PresentMon est prêt (' + [IO.Path]::GetFileName($exe) + '). Lancez le jeu, choisissez-le dans la liste, puis appuyez sur « Lancer la capture ».'
         Set-MesCouleur $script:UI.TxtMesPmEtat 'ok'
     } else {
-        $script:UI.TxtMesPmEtat.Text = ('Carte inactive : aucun fichier PresentMon*.exe dans {0}. Appuyez sur « Télécharger PresentMon (Intel) » (téléchargement vérifié, après confirmation) ou déposez-y vous-même l''exécutable console, puis appuyez sur « Actualiser la liste ».' -f $script:MesDossierOutils)
+        $script:UI.TxtMesPmEtat.Text = ('PresentMon n’’est pas encore présent. Appuyez sur « Télécharger PresentMon (Intel) » : téléchargement vérifié, après votre accord. Vous pouvez aussi déposer vous-même l’’exécutable console (PresentMon*.exe) dans {0}, puis appuyer sur « Actualiser la liste ».' -f $script:MesDossierOutils)
         Set-MesCouleur $script:UI.TxtMesPmEtat 'neutre'
     }
     # Même information dans l'essai avant / après
@@ -377,7 +378,7 @@ function Update-MesListeProcessus {
 
 function Start-MesPresentMon {
     $exe = Get-MesExePresentMon
-    if (-not $exe) { Update-MesPresentMon; Show-Message ('Aucun exécutable PresentMon*.exe dans {0}.' -f $script:MesDossierOutils) -Avertissement; return }
+    if (-not $exe) { Update-MesPresentMon; Show-Message ('PresentMon est introuvable dans {0}. Appuyez d’’abord sur « Télécharger PresentMon (Intel) ».' -f $script:MesDossierOutils) -Avertissement; return }
     $processus = ([string]$script:UI.ComboMesPmProcessus.Text).Trim()
     if (-not $processus) { Show-Message 'Choisissez ou saisissez le processus du jeu (par exemple jeu.exe).'; return }
     if ($processus -notmatch '(?i)\.exe$') { $processus += '.exe' }
@@ -396,7 +397,7 @@ function Start-MesPresentMon {
 
 function Show-MesResultatPresentMon {
     $r = $Sync.Resultat
-    if (-not ($r -is [hashtable])) { $script:UI.TxtMesPmResultat.Text = 'Aucun résultat : voir le journal.'; return }
+    if (-not ($r -is [hashtable])) { $script:UI.TxtMesPmResultat.Text = 'Aucun résultat.' + $script:MesTexteReessayer; return }
     $script:UI.TxtMesPmResultat.Text = [string]$r.Texte
     if ($r.Reconnu -and ($null -ne $r.Moyenne)) { Add-MesPasse -Source 'PresentMon' -Moyenne $r.Moyenne -BasUnPourCent $r.Bas1 -Fichier ([string]$r.Fichier) }
 }
@@ -424,7 +425,7 @@ function Start-DiagRapport {
 
 function Show-DiagRapport {
     $r = $Sync.Resultat
-    if (-not ($r -is [hashtable])) { $script:UI.TxtDiagEtat.Text = 'Aucun résultat : voir le journal.'; return }
+    if (-not ($r -is [hashtable])) { $script:UI.TxtDiagEtat.Text = 'Aucun résultat.' + $script:MesTexteReessayer; return }
     if ($r.Existe) {
         $script:UI.TxtDiagEtat.Text = 'Rapport enregistré et ouvert : ' + $r.Fichier
         Set-MesCouleur $script:UI.TxtDiagEtat 'ok'
@@ -476,7 +477,7 @@ function Show-DiagSsd {
         $item
     })
     $script:UI.GrilleDiagSsd.ItemsSource = @($items)
-    if (@($items).Count -eq 0) { $script:UI.TxtDiagSsd.Text = 'Aucun disque lu : voir le journal.'; Set-MesCouleur $script:UI.TxtDiagSsd 'attention' }
+    if (@($items).Count -eq 0) { $script:UI.TxtDiagSsd.Text = 'Aucun disque lu.' + $script:MesTexteReessayer; Set-MesCouleur $script:UI.TxtDiagSsd 'attention' }
     elseif ($alertes.Count -gt 0) { $script:UI.TxtDiagSsd.Text = ($alertes -join ' ') + ' Sauvegardez vos données importantes.'; Set-MesCouleur $script:UI.TxtDiagSsd 'alerte' }
     else { $script:UI.TxtDiagSsd.Text = 'Aucune anomalie signalée par les compteurs disponibles.'; Set-MesCouleur $script:UI.TxtDiagSsd 'ok' }
 }
@@ -549,7 +550,7 @@ function Start-StoChargeur {
 
 function Show-StoChargeur {
     $r = $Sync.Resultat
-    if (-not ($r -is [hashtable])) { $script:UI.TxtStoChargeur.Text = 'Aucun résultat : voir le journal.'; return }
+    if (-not ($r -is [hashtable])) { $script:UI.TxtStoChargeur.Text = 'Aucun résultat.' + $script:MesTexteReessayer; return }
     $script:UI.TxtStoChargeur.Text = [string]$r.Verdict
     $niveau = 'ok'
     if ($r.Niveau -eq 'alerte') { $niveau = 'alerte' } elseif ($r.Niveau -eq 'info') { $niveau = 'attention' }
@@ -654,7 +655,7 @@ function Start-StoDebit {
 
 function Show-StoDebit {
     $r = $Sync.Resultat
-    if (-not ($r -is [hashtable])) { $script:UI.TxtStoDebit.Text = 'Aucun résultat : voir le journal.'; return }
+    if (-not ($r -is [hashtable])) { $script:UI.TxtStoDebit.Text = 'Aucun résultat.' + $script:MesTexteReessayer; return }
     if ($r.Refus) { $script:UI.TxtStoDebit.Text = [string]$r.Refus; Set-MesCouleur $script:UI.TxtStoDebit 'attention'; return }
     $texte = ('{0} ({1}, {2}) : écriture {3} Mo/s ; lecture {4} Mo/s (fichier de {5} Mo, sans cache, supprimé après le test).' -f $r.Lettre, $r.TypeLecteur, $r.Fs, (Format-MesAffichage $r.Ecriture), (Format-MesAffichage $r.Lecture), $script:StoTailleTestMo)
     if ($r.TypeLecteur -eq 'Removable') {
@@ -703,7 +704,7 @@ function Start-AsusLecture {
 
 function Show-AsusResultat {
     $r = $Sync.Resultat
-    if (-not ($r -is [hashtable])) { $script:UI.TxtAsusEtat.Text = 'Aucun résultat : voir le journal.'; return }
+    if (-not ($r -is [hashtable])) { $script:UI.TxtAsusEtat.Text = 'Aucun résultat.' + $script:MesTexteReessayer; return }
     if ([int]$r.Presence -ne 0) {
         $script:UI.GrilleAsusCapteurs.ItemsSource = @()
         $script:UI.TxtAsusEtat.Text = 'Lecture impossible : ' + (Get-AsusTexteErreur -Code ([int]$r.Presence)) + '. Aucune valeur n’’est affichée.'

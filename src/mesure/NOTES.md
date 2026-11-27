@@ -1,5 +1,7 @@
 # Module Mesure – notes de l'agent n° 2 (version 1.3, complétée : essai avant / après, téléchargement de PresentMon)
 
+> Refonte 1.6 (interface simple, thème sombre) : voir la section 11. Les fonctions décrites dans les sections 1 à 10 sont inchangées.
+
 ## 1. Ce qui est fait
 
 Nouvel onglet principal « Mesure » (`OngletMesure`, chargé à sa première ouverture par
@@ -295,3 +297,90 @@ Non testé ici (pas de PowerShell) : JSON réel de Windows PowerShell 5.1, inter
 - Début de passage : les fichiers CSV d'une tentative précédente sous le même numéro sont supprimés.
 - Couleur du verdict : vert si le changement est favorable, rouge s'il est défavorable, orange si mitigé ou fragile.
 - Compte à rebours calé sur le vrai début du comptage (`$Sync.MesEssaiDebut`) ; liste des essais : seul essai.json est relu.
+
+## 11. Refonte 1.6 (27/11/2026, agent développeur 3) : interface simple, thème sombre
+
+L'onglet Mesure sert surtout au mode avancé, mais chaque sous-onglet est désormais clair pour un débutant. Aucune fonction
+retirée, aucun x:Name, gestionnaire ou fonction renommé ou supprimé ; aucun chiffre, seuil, règle de verdict ni source modifié.
+
+### Structure (sept sous-onglets, même ordre)
+
+Chaque sous-onglet commence par un encadré `EnBref` (1 ou 2 phrases simples + l'action principale en `BoutonPrincipal`),
+puis les cartes par ordre d'utilité ; sources, listes techniques et longues explications sont dans des
+`Expander Style="{StaticResource Details}"` repliés (« Pour aller plus loin »).
+
+| Sous-onglet (x:Name ajouté) | Action principale de l'encadré « En bref » |
+|---|---|
+| Relevé technique (`OngletMesReleve`) | `BtnRelLancer` « Créer le relevé » ; la confidentialité (« relisez-le avant de l'envoyer ») reste visible |
+| Session de jeu (`OngletMesSession`, en-tête « Session » auparavant) | `BtnMesDemarrer` ; carte « Mesure en cours » ; « Comparer deux sessions » (A = avant, B = après) |
+| Avant / après (`OngletMesEssai`) | nouveau `BtnMesEssaiSuivant` : lance le passage conseillé (voir ci-dessous) |
+| Images par seconde (`OngletMesImages`) | `BtnMesAmdAnalyser` « Analyser le dernier journal AMD » ; « Pour une mesure juste », méthode 1 (AMD), méthode 2 (PresentMon) |
+| Diagnostic (`OngletMesDiag`) | `BtnDiagSsd` « Vérifier la santé des disques » (sa carte, juste en dessous, montre le résultat) |
+| Chargeur et stockage (`OngletMesSto`) | `BtnStoChargeur` « Vérifier le chargeur (3 min) » |
+| Capteurs ASUS (`OngletMesAsus`) | case `ChkAsusActiver` puis `BtnAsusLire` (désactivé tant que l'option est inactive, comme avant) |
+
+Les x:Name des sous-onglets sont nouveaux (ils n'avaient pas de nom) : utiles pour y conduire depuis l'accueil, par
+exemple `$script:UI.TabMesSous.SelectedItem = $script:UI.OngletMesEssai`.
+
+### Essai avant / après : assistant par étapes numérotées
+
+- Encadré « En bref » : explication, `TxtMesEssaiEtape` (« Prochaine étape : … », couleur Info) et grand bouton vert
+  `BtnMesEssaiSuivant`, dont le libellé suit le passage conseillé (« Mesurer un passage Avant » / « … Après »).
+- Quatre cartes à pastille verte numérotée : 1. Choisissez le jeu et décrivez le changement ; 2. Préparez la console
+  (protocole en 7 puces courtes) ; 3. Mesurez (`TxtMesEssaiEtat`, direct, boutons Avant / Après / Arrêter devenus
+  secondaires, tableau des passages, écarter) ; 4. Lisez le résultat (verdict, légende fps / 1 % bas / 0,1 % bas,
+  « Copier le résultat », détail du calcul replié). Puis « Essais enregistrés ».
+- Passage conseillé (`Update-MesEssaiEtape`, même règle qu'avant) : Avant s'il n'y a aucun passage ; Après s'il n'y a
+  pas encore d'Après ; Avant s'il manque un Avant ; sinon Avant si nAvant ≤ nAprès, sinon Après. La valeur est gardée dans
+  `$script:MesEssaiProchainEtat` ; `Start-MesEssaiSuivant` appelle `Start-MesEssaiPassage -Etat` avec elle (confirmation,
+  protocole et contrôles inchangés). Le bouton est désactivé pendant un passage (`Update-MesEssaiBoutons`).
+- Textes d'étape réécrits pour les 4 étapes (anciennement « Étapes 1 à 3 », « 4 et 5 », « 6 »).
+
+### Ajouts (aucun renommage)
+
+- Contrôles : `BtnMesEssaiSuivant` (gestionnaire dans `handlers.ps1`) ; x:Name des sept sous-onglets (`OngletMes…`).
+- Fonction : `Start-MesEssaiSuivant` (ui_essai.ps1). Variables : `$script:MesEssaiProchainEtat`, `$script:MesTexteReessayer`.
+- Styles locaux dans `OngletMesure.Resources` : `MesZoneLecture` (texte en lecture seule), `MesZoneSaisie` (nom, avant,
+  après), `MesPastille` et `MesPastilleTexte` (pastilles numérotées).
+
+### Textes
+
+- Vouvoiement, phrases courtes, sigles expliqués à la première occurrence : fps (images par seconde), « 1 % bas (les
+  moments les moins fluides) », « PresentMon, l'outil d'Intel qui compte les images par seconde », SSD, TRIM, NTFS, CSV,
+  FSR, SHA-256, BIOS, médiane.
+- Boutons au verbe d'action : « Comparer les deux sessions », « Créer le rapport de batterie / d'énergie / de veille »,
+  « Vérifier la santé des disques », « Commencer un nouvel essai », « Analyser le dernier journal AMD », « Copier le chemin
+  du fichier ». Les textes qui citaient ces libellés ont été mis à jour.
+- Messages « Aucun résultat : voir le journal » remplacés par « Aucun résultat. Réessayez ; si cela recommence, lancez
+  l'autotest (onglet Maintenance) et envoyez son rapport. » (`$script:MesTexteReessayer`). Messages PresentMon reformulés.
+- Les textes produits par le code commun (résumés, verdict de l'essai, rapport, analyse AMD ou PresentMon, verdict du
+  chargeur) sont inchangés : ils s'affichent dans les zones de détail.
+
+### Couleurs
+
+Zéro couleur écrite en dur (`python3 -I outils/couleurs.py src/mesure` : 0). `$script:MesCouleurs` pointe vers
+`$script:Couleurs` (ok → Ok, attention → Attention, alerte → Alerte, neutre → TexteSecondaire) ; `Set-MesCouleur` passe par
+`Get-Pinceau`. XAML : `{StaticResource Pinceau…}` ; `TabMesSous` sur `PinceauFond` (au lieu de #F3F4F6, clair) ; textes en
+direct (`TxtMesDirect`, `TxtMesEssaiDirect`) en `PinceauTexte` ; avertissements en `PinceauAttention`.
+
+### Tactile
+
+Boutons, listes, zones de saisie et case ASUS d'au moins 40 points (44 à 48 pour les actions principales) ; lignes du
+tableau des passages de 40 points (`MinRowHeight`) ; largeurs fixes des listes et des zones de saisie remplacées par des
+`MinWidth` (seules « Avant » et « Après » gardent `Width="620"`, sous la largeur utile à 1280 points).
+
+### Points incertains (refonte)
+
+1. Apparence sombre des en-têtes de sous-onglets, des `ComboBox`, des en-têtes de colonnes et de la flèche des `Expander` :
+   dépend des styles implicites de la base.
+2. `DockPanel` pastille + titre : le titre passe à la ligne si la largeur manque (à vérifier à 150 %).
+3. Le bouton vert de l'essai et les boutons de l'étape 3 font la même chose : à observer si cela trouble l'utilisateur
+   (les boutons de l'étape 3 sont secondaires et annoncés comme « choix manuel »).
+
+### Demandes à l'agent principal
+
+1. Styles implicites du thème sombre dans `Window.Resources` : `TabItem`, `ComboBox` (y compris éditable),
+   `DataGridColumnHeader`, `CheckBox`, `TextBox` ; en-tête d'`Expander` « Details » d'au moins 40 points de haut.
+2. `src/LISEZMOI.txt` : le sous-onglet « Session » s'appelle « Session de jeu » ; l'essai avant / après se fait par
+   étapes numérotées, avec un bouton vert qui lance le passage conseillé.
+3. Accueil ou page Aide : les sous-onglets ont maintenant un x:Name (tableau ci-dessus) si une tuile doit y conduire.

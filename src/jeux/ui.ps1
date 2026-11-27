@@ -147,7 +147,7 @@ function Add-MesureFiche {
 function Add-BlocGeneriqueFiche {
     param([System.Text.StringBuilder]$Sb, [hashtable]$Priorite)
     $g = $Priorite.Generique
-    [void]$Sb.AppendLine('ARMOURY CRATE')
+    [void]$Sb.AppendLine('DANS ARMOURY CRATE SE')
     [void]$Sb.AppendLine('  Mode : ' + $g.Mode)
     [void]$Sb.AppendLine('  Mémoire vidéo : ' + $g.Vram)
     [void]$Sb.AppendLine('')
@@ -160,7 +160,7 @@ function Add-BlocGeneriqueFiche {
     [void]$Sb.AppendLine('  Images par seconde : ' + $g.Fps)
     [void]$Sb.AppendLine('  ' + $script:TexteVrrFicheJeux)
     [void]$Sb.AppendLine('')
-    Add-Lignes -Sb $Sb -Titre 'AMD SOFTWARE (profil du jeu)' -Valeurs $g.Amd
+    Add-Lignes -Sb $Sb -Titre 'DANS AMD SOFTWARE (profil du jeu)' -Valeurs $g.Amd
     [void]$Sb.AppendLine('')
     Add-Lignes -Sb $Sb -Titre 'MÉTHODE SI LE JEU DESCEND SOUS L''OBJECTIF' -Valeurs $Priorite.Methode
     [void]$Sb.AppendLine('')
@@ -193,11 +193,8 @@ function Get-TexteFiche {
     Add-EnteteFiche -Sb $sb -Jeu $Jeu -Libelle $p.Libelle
     Add-NotesFiche -Sb $sb -Jeu $Jeu
     if ($f -and ($f.donneesInsuffisantes -ne $true)) {
-        [void]$sb.AppendLine('Base : fiche répertoriée (fiabilité : ' + [string]$f.fiabilite + ') ; objectif : 30 fps minimum sur secteur, avec les graphismes les plus hauts possibles. Valeurs « déduction » : à confirmer avec le compteur d''images du Command Center.')
-        if ($f.origine) { [void]$sb.AppendLine('Origine : base de fiches externe ' + [string]$f.origine) }
-        [void]$sb.AppendLine('')
-        Add-MesureFiche -Sb $sb -Jeu $Jeu
-        [void]$sb.AppendLine('ARMOURY CRATE')
+        # Présentation 1.6 : les réglages à appliquer d'abord, la fiabilité et les mesures ensuite (textes inchangés)
+        [void]$sb.AppendLine('DANS ARMOURY CRATE SE')
         Add-ChampFiche -Sb $sb -Libelle 'Mode' -Valeur $f.mode
         Add-ChampFiche -Sb $sb -Libelle 'Mémoire vidéo' -Valeur $f.vram
         [void]$sb.AppendLine('')
@@ -212,12 +209,17 @@ function Get-TexteFiche {
         Add-ChampFiche -Sb $sb -Libelle 'Images par seconde' -Valeur $fps
         [void]$sb.AppendLine('  ' + $script:TexteVrrFicheJeux)
         [void]$sb.AppendLine('')
-        Add-Lignes -Sb $sb -Titre 'AMD SOFTWARE (profil du jeu)' -Valeurs $f.amd
+        Add-Lignes -Sb $sb -Titre 'DANS AMD SOFTWARE (profil du jeu)' -Valeurs $f.amd
         if ($Priorite -ne $script:PrioriteParDefaut) {
             [void]$sb.AppendLine('')
             Add-Lignes -Sb $sb -Titre ('ADAPTATION À LA PRIORITÉ « ' + $p.Libelle + ' »') -Valeurs $p.Adaptation
         }
         [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('FIABILITÉ DE CETTE FICHE')
+        [void]$sb.AppendLine('  Base : fiche répertoriée (fiabilité : ' + [string]$f.fiabilite + ') ; objectif : 30 fps minimum sur secteur, avec les graphismes les plus hauts possibles. Valeurs « déduction » : à confirmer avec le compteur d''images du Command Center.')
+        if ($f.origine) { [void]$sb.AppendLine('  Origine : base de fiches externe ' + [string]$f.origine) }
+        [void]$sb.AppendLine('')
+        Add-MesureFiche -Sb $sb -Jeu $Jeu
         Add-RemarquesFiche -Sb $sb -Fiche $f
         Add-EssaiEtapesFiche -Sb $sb
         Add-Lignes -Sb $sb -Titre 'SOURCES' -Valeurs $f.sources
@@ -226,8 +228,8 @@ function Get-TexteFiche {
         [void]$sb.AppendLine($script:TexteDonneesInsuffisantesJeux)
         if ($f.origine) { [void]$sb.AppendLine('Origine : base de fiches externe ' + [string]$f.origine) }
         [void]$sb.AppendLine('')
-        Add-MesureFiche -Sb $sb -Jeu $Jeu
         Add-BlocGeneriqueFiche -Sb $sb -Priorite $p
+        Add-MesureFiche -Sb $sb -Jeu $Jeu
         Add-RemarquesFiche -Sb $sb -Fiche $f
         Add-EssaiEtapesFiche -Sb $sb
         Add-Lignes -Sb $sb -Titre 'SOURCES DE LA FICHE' -Valeurs $f.sources
@@ -240,7 +242,7 @@ function Get-TexteFiche {
         Add-Lignes -Sb $sb -Titre 'SOURCES DES RÈGLES GÉNÉRALES' -Valeurs $script:SourcesGenerales
     }
     [void]$sb.AppendLine('')
-    [void]$sb.AppendLine('AUTRE SOURCE : réglages testés jeu par jeu sur rogallylife.com (site indépendant, en anglais) : bouton « Réglages ROG Ally Life » ou sous-onglet du même nom.')
+    [void]$sb.AppendLine('AUTRE SOURCE : réglages testés jeu par jeu sur rogallylife.com (site indépendant, en anglais) : bouton vert « Réglages ROG Ally Life » en haut de la page, ou sous-onglet du même nom.')
     return $sb.ToString()
 }
 
@@ -281,10 +283,15 @@ function Update-GrilleJeux {
         $item.Source = $j.Plateforme
         $item.Chemin = $j.Dossier
         $item.Info = ([string]$j.Lecteur).TrimEnd('\')
-        if ($j.MajEnAttente -eq $true) { $item.Avis = 'oui' } elseif ($j.MajEnAttente -eq $false) { $item.Avis = 'non' } else { $item.Avis = '' }
-        if (-not $j.Fiche) { $item.Etat = 'Générale' }
+        if ($j.MajEnAttente -eq $true) { $item.Avis = 'en attente' } elseif ($j.MajEnAttente -eq $false) { $item.Avis = 'non' } else { $item.Avis = '' }
+        # Sous-titre de la liste : plateforme, lecteur, mise à jour Steam en attente ; colonne « Réglages » : fiche propre au jeu ou générale
+        $details = @([string]$j.Plateforme)
+        if ($item.Info) { $details += ('lecteur ' + $item.Info) }
+        if ($j.MajEnAttente -eq $true) { $details += 'mise à jour en attente' }
+        $item.Description = (@($details | Where-Object { $_ }) -join ' · ')
+        if (-not $j.Fiche) { $item.Etat = 'Généraux' }
         elseif ($j.Fiche.donneesInsuffisantes -eq $true) { $item.Etat = 'À mesurer' }
-        else { $item.Etat = 'Répertoriée' }
+        else { $item.Etat = 'Propres au jeu' }
         $items.Add($item)
         $i++
     }
@@ -295,7 +302,7 @@ function Update-GrilleJeux {
     Update-SurveillanceIndexJeux
     if ($script:JeuxDetectes.Count -gt 0) { $script:UI.GrilleJeux.SelectedIndex = 0 }
     else {
-        $script:UI.TxtFicheJeu.Text = 'Aucun jeu détecté. Les jeux installés hors des lanceurs reconnus ne sont pas listés.'
+        $script:UI.TxtFicheJeu.Text = "Aucun jeu trouvé.`n`nSont reconnus les jeux de Steam, Xbox / Game Pass (y compris sur carte microSD), Epic, EA, Ubisoft, GOG et Battle.net. Les jeux installés hors de ces lanceurs ne sont pas listés.`n`nAprès l’installation d’un jeu, appuyez sur « Rechercher mes jeux »."
         Update-PanneauNotesJeu -Jeu $null
         Update-PanneauReglagesJeu -Jeu $null
     }
@@ -306,11 +313,15 @@ function Start-DetectionJeux {
 }
 
 function Export-FichesJeux {
-    if (-not $script:JeuxDetectes -or $script:JeuxDetectes.Count -eq 0) { Show-Message 'Lancez d''abord la détection des jeux.'; return }
+    if (-not $script:JeuxDetectes -or $script:JeuxDetectes.Count -eq 0) { Show-Message 'Aucun jeu dans la liste : appuyez d’’abord sur « Rechercher mes jeux ».'; return }
     $priorite = Get-PrioriteCourante
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fiches de réglages - Optimiseur PC</title>')
-    [void]$sb.AppendLine('<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#111827}pre{white-space:pre-wrap;font-family:Consolas,monospace;font-size:13px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;padding:14px}h1{font-size:20px}</style></head><body>')
+    # Couleurs du thème sombre de l'application ; à l'impression, couleurs système du navigateur (texte foncé sur papier)
+    $c = $script:Couleurs
+    $style = ('body{{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:{0};color:{1}}}pre{{white-space:pre-wrap;font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.45;background:{2};border:1px solid {3};border-radius:8px;padding:16px}}h1{{font-size:20px;color:{4}}}' -f $c.Fond, $c.Texte, $c.Carte, $c.Bordure, $c.Accent)
+    $style += '@media print{body,pre,h1{background:Canvas;color:CanvasText}pre{border-color:GrayText}}'
+    [void]$sb.AppendLine('<style>' + $style + '</style></head><body>')
     [void]$sb.AppendLine('<h1>Fiches de réglages - ' + [System.Net.WebUtility]::HtmlEncode($script:Priorites[$priorite].Libelle) + '</h1>')
     foreach ($j in $script:JeuxDetectes) {
         [void]$sb.AppendLine('<pre>' + [System.Net.WebUtility]::HtmlEncode((Get-TexteFiche -Jeu $j -Priorite $priorite)) + '</pre>')
@@ -379,7 +390,7 @@ function Update-PanneauNotesJeu {
     $script:UI.ComboJeuxProfilRetenu.SelectedIndex = 0
     if (-not $Jeu) {
         $script:JeuxNotesCleAffichee = $null
-        $script:UI.TxtJeuxNoteJeu.Text = 'Sélectionnez un jeu dans la liste.'
+        $script:UI.TxtJeuxNoteJeu.Text = 'Choisissez un jeu dans la liste.'
         $script:UI.TxtJeuxNoteFps.Text = ''
         $script:UI.TxtJeuxNoteReglages.Text = ''
         $script:UI.TxtJeuxNoteEtat.Text = ''
@@ -397,13 +408,13 @@ function Update-PanneauNotesJeu {
     foreach ($ci in $script:UI.ComboJeuxProfilRetenu.Items) {
         if ([string]$ci.Tag -eq $profil) { $script:UI.ComboJeuxProfilRetenu.SelectedItem = $ci }
     }
-    if ($n) { $script:UI.TxtJeuxNoteEtat.Text = 'Dernier enregistrement : ' + (Format-DateNoteJeu $n.Date) + '. Videz les champs puis enregistrez pour effacer ces notes.' }
-    else { $script:UI.TxtJeuxNoteEtat.Text = 'Aucune note pour ce jeu.' }
+    if ($n) { $script:UI.TxtJeuxNoteEtat.Text = 'Dernier enregistrement : ' + (Format-DateNoteJeu $n.Date) + '. Pour effacer ces notes : videz les champs, puis enregistrez.' }
+    else { $script:UI.TxtJeuxNoteEtat.Text = 'Aucune note pour ce jeu pour l’’instant.' }
 }
 
 function Save-NoteJeuSelectionne {
     $jeu = Get-JeuSelectionne
-    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste.'; return }
+    if (-not $jeu) { Show-Message 'Choisissez d’’abord un jeu dans la liste.'; return }
     $cle = Get-CleNoteJeu -Jeu $jeu
     if (-not $cle) { Show-Message 'Le nom de ce jeu ne permet pas d''enregistrer des notes.' -Avertissement; return }
     $profil = ''
@@ -412,7 +423,7 @@ function Save-NoteJeuSelectionne {
     $fps = ([string]$script:UI.TxtJeuxNoteFps.Text).Trim()
     $reglages = ([string]$script:UI.TxtJeuxNoteReglages.Text).Trim()
     if ((-not $profil) -and (-not $fps) -and (-not $reglages)) {
-        if (-not $script:NotesJeux.ContainsKey($cle)) { Show-Message 'Rien à enregistrer : les champs sont vides.'; return }
+        if (-not $script:NotesJeux.ContainsKey($cle)) { Show-Message 'Rien à enregistrer : remplissez au moins un champ.'; return }
         if (-not (Confirm-Action ('Effacer les notes enregistrées pour {0} ?' -f $jeu.Nom))) { return }
         $script:NotesJeux.Remove($cle)
         $action = 'Notes effacées : '
@@ -613,13 +624,13 @@ function Update-PanneauReglagesJeu {
     $script:UI.BtnJeuxOuvrirConfig.IsEnabled = $false
     $script:UI.ComboJeuxSauvegardes.Items.Clear()
     if ($script:AutreCompte) { $script:UI.TxtJeuxConfigEtat.Text = $script:TexteAutreCompteJeux; return }
-    if (-not $Jeu) { $script:UI.TxtJeuxConfigEtat.Text = 'Sélectionnez un jeu dans la liste.'; return }
+    if (-not $Jeu) { $script:UI.TxtJeuxConfigEtat.Text = 'Choisissez un jeu dans la liste.'; return }
     $cfg = Resolve-FichierConfigJeu -Jeu $Jeu
     if (-not $cfg) {
-        $script:UI.TxtJeuxConfigEtat.Text = ('Aucun fichier de réglages répertorié pour {0}. Jeux concernés à ce jour : Cyberpunk 2077, Red Dead Redemption 2 et Forza Horizon 5 (emplacements relevés sur PCGamingWiki), plus les fiches de la base externe qui renseignent « configFichier ».' -f $Jeu.Nom)
+        $script:UI.TxtJeuxConfigEtat.Text = ('Sauvegarde non disponible pour {0}. Jeux pris en charge : Cyberpunk 2077, Red Dead Redemption 2 et Forza Horizon 5 (et les fiches personnelles qui le prévoient).' -f $Jeu.Nom)
         return
     }
-    if ($cfg.Aucun) { $script:UI.TxtJeuxConfigEtat.Text = ('Emplacement des réglages inconnu pour la version « {0} » de ce jeu.' -f $Jeu.Plateforme); return }
+    if ($cfg.Aucun) { $script:UI.TxtJeuxConfigEtat.Text = ('Sauvegarde non disponible : emplacement des réglages inconnu pour la version « {0} » de ce jeu.' -f $Jeu.Plateforme); return }
     $sauvegardes = @(Get-SauvegardesJeu -Jeu $Jeu)
     foreach ($s in $sauvegardes) {
         $ci = New-Object System.Windows.Controls.ComboBoxItem
@@ -636,33 +647,33 @@ function Update-PanneauReglagesJeu {
         $script:UI.BtnJeuxOuvrirConfig.IsEnabled = $true
         $script:UI.BtnJeuxRestaurerReglages.IsEnabled = ($sauvegardes.Count -gt 0)
     } else {
-        $script:UI.TxtJeuxConfigEtat.Text = ("{0} de réglages introuvable : {1}`nLancez le jeu une fois et modifiez un réglage pour le créer, ou vérifiez l'emplacement. Boutons désactivés." -f $type, $cfg.Chemin)
+        $script:UI.TxtJeuxConfigEtat.Text = ("{0} de réglages introuvable : {1}`nLancez le jeu une fois et changez un réglage pour le créer, puis revenez ici. Boutons désactivés en attendant." -f $type, $cfg.Chemin)
     }
 }
 
 function Backup-ReglagesJeuSelectionne {
     $jeu = Get-JeuSelectionne
-    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste.'; return }
+    if (-not $jeu) { Show-Message 'Choisissez d’’abord un jeu dans la liste.'; return }
     if ($script:AutreCompte) { Show-Message $script:TexteAutreCompteJeux -Avertissement; return }
     $cfg = Resolve-FichierConfigJeu -Jeu $jeu
-    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu : rien à sauvegarder.' -Avertissement; return }
+    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu : rien à sauvegarder. Lancez le jeu une fois, changez un réglage, puis recommencez.' -Avertissement; return }
     $dest = Backup-ReglagesJeu -Jeu $jeu -Config $cfg
     Write-Journal ('Réglages de {0} sauvegardés : {1}' -f $jeu.Nom, $dest)
     Update-PanneauReglagesJeu -Jeu $jeu
-    Show-Message ("Réglages sauvegardés (copie seule, rien n’a été modifié dans le jeu).`n`nCopie : {0}`n`nPour revenir à cet état plus tard : jeu fermé, choisissez cette sauvegarde puis « Restaurer »." -f $dest)
+    Show-Message ("Réglages sauvegardés (copie seule, rien n’a été modifié dans le jeu).`n`nCopie : {0}`n`nPour revenir à cet état plus tard : jeu fermé, choisissez cette sauvegarde puis « Restaurer cette sauvegarde »." -f $dest)
 }
 
 function Restore-ReglagesJeuSelectionne {
     $jeu = Get-JeuSelectionne
-    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste.'; return }
+    if (-not $jeu) { Show-Message 'Choisissez d’’abord un jeu dans la liste.'; return }
     if ($script:AutreCompte) { Show-Message $script:TexteAutreCompteJeux -Avertissement; return }
     $cfg = Resolve-FichierConfigJeu -Jeu $jeu
-    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu : restauration impossible.' -Avertissement; return }
+    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu : restauration impossible. Lancez le jeu une fois pour le recréer, puis recommencez.' -Avertissement; return }
     $ci = $script:UI.ComboJeuxSauvegardes.SelectedItem
     if ((-not $ci) -or (-not $ci.Tag)) { Show-Message 'Choisissez d''abord la sauvegarde à restaurer.'; return }
     $source = Join-Path ([string]$ci.Tag) (Split-Path -Path $cfg.Chemin -Leaf)
     if (-not (Test-Path -LiteralPath $source)) {
-        Show-Message ('Cette sauvegarde ne contient pas « {0} » : restauration impossible.' -f (Split-Path -Path $cfg.Chemin -Leaf)) -Avertissement
+        Show-Message ('Cette sauvegarde ne contient pas « {0} » : restauration impossible. Choisissez une autre sauvegarde.' -f (Split-Path -Path $cfg.Chemin -Leaf)) -Avertissement
         return
     }
     $etat = Test-JeuEnCours -Jeu $jeu
@@ -681,15 +692,15 @@ function Restore-ReglagesJeuSelectionne {
     }
     Write-Journal ('Réglages de {0} restaurés depuis {1} ; état précédent sauvegardé dans {2}' -f $jeu.Nom, [string]$ci.Tag, $avant)
     Update-PanneauReglagesJeu -Jeu $jeu
-    Show-Message ("Réglages restaurés.`n`nL’état précédent a été sauvegardé dans :`n{0}`n`nPour l’annuler : choisissez la sauvegarde « état avant une restauration » la plus récente, puis « Restaurer »." -f $avant)
+    Show-Message ("Réglages restaurés.`n`nL’état précédent a été sauvegardé dans :`n{0}`n`nPour l’annuler : choisissez la sauvegarde « état avant une restauration » la plus récente, puis « Restaurer cette sauvegarde »." -f $avant)
 }
 
 function Open-DossierConfigJeu {
     $jeu = Get-JeuSelectionne
-    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste.'; return }
+    if (-not $jeu) { Show-Message 'Choisissez d’’abord un jeu dans la liste.'; return }
     if ($script:AutreCompte) { Show-Message $script:TexteAutreCompteJeux -Avertissement; return }
     $cfg = Resolve-FichierConfigJeu -Jeu $jeu
-    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu.' -Avertissement; return }
+    if ((-not $cfg) -or (-not $cfg.Existe)) { Show-Message 'Fichier de réglages introuvable pour ce jeu. Lancez le jeu une fois, changez un réglage, puis recommencez.' -Avertissement; return }
     if ($cfg.EstDossier) { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $cfg.Chemin) }
     else { Start-Process -FilePath 'explorer.exe' -ArgumentList ('/select,"{0}"' -f $cfg.Chemin) }
 }
@@ -848,9 +859,9 @@ function Update-PanneauRal {
     $script:UI.BtnJeuxRalOuvrir.IsEnabled = $false
     if ($Jeu) {
         $script:UI.TxtJeuxRalRecherche.Text = (@(Get-RalRequetes -Nom $Jeu.Nom) | Select-Object -First 1)
-        $script:UI.TxtJeuxRalEtat.Text = 'Cliquez sur « Chercher » (ou « Réglages ROG Ally Life » au-dessus de la liste) pour trouver la page de ce jeu.'
+        $script:UI.TxtJeuxRalEtat.Text = 'Appuyez sur « Chercher » pour trouver la page de ce jeu.'
     } else {
-        $script:UI.TxtJeuxRalEtat.Text = 'Saisissez le nom d''un jeu, puis cliquez sur « Chercher ».'
+        $script:UI.TxtJeuxRalEtat.Text = 'Saisissez le nom d’’un jeu, puis appuyez sur « Chercher ».'
     }
 }
 
@@ -885,7 +896,7 @@ function Start-RalRechercheEnAttente {
     $script:RalEntreeEnAttente = $null
     if (-not $entree) { return }
     $ok = Start-Tache -Nom 'Recherche sur ROG Ally Life' -Entree $entree -Code '$Sync.Resultat = Find-RalPages -Requetes $Entree.Requetes -NomsJeu $Entree.Noms; $Sync.Resultat.Entree = $Entree' -ALaFin { Show-RalResultats -Resultat $Sync.Resultat }
-    if (-not $ok) { $script:UI.TxtJeuxRalEtat.Text = 'Recherche non lancée : une autre tâche est en cours.' }
+    if (-not $ok) { $script:UI.TxtJeuxRalEtat.Text = 'Recherche non lancée : une autre tâche est en cours. Attendez sa fin, puis appuyez sur « Chercher ».' }
 }
 
 function Show-RalResultats {
@@ -927,7 +938,7 @@ function Show-RalResultats {
     } elseif ($script:RalPages.Count -gt 0) {
         $script:UI.TxtJeuxRalEtat.Text = $prefixe + ('{0} page(s) trouvée(s), aucune n''est la page de réglages de « {1} » lui-même (suite, autre jeu de la série ou autre sujet). Choisissez une page dans la liste ou utilisez « Rechercher sur le site ».' -f $script:RalPages.Count, $texte)
     } else {
-        $script:UI.TxtJeuxRalEtat.Text = $prefixe + 'Aucune page trouvée pour « ' + $texte + ' ». Le jeu n''est peut-être pas encore couvert : essayez un nom plus court ou « Liste des jeux Xbox Ally X ».'
+        $script:UI.TxtJeuxRalEtat.Text = $prefixe + 'Aucune page trouvée pour « ' + $texte + ' ». Le jeu n''est peut-être pas encore couvert : essayez un nom plus court ou « Voir la liste des jeux Xbox Ally X ».'
         if ($entree.Ouvrir -and (-not $perime)) { Open-JeuxLien $adresseSite }
     }
     if ($Resultat.Erreur) { Write-Journal ('ROG Ally Life : requête suivante impossible (' + $Resultat.Erreur + '), pages déjà trouvées conservées.') }
@@ -943,7 +954,7 @@ function Open-RalPageSelectionnee {
 function Invoke-RalJeuSelectionne {
     $jeu = Get-JeuSelectionne
     $script:UI.TabJeuxDetail.SelectedItem = $script:UI.OngletJeuxRal
-    if (-not $jeu) { Show-Message 'Sélectionnez d''abord un jeu dans la liste (ou saisissez son nom dans l''onglet « ROG Ally Life »).'; return }
+    if (-not $jeu) { Show-Message 'Choisissez d’’abord un jeu dans la liste, ou saisissez son nom dans le sous-onglet « ROG Ally Life ».'; return }
     $script:UI.TxtJeuxRalRecherche.Text = (@(Get-RalRequetes -Nom $jeu.Nom) | Select-Object -First 1)
     Start-RalRecherche -Texte $jeu.Nom -Ouvrir $true
 }

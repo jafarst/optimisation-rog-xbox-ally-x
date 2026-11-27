@@ -4,7 +4,7 @@
     $UI.ComboPriorite.Add_SelectionChanged({ if ($script:JeuxDetectes.Count -gt 0) { Invoke-Securise { Show-FicheSelectionnee } } })
     $UI.BtnJeuxCopier.Add_Click({
         Invoke-Securise {
-            if ($UI.TxtFicheJeu.Text) { Set-PressePapiers $UI.TxtFicheJeu.Text; Write-Journal 'Fiche copiée dans le presse-papiers.' }
+            if ($UI.TxtFicheJeu.Text) { Set-PressePapiers $UI.TxtFicheJeu.Text; Write-Journal 'Réglages conseillés copiés dans le presse-papiers.' }
         }
     })
     $UI.BtnJeuxExporter.Add_Click({ Invoke-Securise { Export-FichesJeux } })

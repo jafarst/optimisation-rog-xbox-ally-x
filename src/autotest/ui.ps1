@@ -6,10 +6,77 @@
 # Convention des tests d'interface : param($AutoR, $AutoC, $AutoEtape), comme les blocs du code commun.
 # =====================================================================================================
 
+# Ligne d'avancement sous le résultat. $Couleur : nom d'une couleur du thème ($script:Couleurs : 'Ok', 'Attention',
+# 'Alerte', 'Info', 'TexteSecondaire'...) ; un code « #RRGGBB » reste accepté par Get-Pinceau.
 function Set-AutoTexteEtat {
-    param([string]$Texte, [string]$Couleur = '#4B5563')
+    param([string]$Texte, [string]$Couleur = 'TexteSecondaire')
     $script:UI.TxtAutoEtat.Text = $Texte
-    $script:UI.TxtAutoEtat.Foreground = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Couleur)
+    $script:UI.TxtAutoEtat.Foreground = Get-Pinceau $Couleur
+}
+
+# Résultat global en mots simples (encadré au-dessus du détail). $Niveau : 'Info' (en cours), 'Ok', 'Attention', 'Alerte'.
+# Le dernier résultat est aussi gardé dans $script:AutoResultatSimple (lisible par la page Aide de la base).
+function Set-AutoResultatSimple {
+    param([string]$Niveau, [string]$Titre, [string]$Conseil = '')
+    # Icônes Segoe Fluent Icons / MDL2 : Info, CheckMark (coche), Warning (triangle), Error (cercle barré)
+    $icones = @{ Info = [string][char]0xE946; Ok = [string][char]0xE73E; Attention = [string][char]0xE7BA; Alerte = [string][char]0xE783 }
+    if (-not $icones.ContainsKey($Niveau)) { $Niveau = 'Info' }
+    $script:UI.TxtAutoResultatIcone.Text = $icones[$Niveau]
+    $script:UI.TxtAutoResultatIcone.Foreground = Get-Pinceau $Niveau
+    $script:UI.TxtAutoResultat.Text = $Titre
+    $script:UI.TxtAutoResultat.Foreground = Get-Pinceau $Niveau
+    $script:UI.TxtAutoResultatConseil.Text = $Conseil
+    $script:UI.BrdAutoResultat.BorderBrush = Get-Pinceau $Niveau
+    $script:UI.BrdAutoResultat.Visibility = [System.Windows.Visibility]::Visible
+    $script:AutoResultatSimple = @{ Niveau = $Niveau; Titre = $Titre; Conseil = $Conseil; Fichier = [string]$script:AutoFichier; Date = Get-Date }
+}
+
+# Pluriel simple : « 1 problème trouvé », « 3 problèmes trouvés »
+function Format-AutoNombre {
+    param([int]$Nombre, [string]$Singulier, [string]$Pluriel)
+    if ($Nombre -le 1) { return ('{0} {1}' -f $Nombre, $Singulier) }
+    return ('{0} {1}' -f $Nombre, $Pluriel)
+}
+
+# Phrase simple du résultat final, d'après les comptes (aucune règle de statut modifiée : seuls Échec et Avertissement comptent)
+function Get-AutoResultatFinal {
+    param([hashtable]$Compte, [string]$Interrompu = '')
+    $echecs = [int]$Compte['Echec']
+    $avertissements = [int]$Compte['Avertissement']
+    if ($Interrompu) {
+        return @{ Niveau = 'Alerte'; Titre = 'L’’autotest s’’est arrêté avant la fin.'; Conseil = 'Envoyez quand même le rapport : appuyez sur « Copier le rapport », puis collez-le dans votre message au développeur.' }
+    }
+    if ($echecs -gt 0) {
+        $titre = (Format-AutoNombre $echecs 'problème trouvé' 'problèmes trouvés') + ' : envoyez le rapport.'
+        $conseil = 'Appuyez sur « Copier le rapport », puis collez-le dans votre message au développeur.'
+        if ($avertissements -gt 0) { $conseil = ('Il y a aussi {0}. ' -f (Format-AutoNombre $avertissements 'point à vérifier' 'points à vérifier')) + $conseil }
+        return @{ Niveau = 'Alerte'; Titre = $titre; Conseil = $conseil }
+    }
+    if ($avertissements -gt 0) {
+        return @{ Niveau = 'Attention'; Titre = ('Pas de panne, mais {0} : envoyez le rapport.' -f (Format-AutoNombre $avertissements 'point à vérifier' 'points à vérifier')); Conseil = 'Appuyez sur « Copier le rapport », puis collez-le dans votre message au développeur.' }
+    }
+    return @{ Niveau = 'Ok'; Titre = 'Tout fonctionne.'; Conseil = 'Aucun problème trouvé. Envoyez le rapport seulement si le développeur vous le demande.' }
+}
+
+# =====================================================================================================
+# POINT D'ENTRÉE PUBLIC pour la page Aide (agent principal, src/base.ps1) : « Un souci ? Aide ».
+# Affiche la carte de l'autotest (onglet Maintenance) puis lance l'autotest, exactement comme le bouton
+# « Lancer l'autotest » (Start-Autotest, inchangée). Aucun paramètre. Renvoie $true si l'autotest vient de démarrer,
+# $false sinon (déjà en cours, ou une autre tâche occupe la voie : un message l'explique alors à l'utilisateur).
+# Le résultat simple de la dernière exécution reste lisible dans $script:AutoResultatSimple
+# (@{ Niveau; Titre; Conseil; Fichier; Date }, $null tant qu'aucun autotest n'a été lancé pendant la séance).
+# =====================================================================================================
+function Start-AutoTestDepuisAide {
+    try {
+        Select-AutoMaintenance $null
+        # Mise en page immédiate de l'onglet affiché, pour que la carte puisse être amenée à l'écran
+        if ($script:Fenetre) { $script:Fenetre.UpdateLayout() }
+        Show-AutoCarte $null
+    } catch { Write-Journal ('Autotest : affichage de la carte impossible depuis l''aide (' + $_.Exception.Message + ').') }
+    $dejaEnCours = [bool]$script:AutoEtat
+    # Aucune sortie parasite : la fonction ne renvoie que le booléen
+    $null = Start-Autotest
+    return ((-not $dejaEnCours) -and [bool]$script:AutoEtat)
 }
 
 # Noms de comptes à masquer dans le rapport (en plus des chemins \Users\<profil>)
@@ -113,6 +180,7 @@ function Get-AutoEtapesInterface {
     [void]$etapes.Add(@{ Type = 'Action'; Nom = 'Retour à l''onglet Maintenance'; Fonction = 'Select-AutoMaintenance' })
     [void]$etapes.Add(@{ Type = 'Action'; Nom = 'Carte de l''autotest visible'; Fonction = 'Show-AutoCarte' })
     $tests = @(
+        @('Interface', 'Thème graphique chargé en entier', 'Test-AutoTheme'),
         @('Interface', 'Contrôles nommés de la fenêtre', 'Test-AutoControles'),
         @('Interface', 'Onglets des modules présents', 'Test-AutoOngletsModules'),
         @('Interface', 'Fonctions du script toutes définies', 'Test-AutoFonctionsScript'),
@@ -162,6 +230,7 @@ function Start-Autotest {
     $script:UI.BtnAutoLancer.IsEnabled = $false
     $script:UI.BarAuto.Value = 0
     $script:UI.BarAuto.Visibility = [System.Windows.Visibility]::Visible
+    Set-AutoResultatSimple -Niveau 'Info' -Titre 'Vérification en cours…' -Conseil 'Patientez 1 à 3 minutes. Chaque onglet s’’ouvre un instant au début : c’’est normal.'
     Set-AutoTexteEtat 'Autotest en cours : contrôle de l''interface (chaque onglet s''ouvre un instant)...'
     Write-Journal ('Autotest : démarrage, {0} tests prévus. Rapport : {1}' -f $ctx.Total, $script:AutoFichier)
     $script:AutoEtat = 'Interface'
@@ -339,18 +408,21 @@ function Complete-Autotest {
         try { [IO.File]::WriteAllText($script:AutoFichier, $texte, (New-Object System.Text.UTF8Encoding($true))) }
         catch { Write-Journal ('Autotest : rapport non enregistré : ' + $_.Exception.Message) }
         $compte = Get-AutoComptes -Resultats @($Sync.AutoResultats.ToArray())
-        $resume = ('{0} test(s) : {1} OK, {2} échec(s), {3} avertissement(s), {4} non applicable(s). Rapport : {5}. Appuyez sur « Copier le rapport » et envoyez-le au développeur.' -f $compte['Total'], $compte['OK'], $compte['Echec'], $compte['Avertissement'], $compte['NonApplicable'], $script:AutoFichier)
-        $couleur = '#067647'
-        if ($compte['Echec'] -gt 0) { $couleur = '#B42318' } elseif ($compte['Avertissement'] -gt 0) { $couleur = '#B54708' }
+        $resume = ('Détail : {0} test(s) : {1} réussi(s), {2} échec(s), {3} avertissement(s), {4} non applicable(s). Rapport enregistré : {5}' -f $compte['Total'], $compte['OK'], $compte['Echec'], $compte['Avertissement'], $compte['NonApplicable'], $script:AutoFichier)
+        $couleur = 'Ok'
+        if ($compte['Echec'] -gt 0) { $couleur = 'Alerte' } elseif ($compte['Avertissement'] -gt 0) { $couleur = 'Attention' }
         if ($Interrompu) {
-            $couleur = '#B42318'
+            $couleur = 'Alerte'
             $resume = ('Autotest interrompu ({0}) : résultats partiels. {1}' -f $Interrompu, $resume)
-        } else { $resume = 'Autotest terminé : ' + $resume }
+        } else { $resume = 'Autotest terminé. ' + $resume }
+        $simple = Get-AutoResultatFinal -Compte $compte -Interrompu $Interrompu
+        Set-AutoResultatSimple -Niveau $simple.Niveau -Titre $simple.Titre -Conseil $simple.Conseil
         Set-AutoTexteEtat $resume $couleur
         Write-Journal ('Autotest : {0} test(s), {1} échec(s), {2} avertissement(s). Rapport : {3}' -f $compte['Total'], $compte['Echec'], $compte['Avertissement'], $script:AutoFichier)
     } catch {
         Write-Journal ('Autotest : finalisation impossible : ' + $_.Exception.Message)
-        Set-AutoTexteEtat ('Autotest : finalisation impossible ({0}). Le rapport partiel reste dans {1}.' -f $_.Exception.Message, $script:AutoDossier) '#B42318'
+        Set-AutoTexteEtat ('Autotest : finalisation impossible ({0}). Le rapport partiel reste dans {1}.' -f $_.Exception.Message, $script:AutoDossier) 'Alerte'
+        try { Set-AutoResultatSimple -Niveau 'Alerte' -Titre 'L’’autotest n’’a pas pu se terminer.' -Conseil 'Envoyez quand même le rapport partiel : appuyez sur « Copier le rapport », puis collez-le dans votre message au développeur.' } catch { }
     } finally {
         if ($script:AutoMinuterie) { $script:AutoMinuterie.Stop() }
         $script:UI.BtnAutoLancer.IsEnabled = $true
@@ -521,6 +593,17 @@ function Test-AutoOnglet {
     }
     $script:UI.Onglets.SelectedItem = $onglet
     Add-AutoLigne $AutoR 'Onglet affiché (une erreur d''affichage éventuelle apparaîtrait au contrôle final du journal).'
+}
+
+function Test-AutoTheme {
+    param($AutoR, $AutoC, $AutoEtape)
+    if ($script:ErreurTheme) {
+        Set-AutoStatut $AutoR 'Échec'
+        Add-AutoLigne $AutoR 'Le thème complet n''a pas pu être chargé : la fenêtre s''est ouverte avec les modèles standard de Windows (affichage simplifié).'
+        Add-AutoLigne $AutoR ('Erreur : ' + [string]$script:ErreurTheme)
+    } else {
+        Add-AutoLigne $AutoR 'Thème sombre complet chargé (aucun modèle graphique refusé).'
+    }
 }
 
 function Test-AutoControles {

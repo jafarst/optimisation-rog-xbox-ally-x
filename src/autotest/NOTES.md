@@ -1,5 +1,7 @@
 # Module autotest – notes (version 1.5, 27/11/2026)
 
+> Refonte 1.6 (carte simplifiée, résultat en mots simples, fonction pour la page Aide) : voir la section 9.
+
 Agent développeur A. Rien n'a pu être exécuté (pas de PowerShell ici) : le module passe les contrôles statiques,
 rien n'a été essayé sur la console.
 
@@ -268,3 +270,75 @@ Réseau :
 - Nom du PC ajouté aux masques du rapport ; plus de ScrollIntoView (la page Maintenance ne défile plus pendant l'autotest).
 - Fin de la tâche de fond : fermeture des espaces par appels de méthodes en tête du bloc finally.
 - L'appel natif du mode Xbox peut avoir lieu jusqu'à 4 fois pendant un autotest (test X1 et ouvertures d'onglets), pas 2.
+
+## 9. Refonte 1.6 (27/11/2026, agent développeur 3) : carte simple, thème sombre, lancement depuis la page Aide
+
+### Fonction de lancement pour la page Aide (agent principal)
+
+`Start-AutoTestDepuisAide` (ui.ps1), sans paramètre :
+1. affiche l'onglet Maintenance et amène la carte de l'autotest à l'écran (`Select-AutoMaintenance`, mise en page, `Show-AutoCarte`) ;
+2. appelle `Start-Autotest` (inchangée : même nom, même signature, mêmes refus si l'autotest ou une autre tâche est en cours) ;
+3. renvoie `$true` si l'autotest vient de démarrer, `$false` sinon (un message a alors expliqué pourquoi). Aucune autre sortie.
+
+Exemple dans un gestionnaire de la base : `$UI.BtnAideAutotest.Add_Click({ Invoke-Securise { [void](Start-AutoTestDepuisAide) } })`.
+Le dernier résultat simple est lisible dans `$script:AutoResultatSimple` : `@{ Niveau ('Info' | 'Ok' | 'Attention' | 'Alerte');
+Titre; Conseil; Fichier; Date }`, `$null` tant qu'aucun autotest n'a été lancé pendant la séance (par exemple pour afficher
+« Dernier autotest : tout fonctionne » sur la page Aide). Note : pendant l'autotest, chaque onglet principal s'ouvre un instant,
+puis l'autotest revient de lui-même sur Maintenance (comportement inchangé).
+
+### Carte « Autotest de l'Optimiseur » (xaml_cartes_maintenance.xml)
+
+Dans l'ordre : titre avec icône ; « L'autotest vérifie que tout fonctionne sur votre console. Il ne change rien. Ensuite,
+envoyez le rapport au développeur. » ; grand bouton `BtnAutoLancer` (52 points de haut) ; durée ; **résultat global en mots
+simples** (nouveaux `BrdAutoResultat`, `TxtAutoResultatIcone`, `TxtAutoResultat`, `TxtAutoResultatConseil`, masqués jusqu'au
+premier lancement) ; ligne d'avancement `TxtAutoEtat` et barre `BarAuto` ; boutons secondaires « Copier le rapport » et
+« Ouvrir le dossier des rapports » ; puis, repliés : « Voir le détail des tests » (grille `GrilleAuto` et `TxtAutoDetail`) et
+« Pour aller plus loin » (ce qui est vérifié et écrit, confidentialité, case `ChkAutoInternet`). Tous les x:Name d'origine
+sont conservés ; le contrôle « Contrôles nommés de la fenêtre » les retrouve (les noms d'un `Expander` replié sont créés au
+chargement).
+
+Résultat global (`Get-AutoResultatFinal`, d'après les comptes existants ; aucun statut ni test modifié) :
+- en cours : « Vérification en cours… » (Info) ;
+- aucun échec ni avertissement : « Tout fonctionne. » (Ok) ;
+- avertissements seulement : « Pas de panne, mais N point(s) à vérifier : envoyez le rapport. » (Attention) ;
+- au moins un échec : « N problème(s) trouvé(s) : envoyez le rapport. », avec les points à vérifier en conseil (Alerte) ;
+- interrompu ou finalisation impossible : « L'autotest s'est arrêté avant la fin. » / « … n'a pas pu se terminer. » (Alerte).
+La ligne `TxtAutoEtat` garde le détail chiffré (réussis, échecs, avertissements, non applicables) et le chemin du rapport.
+
+### Ajouts (aucun renommage, logique des tests inchangée)
+
+- Fonctions : `Set-AutoResultatSimple`, `Get-AutoResultatFinal`, `Format-AutoNombre`, `Start-AutoTestDepuisAide`.
+- Variable : `$script:AutoResultatSimple` (globales.ps1).
+- Style local `AutoZoneLecture` (zone de texte en lecture seule du thème sombre), dans `BrdAuto.Resources`.
+- `codecommun.ps1` n'a pas changé : libellés des tests et règles de statut identiques.
+
+### Couleurs
+
+Zéro couleur écrite en dur (`python3 -I outils/couleurs.py src/autotest` : 0). `Set-AutoTexteEtat` prend un nom de couleur
+du thème (défaut `TexteSecondaire`) et passe par `Get-Pinceau` (un code « #RRGGBB » reste accepté) ; fin : `Ok`, `Attention`,
+`Alerte`. Lignes de la grille : `PinceauAlerte` (échec), `PinceauAttention` (avertissement), `PinceauTexteDiscret` (non
+applicable). Barre de progression : `PinceauAccent` sur `PinceauSaisie`.
+
+### Tactile
+
+Bouton principal de 52 points, autres boutons et case de 40 points, lignes de la grille de 40 points (32 auparavant).
+
+### Points incertains (refonte)
+
+1. Icônes Segoe Fluent Icons / MDL2 : E9D9 (titre), E946 (info), E73E (coche), E7BA (avertissement), E783 (erreur).
+2. `Start-AutoTestDepuisAide` : si la base masque l'onglet Maintenance en mode simple, la sélection reste possible
+   (`SelectedItem`) mais la carte peut ne pas être visible ; dans ce cas, appeler la fonction quand même : l'autotest
+   tourne normalement et son résultat reste dans `$script:AutoResultatSimple`.
+
+### Demandes à l'agent principal
+
+1. Page Aide : appeler `Start-AutoTestDepuisAide` (voir ci-dessus) ; facultatif : afficher `$script:AutoResultatSimple.Titre`.
+2. Texte de la base (ligne « En cas de problème : onglet Maintenance, carte « Autotest de l'Optimiseur » : « Lancer
+   l'autotest », puis « Copier le rapport » ») : toujours exact ; le bouton « Ouvrir le dossier » s'appelle désormais
+   « Ouvrir le dossier des rapports ».
+3. Styles implicites sombres (`CheckBox`, `DataGridColumnHeader`, en-tête d'`Expander` de 40 points) : voir les NOTES des
+   modules Mesure et Réseau.
+
+## 10. Version 1.6
+- Test d'interface ajouté : « Thème graphique chargé en entier » (lit `$script:ErreurTheme`, posé par la base quand le
+  thème a dû être rechargé sans ses modèles graphiques). Total : 82 tests, 86 avec Internet.

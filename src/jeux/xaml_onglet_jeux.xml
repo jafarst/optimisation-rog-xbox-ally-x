@@ -1,100 +1,197 @@
                 <!-- ===================== JEUX ===================== -->
                 <TabItem x:Name="OngletJeux" Header="Jeux">
+                    <TabItem.Resources>
+                        <!-- Texte des cellules des listes du module : centré dans des lignes hautes (40 points, doigt) -->
+                        <Style x:Key="CelluleJeux" TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="6,4"/>
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                        </Style>
+                    </TabItem.Resources>
                     <DockPanel Margin="12">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Text="Jeux détectés (Steam, Xbox / Game Pass y compris sur carte microSD, Epic, EA, Ubisoft, GOG, Battle.net). Choisissez une priorité puis un jeu : la fiche donne les réglages Armoury Crate, jeu et AMD Software, chacun avec sa fiabilité (mesuré, source secondaire, déduction). Sous-onglets : vos notes, les réglages publiés par ROG Ally Life, et la sauvegarde des réglages du jeu."/>
-                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                            <TextBlock Text="Priorité :" VerticalAlignment="Center" Margin="0,0,8,8"/>
-                            <ComboBox x:Name="ComboPriorite" Width="330" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
-                            <Button x:Name="BtnJeuxDetecter" Style="{StaticResource BoutonPrincipal}" Content="Détecter les jeux"/>
-                            <Button x:Name="BtnJeuxRal" Content="Réglages ROG Ally Life" ToolTip="Cherche le jeu sélectionné sur rogallylife.com et ouvre sa page de réglages dans le navigateur (Xbox Ally X en priorité)."/>
-                            <Button x:Name="BtnJeuxCopier" Content="Copier la fiche"/>
-                            <Button x:Name="BtnJeuxExporter" Content="Exporter toutes les fiches"/>
-                            <CheckBox x:Name="ChkJeuxFicheAuto" Content="Afficher la fiche au lancement d’un jeu" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="4,0,8,8" ToolTip="Vérification toutes les 20 secondes, suspendue pendant les tâches de fond. Seul un jeu lancé après l’activation est reconnu."/>
-                        </WrapPanel>
+                        <!-- En bref : les trois étapes du débutant -->
+                        <Border DockPanel.Dock="Top" Style="{StaticResource EnBref}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SousTitre}" Margin="0,0,0,8" Text="Les bons réglages pour chacun de vos jeux"/>
+                                <WrapPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,28,8" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource PinceauAccent}">
+                                            <TextBlock Text="1" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexteSurAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Choisissez votre jeu dans la liste." Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,28,8" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource PinceauAccent}">
+                                            <TextBlock Text="2" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexteSurAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Lisez ses réglages conseillés, à droite." Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,0" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource PinceauAccent}" Margin="0,0,0,8">
+                                            <TextBlock Text="3" FontWeight="SemiBold" Foreground="{StaticResource PinceauTexteSurAccent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Réglages testés par un site spécialisé :" Margin="10,0,10,8" VerticalAlignment="Center"/>
+                                        <Button x:Name="BtnJeuxRal" Style="{StaticResource BoutonPrincipal}" Content="Réglages ROG Ally Life" MinHeight="40" ToolTip="Cherche le jeu choisi sur rogallylife.com et ouvre sa page de réglages dans le navigateur (Xbox Ally X en priorité)."/>
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="480" MinWidth="280"/>
+                                <ColumnDefinition Width="5*" MinWidth="280"/>
                                 <ColumnDefinition Width="10"/>
-                                <ColumnDefinition Width="*" MinWidth="380"/>
+                                <ColumnDefinition Width="6*" MinWidth="380"/>
                             </Grid.ColumnDefinitions>
-                            <DataGrid x:Name="GrilleJeux" Grid.Column="0" SelectionMode="Single" IsReadOnly="True">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Jeu" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
-                                    <DataGridTextColumn Header="Plateforme" Binding="{Binding Source}" Width="110"/>
-                                    <DataGridTextColumn Header="Lecteur" Binding="{Binding Info}" Width="58"/>
-                                    <DataGridTextColumn Header="MàJ" Binding="{Binding Avis}" Width="44"/>
-                                    <DataGridTextColumn Header="Fiche" Binding="{Binding Etat}" Width="82"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Columns" ToolTip="Glisser pour élargir la liste ou la fiche"/>
-                            <TabControl x:Name="TabJeuxDetail" Grid.Column="2">
-                                <TabItem Header="Fiche">
-                                    <TextBox x:Name="TxtFicheJeu" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12.5" Padding="10" Background="White" BorderBrush="#E5E7EB" Text="Sélectionnez un jeu dans la liste."/>
-                                </TabItem>
-                                <TabItem Header="Mes notes">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel Margin="10">
-                                            <TextBlock x:Name="TxtJeuxNoteJeu" Style="{StaticResource Titre}" TextWrapping="Wrap" Text="Sélectionnez un jeu dans la liste."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Vos réglages validés, les images par seconde constatées et le profil retenu après l’essai 35 W / 30 W (protocole dans la fiche). Enregistrés dans C:\ProgramData\OptimiseurPC\mes_jeux.json et affichés en tête de la fiche."/>
-                                            <TextBlock Text="Profil retenu après l’essai 35 W / 30 W :" Margin="0,0,0,4"/>
-                                            <ComboBox x:Name="ComboJeuxProfilRetenu" Width="360" HorizontalAlignment="Left" Margin="0,0,0,10" VerticalContentAlignment="Center">
-                                                <ComboBoxItem Content="Pas encore essayé" Tag="" IsSelected="True"/>
-                                                <ComboBoxItem Content="35 W : profil 1 « Turbo longue session »" Tag="35 W"/>
-                                                <ComboBoxItem Content="30 W : option silence (30/30/40 W)" Tag="30 W"/>
-                                            </ComboBox>
-                                            <TextBlock Text="Images par seconde constatées (moyenne, 1 % bas, scène, puissance) :" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                            <TextBox x:Name="TxtJeuxNoteFps" Padding="6" Margin="0,0,0,10"/>
-                                            <TextBlock Text="Réglages validés :" Margin="0,0,0,4"/>
-                                            <TextBox x:Name="TxtJeuxNoteReglages" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="220" VerticalScrollBarVisibility="Auto" Padding="6" Margin="0,0,0,10"/>
+                            <!-- Colonne de gauche : la liste des jeux détectés, puis les options repliées -->
+                            <DockPanel Grid.Column="0">
+                                <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                    <Button x:Name="BtnJeuxDetecter" DockPanel.Dock="Right" VerticalAlignment="Top" Content="Rechercher mes jeux" MinHeight="40" Margin="8,0,0,0"/>
+                                    <Expander Style="{StaticResource Details}" Header="Plus d’options" Margin="0,8,0,0">
+                                        <StackPanel Margin="0,8,0,0">
                                             <WrapPanel>
-                                                <Button x:Name="BtnJeuxEnregistrerNote" Style="{StaticResource BoutonPrincipal}" Content="Enregistrer mes notes" IsEnabled="False"/>
+                                                <Button x:Name="BtnJeuxCopier" Content="Copier les réglages affichés" MinHeight="40"/>
+                                                <Button x:Name="BtnJeuxExporter" Content="Exporter les réglages de tous mes jeux" MinHeight="40"/>
                                             </WrapPanel>
-                                            <TextBlock x:Name="TxtJeuxNoteEtat" Style="{StaticResource Note}" Text=""/>
+                                            <CheckBox x:Name="ChkJeuxFicheAuto" Content="Afficher les réglages d’un jeu dès son lancement" MinHeight="40" VerticalContentAlignment="Center" Foreground="{StaticResource PinceauTexte}" ToolTip="Vérification toutes les 20 secondes, suspendue pendant les tâches de fond. Seul un jeu lancé après l’activation est reconnu."/>
+                                            <TextBlock Style="{StaticResource TexteDiscret}" Text="Vérification toutes les 20 secondes, en pause pendant les tâches de fond. Seul un jeu lancé après l’activation est reconnu."/>
+                                            <TextBlock Style="{StaticResource TexteDiscret}" Margin="0,6,0,0" Text="Jeux reconnus : Steam, Xbox / Game Pass (y compris sur carte microSD), Epic, EA, Ubisoft, GOG et Battle.net."/>
                                         </StackPanel>
-                                    </ScrollViewer>
+                                    </Expander>
+                                </DockPanel>
+                                <DataGrid x:Name="GrilleJeux" SelectionMode="Single" IsReadOnly="True" MinRowHeight="40" FontSize="14">
+                                    <DataGrid.Columns>
+                                        <!-- Nom du jeu en évidence ; plateforme, lecteur et mise à jour en attente en sous-titre (Description) -->
+                                        <DataGridTemplateColumn Header="Jeu" Width="*" MinWidth="160" SortMemberPath="Nom">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="6,5" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Nom}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource TexteDiscret}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Réglages" Binding="{Binding Etat}" Width="Auto" ElementStyle="{StaticResource CelluleJeux}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Columns" ToolTip="Glisser pour élargir la liste ou les réglages"/>
+                            <TabControl x:Name="TabJeuxDetail" Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0">
+                                <!-- Premier sous-onglet (index 0, attendu par la fiche au lancement d’un jeu) -->
+                                <TabItem Header="Réglages conseillés">
+                                    <DockPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                            <TextBlock DockPanel.Dock="Left" Text="Votre priorité :" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <ComboBox x:Name="ComboPriorite" MinHeight="40" VerticalContentAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource TexteDiscret}" Margin="0,0,0,8" Text="fps : images par seconde. Secteur : console branchée."/>
+                                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource TexteDiscret}" Margin="0,6,0,0" Text="Chaque valeur indique sa fiabilité : mesuré, source secondaire ou déduction."/>
+                                        <TextBox x:Name="TxtFicheJeu" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Segoe UI" FontSize="14" Padding="14,10" Background="{StaticResource PinceauCarte}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}" Text="Choisissez un jeu dans la liste pour voir ses réglages conseillés."/>
+                                    </DockPanel>
                                 </TabItem>
                                 <TabItem x:Name="OngletJeuxRal" Header="ROG Ally Life">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel Margin="10">
-                                            <TextBlock Style="{StaticResource Titre}" Text="Réglages publiés par ROG Ally Life"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="rogallylife.com est un site indépendant (en anglais) qui publie, jeu par jeu, des réglages testés sur ROG Ally, Ally X et Xbox Ally X : puissance en watts, définition, FSR, réglages du jeu et images par seconde obtenues. L’Optimiseur cherche la page du jeu et l’ouvre dans votre navigateur ; il ne copie ni n’applique rien lui-même."/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Pour appliquer : réglages graphiques dans le menu du jeu ; puissance (W) dans un profil de jeu Armoury Crate SE (jeu sélectionné dans la bibliothèque, bouton X) pour ne pas toucher aux autres jeux ; puis reportez ce qui fonctionne dans « Mes notes ». Une page « ROG Ally » ou « Ally X » concerne un modèle voisin : la Xbox Ally X fait en général un peu mieux à puissance égale."/>
-                                            <TextBlock Text="Jeu recherché :" Margin="0,4,0,4"/>
-                                            <WrapPanel>
-                                                <TextBox x:Name="TxtJeuxRalRecherche" Width="300" Padding="6" Margin="0,0,8,8" VerticalContentAlignment="Center"/>
-                                                <Button x:Name="BtnJeuxRalChercher" Style="{StaticResource BoutonPrincipal}" Content="Chercher"/>
-                                                <Button x:Name="BtnJeuxRalRechercheSite" Content="Rechercher sur le site"/>
-                                                <Button x:Name="BtnJeuxRalListe" Content="Liste des jeux Xbox Ally X"/>
-                                            </WrapPanel>
-                                            <TextBlock x:Name="TxtJeuxRalEtat" TextWrapping="Wrap" Margin="0,0,0,8" Text="Sélectionnez un jeu dans la liste."/>
-                                            <DataGrid x:Name="GrilleJeuxRal" SelectionMode="Single" IsReadOnly="True" MinHeight="140" MaxHeight="360">
-                                                <DataGrid.Columns>
-                                                    <DataGridTextColumn Header="Page" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource TexteRetour}"/>
-                                                    <DataGridTextColumn Header="Appareil" Binding="{Binding Source}" Width="130"/>
-                                                    <DataGridTextColumn Header="Date" Binding="{Binding Info}" Width="84"/>
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-                                            <WrapPanel Margin="0,8,0,0">
-                                                <Button x:Name="BtnJeuxRalOuvrir" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir la page" IsEnabled="False"/>
-                                            </WrapPanel>
+                                        <StackPanel>
+                                            <Border Style="{StaticResource EnBref}" Margin="0,0,0,12">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource SousTitre}" Text="Réglages testés par ROG Ally Life"/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Ce site indépendant, en anglais, teste les jeux sur les consoles ROG Ally. L’Optimiseur trouve la page du jeu et l’ouvre dans votre navigateur."/>
+                                                    <DockPanel>
+                                                        <Button x:Name="BtnJeuxRalChercher" DockPanel.Dock="Right" Style="{StaticResource BoutonPrincipal}" Content="Chercher" MinHeight="40" Margin="8,0,0,8"/>
+                                                        <TextBox x:Name="TxtJeuxRalRecherche" MinHeight="40" Padding="8,6" Margin="0,0,0,8" VerticalContentAlignment="Center" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}" CaretBrush="{StaticResource PinceauTexte}"/>
+                                                    </DockPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource Carte}" Margin="0,0,0,12">
+                                                <StackPanel>
+                                                    <TextBlock x:Name="TxtJeuxRalEtat" TextWrapping="Wrap" Margin="0,0,0,8" Text="Choisissez un jeu dans la liste."/>
+                                                    <DataGrid x:Name="GrilleJeuxRal" SelectionMode="Single" IsReadOnly="True" MinHeight="140" MaxHeight="360" MinRowHeight="40">
+                                                        <DataGrid.Columns>
+                                                            <DataGridTextColumn Header="Page" Binding="{Binding Nom}" Width="*" ElementStyle="{StaticResource CelluleJeux}"/>
+                                                            <DataGridTextColumn Header="Appareil" Binding="{Binding Source}" Width="Auto" ElementStyle="{StaticResource CelluleJeux}"/>
+                                                            <DataGridTextColumn Header="Date" Binding="{Binding Info}" Width="Auto" ElementStyle="{StaticResource CelluleJeux}"/>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                    <WrapPanel Margin="0,10,0,0">
+                                                        <Button x:Name="BtnJeuxRalOuvrir" Style="{StaticResource BoutonPrincipal}" Content="Ouvrir la page choisie" IsEnabled="False" MinHeight="40"/>
+                                                        <Button x:Name="BtnJeuxRalRechercheSite" Content="Rechercher sur le site" MinHeight="40"/>
+                                                        <Button x:Name="BtnJeuxRalListe" Content="Voir la liste des jeux Xbox Ally X" MinHeight="40"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="rogallylife.com publie, jeu par jeu, des réglages testés sur ROG Ally, Ally X et Xbox Ally X. Une page donne :&#x0a;- la puissance en watts ;&#x0a;- la définition et le FSR (la mise à l’échelle d’AMD) ;&#x0a;- les réglages du jeu ;&#x0a;- les images par seconde obtenues.&#x0a;L’Optimiseur ne copie ni n’applique rien lui-même."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Pour appliquer :&#x0a;1. réglages graphiques : dans le menu du jeu ;&#x0a;2. puissance (W) : dans un profil de jeu Armoury Crate SE, pour ne pas toucher aux autres jeux ;&#x0a;   profil de jeu : jeu sélectionné dans la bibliothèque, bouton X ;&#x0a;3. reportez ensuite ce qui fonctionne dans « Mes notes »."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Une page « ROG Ally » ou « Ally X » concerne un modèle voisin. À puissance égale, la Xbox Ally X fait en général un peu mieux."/>
+                                                </StackPanel>
+                                            </Expander>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+                                <TabItem Header="Mes notes">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <Border Style="{StaticResource EnBref}" Margin="0,0,0,12">
+                                                <StackPanel>
+                                                    <TextBlock x:Name="TxtJeuxNoteJeu" Style="{StaticResource SousTitre}" TextWrapping="Wrap" Text="Choisissez un jeu dans la liste."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Notez ce qui marche pour ce jeu. Vos notes s’affichent en tête de ses réglages conseillés."/>
+                                                    <TextBlock Text="Puissance retenue après l’essai 35 W / 30 W (W : watts)" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="ComboJeuxProfilRetenu" MinHeight="40" Margin="0,0,0,10" VerticalContentAlignment="Center">
+                                                        <ComboBoxItem Content="Pas encore essayé" Tag="" IsSelected="True"/>
+                                                        <ComboBoxItem Content="35 W : profil 1 « Turbo longue session »" Tag="35 W"/>
+                                                        <ComboBoxItem Content="30 W : option silence (30/30/40 W)" Tag="30 W"/>
+                                                    </ComboBox>
+                                                    <TextBlock Text="Images par seconde constatées (moyenne, 1 % bas, scène, puissance)" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="TxtJeuxNoteFps" MinHeight="40" Padding="8,6" Margin="0,0,0,4" VerticalContentAlignment="Center" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}" CaretBrush="{StaticResource PinceauTexte}"/>
+                                                    <TextBlock Style="{StaticResource TexteDiscret}" Margin="0,0,0,10" Text="1 % bas : cadence des 1 % d’images les plus lentes ; elle reflète les saccades."/>
+                                                    <TextBlock Text="Réglages validés" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="TxtJeuxNoteReglages" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="220" VerticalScrollBarVisibility="Auto" Padding="8,6" Margin="0,0,0,10" Background="{StaticResource PinceauSaisie}" Foreground="{StaticResource PinceauTexte}" BorderBrush="{StaticResource PinceauBordure}" CaretBrush="{StaticResource PinceauTexte}"/>
+                                                    <WrapPanel>
+                                                        <Button x:Name="BtnJeuxEnregistrerNote" Style="{StaticResource BoutonPrincipal}" Content="Enregistrer mes notes" IsEnabled="False" MinHeight="40"/>
+                                                    </WrapPanel>
+                                                    <TextBlock x:Name="TxtJeuxNoteEtat" Style="{StaticResource TexteDiscret}" Text=""/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Protocole de l’essai 35 W / 30 W : voir les réglages conseillés du jeu, rubrique « ESSAI 35 W / 30 W »."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Vos notes sont enregistrées dans C:\ProgramData\OptimiseurPC\mes_jeux.json."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
                                 <TabItem Header="Sauvegarde des réglages">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel Margin="10">
-                                            <TextBlock Style="{StaticResource Titre}" Text="Réglages graphiques du jeu"/>
-                                            <TextBlock Style="{StaticResource Note}" Text="Copie horodatée du fichier de réglages du jeu dans C:\ProgramData\OptimiseurPC\sauvegardes\jeux. L’application ne modifie jamais ces réglages d’elle-même : la restauration se fait à votre demande, jeu fermé, après une sauvegarde de l’état actuel."/>
-                                            <TextBlock x:Name="TxtJeuxConfigEtat" TextWrapping="Wrap" Margin="0,0,0,10" Text="Sélectionnez un jeu dans la liste."/>
-                                            <WrapPanel>
-                                                <Button x:Name="BtnJeuxSauverReglages" Style="{StaticResource BoutonPrincipal}" Content="Sauvegarder mes réglages" IsEnabled="False"/>
-                                                <Button x:Name="BtnJeuxOuvrirConfig" Content="Ouvrir le dossier de configuration" IsEnabled="False"/>
-                                            </WrapPanel>
-                                            <TextBlock Text="Sauvegarde à restaurer :" Margin="0,6,0,4"/>
-                                            <ComboBox x:Name="ComboJeuxSauvegardes" Width="360" HorizontalAlignment="Left" Margin="0,0,0,8" VerticalContentAlignment="Center"/>
-                                            <WrapPanel>
-                                                <Button x:Name="BtnJeuxRestaurerReglages" Style="{StaticResource BoutonAttention}" Content="Restaurer" IsEnabled="False"/>
-                                            </WrapPanel>
+                                        <StackPanel>
+                                            <Border Style="{StaticResource EnBref}" Margin="0,0,0,12">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource SousTitre}" Text="Garder une copie des réglages graphiques du jeu"/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Sauvegardez vos réglages avant un essai ou une mise à jour du jeu. Vous pourrez y revenir plus tard."/>
+                                                    <TextBlock x:Name="TxtJeuxConfigEtat" TextWrapping="Wrap" Margin="0,0,0,10" Text="Choisissez un jeu dans la liste."/>
+                                                    <WrapPanel>
+                                                        <Button x:Name="BtnJeuxSauverReglages" Style="{StaticResource BoutonPrincipal}" Content="Sauvegarder mes réglages" IsEnabled="False" MinHeight="40"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource Carte}" Margin="0,0,0,12">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource Titre}" Text="Revenir à une sauvegarde"/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Fermez le jeu avant. L’état actuel est d’abord sauvegardé : vous pourrez revenir en arrière."/>
+                                                    <ComboBox x:Name="ComboJeuxSauvegardes" MinHeight="40" Margin="0,0,0,10" VerticalContentAlignment="Center"/>
+                                                    <WrapPanel>
+                                                        <Button x:Name="BtnJeuxRestaurerReglages" Style="{StaticResource BoutonAttention}" Content="Restaurer cette sauvegarde" IsEnabled="False" MinHeight="40"/>
+                                                        <Button x:Name="BtnJeuxOuvrirConfig" Content="Ouvrir le dossier des réglages" IsEnabled="False" MinHeight="40"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Expander Style="{StaticResource Details}" Header="Pour aller plus loin">
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Style="{StaticResource Note}" Text="Les copies horodatées sont rangées dans C:\ProgramData\OptimiseurPC\sauvegardes\jeux. L’application ne modifie jamais ces réglages d’elle-même. La restauration se fait à votre demande, jeu fermé, après une sauvegarde de l’état actuel."/>
+                                                    <TextBlock Style="{StaticResource Note}" Text="Jeux pris en charge : Cyberpunk 2077, Red Dead Redemption 2 et Forza Horizon 5 (emplacements relevés sur PCGamingWiki). S’y ajoutent les fiches personnelles qui renseignent « configFichier »."/>
+                                                </StackPanel>
+                                            </Expander>
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
